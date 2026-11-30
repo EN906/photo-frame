@@ -74,6 +74,8 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 .stage-inner{position:relative;height:min(46vh,540px);display:flex;align-items:center;justify-content:center;padding:14px}
 #preview{display:block;max-width:100%;max-height:100%;box-shadow:0 2px 6px var(--shadow),0 14px 36px var(--shadow)}
 .badge{position:absolute;left:12px;top:12px;font-size:.74rem;padding:3px 9px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.badge.right{left:auto;right:12px;background:var(--accent);color:var(--accent-fg);border-color:transparent;font-weight:600}
+.hold{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .busy{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:max-content;max-width:90%;font-size:.8rem;padding:6px 12px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line);font-variant-numeric:tabular-nums}
 
 .strip{grid-area:strip;display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none;min-width:0}
@@ -83,8 +85,8 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 .thumb.add{display:grid;place-items:center;border:1.5px dashed var(--line);color:var(--muted);font-size:1.5rem;line-height:1;background:none}
 
 .panel{grid-area:panel;display:grid;gap:12px;min-width:0}
-.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
-.tab{border:0;background:none;padding:9px 0;border-radius:9px;font-size:.9rem;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.tab{border:0;background:none;padding:9px 0;border-radius:9px;font-size:.86rem;color:var(--muted);cursor:pointer;white-space:nowrap}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 3px var(--shadow)}
 .tabpanel{display:grid;gap:12px;min-width:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:grid;gap:12px;min-width:0}
@@ -201,6 +203,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     <div class="stage-inner" id="stageInner">
       <canvas id="preview" role="img" aria-label="邊框預覽" width="10" height="10"></canvas>
       <span class="badge" id="sampleBadge">範例照片</span>
+      <span class="badge right" id="origBadge" hidden>原圖</span>
       <div class="busy" id="busy" hidden><span id="busyText">讀取中</span></div>
     </div>
   </section>
@@ -210,6 +213,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   <main class="panel">
     <div class="tabs" role="tablist" aria-label="調整項目">
       <button class="tab" role="tab" type="button" id="tab-photo" aria-controls="panel-photo" aria-selected="false">照片</button>
+      <button class="tab" role="tab" type="button" id="tab-fix" aria-controls="panel-fix" aria-selected="false">修復</button>
       <button class="tab" role="tab" type="button" id="tab-filter" aria-controls="panel-filter" aria-selected="false">濾鏡</button>
       <button class="tab" role="tab" type="button" id="tab-text" aria-controls="panel-text" aria-selected="false">文字</button>
       <button class="tab" role="tab" type="button" id="tab-wm" aria-controls="panel-wm" aria-selected="false">浮水印</button>
@@ -217,6 +221,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       <button class="tab" role="tab" type="button" id="tab-out" aria-controls="panel-out" aria-selected="false">輸出</button>
     </div>
     <section class="tabpanel" role="tabpanel" id="panel-photo" aria-labelledby="tab-photo" hidden></section>
+    <section class="tabpanel" role="tabpanel" id="panel-fix" aria-labelledby="tab-fix" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-filter" aria-labelledby="tab-filter" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-text" aria-labelledby="tab-text" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-wm" aria-labelledby="tab-wm" hidden></section>
@@ -723,6 +728,225 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return lut;
   }
 
+  /* ---------- repair: lift the white veil that reflections and haze leave on a photo ---------- */
+  // Dehaze follows the dark-channel prior (He, Sun & Tang 2009) refined with a guided filter (He, Sun & Tang 2010).
+  // The model is estimated on a small copy and applied at full size; then highlights, shadows, clarity, vibrance.
+  var FIX_KEYS = ['dehaze', 'hl', 'sh', 'clarity', 'vib'];
+  var FIX_DEF = { dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0 };
+  var FIX_ZERO = { hl: 0, sh: 0, clarity: 0, vib: 0 };
+  function fixActive(f) { return !!f && FIX_KEYS.some(function (k) { return !!f[k]; }); }
+  function fixSig(f) { return fixActive(f) ? FIX_KEYS.map(function (k) { return f[k]; }).join(',') : ''; }
+  function smooth(e0, e1, x) { var u = (x - e0) / (e1 - e0); u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
+  function boxMean(src, w, h, r) {
+    var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, acc, cnt, add, sub, row;
+    for (y = 0; y < h; y++) {
+      row = y * w; acc = 0; cnt = 0;
+      for (x = 0; x <= Math.min(r, w - 1); x++) { acc += src[row + x]; cnt++; }
+      for (x = 0; x < w; x++) {
+        tmp[row + x] = acc / cnt;
+        add = x + r + 1; sub = x - r;
+        if (add < w) { acc += src[row + add]; cnt++; }
+        if (sub >= 0) { acc -= src[row + sub]; cnt--; }
+      }
+    }
+    for (x = 0; x < w; x++) {
+      acc = 0; cnt = 0;
+      for (y = 0; y <= Math.min(r, h - 1); y++) { acc += tmp[y * w + x]; cnt++; }
+      for (y = 0; y < h; y++) {
+        out[y * w + x] = acc / cnt;
+        add = y + r + 1; sub = y - r;
+        if (add < h) { acc += tmp[add * w + x]; cnt++; }
+        if (sub >= 0) { acc -= tmp[sub * w + x]; cnt--; }
+      }
+    }
+    return out;
+  }
+  function minFilter(src, w, h, r) {
+    var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, k, m, v;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        m = 1;
+        for (k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) { v = src[y * w + k]; if (v < m) m = v; }
+        tmp[y * w + x] = m;
+      }
+    }
+    for (x = 0; x < w; x++) {
+      for (y = 0; y < h; y++) {
+        m = 1;
+        for (k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) { v = tmp[k * w + x]; if (v < m) m = v; }
+        out[y * w + x] = m;
+      }
+    }
+    return out;
+  }
+  // Area-average the picture onto a small analysis grid (long side 360 px).
+  function fixGrid(d, w, h) {
+    var k = Math.min(1, 360 / Math.max(w, h));
+    var sw = Math.max(1, Math.round(w * k)), sh = Math.max(1, Math.round(h * k)), n = sw * sh;
+    var R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), C = new Float32Array(n), Y = new Float32Array(n);
+    var cx = new Int32Array(w), x, y, i, p, cy;
+    for (x = 0; x < w; x++) cx[x] = Math.min(sw - 1, Math.floor(x * sw / w));
+    for (y = 0; y < h; y++) {
+      cy = Math.min(sh - 1, Math.floor(y * sh / h)) * sw; p = y * w * 4;
+      for (x = 0; x < w; x++, p += 4) { i = cy + cx[x]; R[i] += d[p]; G[i] += d[p + 1]; B[i] += d[p + 2]; C[i]++; }
+    }
+    for (i = 0; i < n; i++) {
+      var c = C[i] * 255 || 1;
+      R[i] /= c; G[i] /= c; B[i] /= c;
+      Y[i] = 0.2126 * R[i] + 0.7152 * G[i] + 0.0722 * B[i];
+    }
+    return { w: sw, h: sh, n: n, R: R, G: G, B: B, Y: Y };
+  }
+  // The veil's brightness (kept neutral so the repair adds no colour cast) and a smooth map of how veiled each spot is.
+  function hazeModel(g) {
+    var w = g.w, h = g.h, n = g.n, i;
+    var L = Math.max(w, h), rMin = Math.max(1, Math.round(L * 0.012)), rGF = Math.max(2, Math.round(L * 0.04));
+    var raw = new Float32Array(n);
+    for (i = 0; i < n; i++) raw[i] = Math.min(g.R[i], g.G[i], g.B[i]);
+    var dark = minFilter(raw, w, h, rMin), hist = new Uint32Array(1024);
+    for (i = 0; i < n; i++) hist[Math.min(1023, Math.floor(dark[i] * 1023))]++;
+    var need = Math.max(1, Math.round(n * 0.002)), cut = 1023, seen = 0;
+    while (cut > 0 && seen + hist[cut] < need) { seen += hist[cut]; cut--; }
+    var sum = 0, cnt = 0, thr = cut / 1023;
+    for (i = 0; i < n; i++) if (dark[i] >= thr) { sum += (g.R[i] + g.G[i] + g.B[i]) / 3; cnt++; }
+    var a0 = Math.min(1, Math.max(0.55, sum / Math.max(1, cnt)));
+    for (i = 0; i < n; i++) raw[i] = Math.min(1, Math.min(g.R[i], g.G[i], g.B[i]) / a0);
+    var dn = minFilter(raw, w, h, rMin);
+    var I = g.Y, eps = 1e-3, II = new Float32Array(n), IP = new Float32Array(n);
+    for (i = 0; i < n; i++) { II[i] = I[i] * I[i]; IP[i] = I[i] * dn[i]; }
+    var mI = boxMean(I, w, h, rGF), mP = boxMean(dn, w, h, rGF), mII = boxMean(II, w, h, rGF), mIP = boxMean(IP, w, h, rGF);
+    var a = new Float32Array(n), b = new Float32Array(n);
+    for (i = 0; i < n; i++) {
+      a[i] = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + eps);
+      b[i] = mP[i] - a[i] * mI[i];
+    }
+    return { A: a0, a: boxMean(a, w, h, rGF), b: boxMean(b, w, h, rGF), dn: dn };
+  }
+  function hlCurve(y, hl) {
+    if (!hl) return y;
+    if (hl < 0) return y + hl * 0.37 * smooth(0.4, 1, y) * (y - 0.4);
+    return y + hl * 0.6 * smooth(0.4, 1, y) * (1 - y);
+  }
+  function shCurve(y, sh) {
+    if (!sh) return y;
+    return y + sh * (sh > 0 ? 1.2 : 0.6) * (1 - smooth(0, 0.6, y)) * y;
+  }
+  // One pixel (0..1) through dehaze, tone, clarity and vibrance. q: veil amount here; yb: blurred luminance or -1.
+  function fixPixel(c, q, M, f, yb) {
+    var r = c[0], g = c[1], b = c[2];
+    if (M) {
+      var t = 1 - M.w * q;
+      if (t < 0.22) t = 0.22;
+      r = (((r - M.A) / t + M.A) * M.gain - M.blk) * M.sc;
+      g = (((g - M.A) / t + M.A) * M.gain - M.blk) * M.sc;
+      b = (((b - M.A) / t + M.A) * M.gain - M.blk) * M.sc;
+    }
+    var y = 0.2126 * r + 0.7152 * g + 0.0722 * b, y2 = y < 0 ? 0 : y;
+    if (f.hl || f.sh) y2 = shCurve(hlCurve(y2 > 1 ? 1 : y2, f.hl / 100), f.sh / 100);
+    if (yb >= 0 && f.clarity) {
+      var m = 4 * y2 * (1 - y2);
+      y2 += (f.clarity / 100) * 1.1 * (y2 - yb) * (m < 0 ? 0 : m);
+    }
+    if (y2 !== y) {
+      if (y > 1e-4) { var k = y2 / y; r *= k; g *= k; b *= k; }
+      else { r += y2 - y; g += y2 - y; b += y2 - y; }
+    }
+    if (f.vib) {
+      var yy = 0.2126 * r + 0.7152 * g + 0.0722 * b, cs = Math.max(r, g, b) - Math.min(r, g, b);
+      cs = cs < 0 ? 0 : cs > 1 ? 1 : cs;
+      var kv = 1 + (f.vib / 100) * (f.vib > 0 ? (1 - cs) * 1.1 : 1);
+      r = yy + (r - yy) * kv; g = yy + (g - yy) * kv; b = yy + (b - yy) * kv;
+    }
+    c[0] = r; c[1] = g; c[2] = b;
+    return c;
+  }
+  function upAxis(n, sn) {
+    var i0 = new Int32Array(n), i1 = new Int32Array(n), fr = new Float32Array(n), k = sn / n;
+    for (var x = 0; x < n; x++) {
+      var u = (x + 0.5) * k - 0.5;
+      if (u < 0) u = 0;
+      var a = Math.min(sn - 1, Math.floor(u));
+      i0[x] = a; i1[x] = Math.min(sn - 1, a + 1); fr[x] = Math.min(1, u - a);
+    }
+    return { i0: i0, i1: i1, f: fr };
+  }
+  function lumPercentile(lum, p) {
+    var hist = new Uint32Array(1024), n = lum.length, i, v;
+    for (i = 0; i < n; i++) { v = lum[i]; hist[v <= 0 ? 0 : v >= 1 ? 1023 : Math.floor(v * 1023)]++; }
+    var need = n * p, acc = 0;
+    for (i = 0; i < 1024; i++) { acc += hist[i]; if (acc >= need) return i / 1023; }
+    return 1;
+  }
+  function fixData(d, w, h, f) {
+    if (!fixActive(f)) return;
+    var g = fixGrid(d, w, h), sw = g.w, sh = g.h, n = g.n, i, c = [0, 0, 0];
+    var M = null, hm = null, lum = new Float32Array(n);
+    if (f.dehaze > 0) {
+      hm = hazeModel(g);
+      var s = Math.min(1, f.dehaze / 100);
+      M = { A: hm.A, w: 0.95 * s, gain: 1, blk: 0, sc: 1 };
+      var y0 = 0, y1 = 0;
+      for (i = 0; i < n; i++) {
+        c[0] = g.R[i]; c[1] = g.G[i]; c[2] = g.B[i];
+        fixPixel(c, hm.a[i] * g.Y[i] + hm.b[i], M, FIX_ZERO, -1);
+        y0 += g.Y[i]; y1 += 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      }
+      // Give back some of the brightness the veil took with it, then set the black point.
+      if (y1 > 0) M.gain = Math.min(1.2, Math.max(1, Math.pow(y0 / y1, 0.35)));
+      for (i = 0; i < n; i++) {
+        c[0] = g.R[i]; c[1] = g.G[i]; c[2] = g.B[i];
+        fixPixel(c, hm.a[i] * g.Y[i] + hm.b[i], M, FIX_ZERO, -1);
+        lum[i] = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      }
+      M.blk = Math.max(0, lumPercentile(lum, 0.005) - 0.015) * s;
+      M.sc = 1 / (1 - M.blk);
+    }
+    var yb = null;
+    if (f.clarity) {
+      var tone = { hl: f.hl, sh: f.sh, clarity: 0, vib: 0 };
+      for (i = 0; i < n; i++) {
+        c[0] = g.R[i]; c[1] = g.G[i]; c[2] = g.B[i];
+        fixPixel(c, hm ? hm.a[i] * g.Y[i] + hm.b[i] : 0, M, tone, -1);
+        var yv = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        lum[i] = yv < 0 ? 0 : yv > 1 ? 1 : yv;
+      }
+      var rb = Math.max(2, Math.round(Math.max(sw, sh) * 0.025));
+      yb = boxMean(boxMean(lum, sw, sh, rb), sw, sh, rb);
+    }
+    var ux = upAxis(w, sw), uy = upAxis(h, sh);
+    var ra = new Float32Array(sw), rbm = new Float32Array(sw), ry = new Float32Array(sw);
+    for (var y = 0; y < h; y++) {
+      var o0 = uy.i0[y] * sw, o1 = uy.i1[y] * sw, fy = uy.f[y], x;
+      for (x = 0; x < sw; x++) {
+        if (hm) { ra[x] = hm.a[o0 + x] + (hm.a[o1 + x] - hm.a[o0 + x]) * fy; rbm[x] = hm.b[o0 + x] + (hm.b[o1 + x] - hm.b[o0 + x]) * fy; }
+        if (yb) ry[x] = yb[o0 + x] + (yb[o1 + x] - yb[o0 + x]) * fy;
+      }
+      for (x = 0, i = y * w * 4; x < w; x++, i += 4) {
+        var xa = ux.i0[x], xb = ux.i1[x], fx = ux.f[x];
+        c[0] = d[i] / 255; c[1] = d[i + 1] / 255; c[2] = d[i + 2] / 255;
+        var q = 0;
+        if (hm) q = (ra[xa] + (ra[xb] - ra[xa]) * fx) * (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) + rbm[xa] + (rbm[xb] - rbm[xa]) * fx;
+        fixPixel(c, q, M, f, yb ? ry[xa] + (ry[xb] - ry[xa]) * fx : -1);
+        d[i] = c[0] * 255; d[i + 1] = c[1] * 255; d[i + 2] = c[2] * 255;
+      }
+    }
+  }
+  // Suggested settings, judged from how veiled the picture looks.
+  function autoFixFor(src) {
+    var dd = dims(src), k = Math.min(1, 360 / Math.max(dd.w, dd.h));
+    var cw = Math.max(1, Math.round(dd.w * k)), ch = Math.max(1, Math.round(dd.h * k));
+    var cv = makeCanvas(cw, ch), cg = cv.getContext('2d');
+    cg.imageSmoothingQuality = 'high';
+    cg.drawImage(src, 0, 0, cw, ch);
+    var data = cg.getImageData(0, 0, cw, ch).data;
+    releaseCanvas(cv);
+    var g = fixGrid(data, cw, ch), hm = hazeModel(g);
+    var med = lumPercentile(hm.dn, 0.5), p98 = lumPercentile(g.Y, 0.98);
+    var dehaze = Math.round(Math.min(70, Math.max(0, (med - 0.06) / 0.4 * 75)));
+    if (dehaze < 8) dehaze = 0;
+    return { dehaze: dehaze, hl: p98 > 0.9 ? -25 : -15, sh: 0, clarity: 20, vib: dehaze ? 25 : 15 };
+  }
+
   /* ---------- texture effects ---------- */
   function sharpenData(d, w, h, a) {
     var src = new Uint8ClampedArray(d), row = w * 4, k = 1 + 4 * a;
@@ -873,11 +1097,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
     g.restore();
   }
-  function applyFilter(c, g, w, h, s, vals, space, N) {
+  function applyFilter(c, g, w, h, s, vals, space, N, fix) {
     var f = s.flt, fx = (PRESETS[f.preset] || PRESETS.none).fx || {};
-    var lut = getLUT(s, N);
-    if (lut || f.sharpen > 0) {
+    var lut = getLUT(s, N), doFix = fixActive(fix);
+    if (lut || f.sharpen > 0 || doFix) {
       var id = g.getImageData(0, 0, w, h);
+      if (doFix) fixData(id.data, w, h, fix);
       if (lut) applyLUT(id.data, lut, N);
       if (f.sharpen > 0) sharpenData(id.data, w, h, f.sharpen / 100 * 0.6);
       g.putImageData(id, 0, 0);
@@ -888,17 +1113,21 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (f.stamp) drawStamp(g, w, h, s, vals);
     if (f.grain > 0) drawGrain(g, w, h, f.grain, fx.grainSize || 1.2, !!fx.chroma);
   }
-  var photoCache = { key: '', canvas: null };
-  function clearPhotoCache() { if (photoCache.canvas) releaseCanvas(photoCache.canvas); photoCache = { key: '', canvas: null }; }
+  // Two preview results are kept, so holding 看原圖 and letting go does not redo the repair.
+  var photoCache = [];
+  function clearPhotoCache() { photoCache.forEach(function (e) { releaseCanvas(e.canvas); }); photoCache = []; }
   function filteredPhoto(src, pw, ph, s, vals, opt) {
-    var key = opt.cacheKey ? opt.cacheKey + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') : '';
-    if (key && photoCache.key === key && photoCache.canvas) return photoCache.canvas;
+    var key = opt.cacheKey ? opt.cacheKey + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') + '|' + fixSig(opt.fix) : '';
+    if (key) for (var j = 0; j < photoCache.length; j++) if (photoCache[j].key === key) return photoCache[j].canvas;
     var c = makeCanvas(pw, ph), g = ctx2d(c, opt.space);
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, 0, 0, pw, ph);
-    applyFilter(c, g, pw, ph, s, vals, opt.space, opt.cacheKey ? 25 : 33);
-    if (key) { clearPhotoCache(); photoCache = { key: key, canvas: c }; }
+    applyFilter(c, g, pw, ph, s, vals, opt.space, opt.cacheKey ? 25 : 33, opt.fix);
+    if (key) {
+      photoCache.unshift({ key: key, canvas: c });
+      while (photoCache.length > 2) releaseCanvas(photoCache.pop().canvas);
+    }
     return c;
   }
 
@@ -1012,15 +1241,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function drawBlurBg(ctx, bgSrc, fullSrc, w, h, s, opt) {
     var R = s.blur / 100 * 0.07 * Math.min(w, h);
-    var bgLut = s.flt && s.flt.bg ? getLUT(s, 17) : null;
+    var bgLut = s.flt && s.flt.bg ? getLUT(s, 17) : null, bgFix = fixActive(opt.fix);
     var src = R < 1 ? fullSrc : bgSrc;
     var d0 = dims(src);
     var cover = Math.max(w / d0.w, h / d0.h) * s.zoom;
     var dw = d0.w * cover, dh = d0.h * cover, dx = (w - dw) / 2, dy = (h - dh) / 2;
-    if (R < 1 && !bgLut) { ctx.drawImage(src, dx, dy, dw, dh); return; }
+    if (R < 1 && !bgLut && !bgFix) { ctx.drawImage(src, dx, dy, dw, dh); return; }
     var f = Math.max(1, R / 10);
     var sw = Math.max(4, Math.round(w / f)), sh = Math.max(4, Math.round(h / f));
-    var key = opt.cacheKey ? opt.cacheKey + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') : '';
+    var key = opt.cacheKey ? opt.cacheKey + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + fixSig(opt.fix) : '';
     var small = key ? blurCache.get(key) : null;
     if (!small) {
       small = makeCanvas(sw, sh);
@@ -1031,8 +1260,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       g.drawImage(src, dx * fx, dy * fy, dw * fx, dh * fy);
       var r = Math.max(1, Math.min(200, Math.round(R / f)));
       var canBlur = !!(window.StackBlur && window.StackBlur.imageDataRGB);
-      if (bgLut || (canBlur && R >= 1)) {
+      if (bgLut || bgFix || (canBlur && R >= 1)) {
         var id = g.getImageData(0, 0, sw, sh);
+        if (bgFix) fixData(id.data, sw, sh, opt.fix);
         if (bgLut) applyLUT(id.data, bgLut, 17);
         if (canBlur && R >= 1) window.StackBlur.imageDataRGB(id, 0, 0, sw, sh, r);
         g.putImageData(id, 0, 0);
@@ -1230,7 +1460,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       ctx.restore();
     }
     var photoImg = src;
-    if (filterActive(s)) photoImg = filteredPhoto(src, Math.max(1, Math.round(P.w * k)), Math.max(1, Math.round(P.h * k)), s, vals, opt);
+    if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(src, Math.max(1, Math.round(P.w * k)), Math.max(1, Math.round(P.h * k)), s, vals, opt);
     ctx.save();
     pathRound(ctx, P.x, P.y, P.w, P.h, rad);
     ctx.clip();
@@ -1261,7 +1491,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
 
   /* ---------- preview rendering ---------- */
-  var rq = false, gen = 0;
+  var rq = false, gen = 0, compareOrig = false;
   function requestRender() {
     if (rq) return;
     rq = true;
@@ -1279,7 +1509,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ensureFonts(S).then(function () {
       if (my !== gen) return;
       try {
-        drawFrame(previewCanvas, currentPrev, currentPrev, S, previewLong(), valsFor(p), { space: WORK_SPACE, cacheKey: 'p' + p.id });
+        drawFrame(previewCanvas, currentPrev, currentPrev, S, previewLong(), valsFor(p), { space: WORK_SPACE, cacheKey: 'p' + p.id, fix: compareOrig ? null : p.fix });
       } catch (e) { console.error(e); }
     });
   }
@@ -1324,8 +1554,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       if (old && old !== sampleCanvas && old !== prev) closeBitmap(old);
       clearBlurCache();
       clearPhotoCache();
+      setCompare(false);
       refreshFilterThumbs();
-      renderStrip(); buildPhotoPanel(); refreshVisibility(); updateReadout(); updateActions(); updateSizeHint();
+      renderStrip(); buildPhotoPanel(); buildFixPanel(); refreshVisibility(); updateReadout(); updateActions(); updateSizeHint();
       requestRender();
     }).catch(function (e) { console.error(e); toast('這張照片的預覽開不起來'); });
   }
@@ -1378,7 +1609,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var src = p.sample ? sampleCanvas : d.img;
       var c = makeCanvas(1, 1);
       ctx2d(c, space);
-      drawFrame(c, src, bg, S, S.out.long, valsFor(p), { space: space });
+      drawFrame(c, src, bg, S, S.out.long, valsFor(p), { space: space, fix: p.fix });
       var png = S.out.format === 'png';
       var thumb = makeThumb(c, 120);
       var size = { w: c.width, h: c.height };
@@ -1458,7 +1689,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 
   /* ---------- resets: one item, one card, or a whole tab, each with undo ---------- */
   var FX_KEYS = ['grain', 'vignette', 'glow', 'sharpen', 'leak'];
-  var TAB_NAMES = { photo: '照片', filter: '濾鏡', text: '文字', wm: '浮水印', layout: '版面', out: '輸出' };
+  var TAB_NAMES = { photo: '照片', fix: '修復', filter: '濾鏡', text: '文字', wm: '浮水印', layout: '版面', out: '輸出' };
   // Texture sliders start from the chosen filter's own values, so "reset" returns to those.
   function baseline(path) {
     var m = /^flt\.(\w+)$/.exec(path);
@@ -1694,8 +1925,136 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     );
     panel.replaceChildren(head, info);
   }
+
+  /* ---------- 修復: repair settings belong to each photo ---------- */
+  function fixOf(p) { return (p && p.fix) || FIX_DEF; }
+  function setFix(p, f) { p.fix = fixActive(f) ? f : null; }
+  function curFixActive() { return fixActive(fixOf(currentPhoto())); }
+  var thumbsSoon = 0;
+  function fixChanged() {
+    refreshVisibility(); requestRender();
+    clearTimeout(thumbsSoon);
+    thumbsSoon = setTimeout(refreshFilterThumbs, 300);
+  }
+  function commitFix(msg, mutate) {
+    var p = currentPhoto();
+    if (!p) return;
+    var snap = p.fix ? clone(p.fix) : null;
+    var f = Object.assign({}, FIX_DEF, p.fix || {});
+    mutate(f);
+    setFix(p, f);
+    buildFixPanel(); fixChanged();
+    toastUndo(msg, function () {
+      p.fix = snap;
+      if (currentPhoto() === p) buildFixPanel();
+      fixChanged();
+      toast('已復原');
+    });
+  }
+  function fixRow(key, label, min, max, fmt) {
+    var id = 'fx-' + key;
+    var input = el('input', { type: 'range', id: id, min: min, max: max, step: 1 });
+    input.value = fixOf(currentPhoto())[key];
+    var out = el('output', { class: 'val', for: id });
+    var rb = el('button', { type: 'button', class: 'rst', title: '還原', 'aria-label': '還原「' + label + '」' }, rstIcon());
+    function sync() { var v = +input.value; out.textContent = fmt(v); out.classList.toggle('mod', v !== 0); rb.hidden = v === 0; }
+    input.addEventListener('input', function () {
+      var p = currentPhoto();
+      if (!p) return;
+      var f = Object.assign({}, FIX_DEF, p.fix || {});
+      f[key] = +input.value;
+      setFix(p, f);
+      sync(); fixChanged();
+    });
+    rb.addEventListener('click', function () { commitFix('已還原「' + label + '」', function (f) { f[key] = 0; }); });
+    sync();
+    return el('div', { class: 'row' }, el('div', { class: 'lab' }, el('label', { for: id, text: label }), rb), input, out);
+  }
+  function fixCard(title, rows, keys) {
+    function anyMod() { var f = fixOf(currentPhoto()); return keys.some(function (k) { return !!f[k]; }); }
+    var rb = el('button', { type: 'button', class: 'cardrst', 'aria-label': '重設「' + title + '」' }, rstIcon(), '重設');
+    rb.hidden = !anyMod();
+    rb.addEventListener('click', function () { commitFix('已還原「' + title + '」', function (f) { keys.forEach(function (k) { f[k] = 0; }); }); });
+    showIf(rb, anyMod);
+    return el('section', { class: 'card' },
+      el('div', { class: 'card-h' }, el('h2', { text: title }), el('div', { class: 'hx' }, rb)),
+      el('div', { class: 'card-body' }, rows));
+  }
+  function setCompare(on) {
+    if (compareOrig === on) return;
+    compareOrig = on;
+    $('#origBadge').hidden = !on;
+    requestRender();
+  }
+  // Shows the photo without the repair while it is held down (finger, mouse, or Space/Enter).
+  function holdButton(label) {
+    var b = el('button', { type: 'button', class: 'btn small hold' }, label);
+    b.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return;
+      try { b.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+      setCompare(true);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (ev) { b.addEventListener(ev, function () { setCompare(false); }); });
+    b.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); setCompare(true); } });
+    b.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') setCompare(false); });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    return b;
+  }
+  function runAutoFix() {
+    var p = currentPhoto();
+    if (!p || !currentPrev) return;
+    var sug = autoFixFor(currentPrev);
+    commitFix(sug.dehaze ? '已自動修復這張，可以再微調' : '這張沒什麼霧氣，只稍微加強了對比和色彩', function (f) {
+      FIX_KEYS.forEach(function (k) { f[k] = sug[k]; });
+    });
+  }
+  function applyFixToAll() {
+    var p = currentPhoto();
+    if (!p) return;
+    var others = photos.filter(function (x) { return !x.sample && x !== p; });
+    if (!others.length) return;
+    var snap = others.map(function (x) { return [x, x.fix ? clone(x.fix) : null]; });
+    others.forEach(function (x) { x.fix = p.fix ? clone(p.fix) : null; });
+    toastUndo('已把這張的修復套用到全部 ' + (others.length + 1) + ' 張', function () {
+      snap.forEach(function (e) { e[0].fix = e[1]; });
+      toast('已復原');
+    });
+  }
+  function buildFixPanel() {
+    var panel = $('#panel-fix');
+    var p = currentPhoto();
+    if (!p) { panel.replaceChildren(); return; }
+    var allBtn = showIf(el('button', { type: 'button', class: 'btn small', onclick: applyFixToAll }, '套用到全部照片'), function () {
+      var cp = currentPhoto();
+      return !!cp && !cp.sample && curFixActive() && photos.filter(function (x) { return !x.sample; }).length > 1;
+    });
+    var head = el('section', { class: 'card' },
+      el('div', { class: 'card-h' }, el('h2', { text: '自動修復' })),
+      el('p', { class: 'hint', text: '水面、玻璃反光或起霧讓照片發白時，先按「自動修復」，再用滑桿微調。只會改目前這張。' }),
+      el('div', { class: 'btnrow' },
+        el('button', { type: 'button', class: 'btn small primary', onclick: runAutoFix }, '自動修復'),
+        showIf(holdButton('按住看原圖'), curFixActive),
+        allBtn));
+    var veil = fixCard('去霧與反光', [
+      fixRow('dehaze', '去霧', 0, 100, String),
+      fixRow('hl', '亮部', -100, 100, signed),
+      fixRow('sh', '暗部', -100, 100, signed),
+      el('p', { class: 'hint', text: '去霧會拿掉反光、霧氣蓋上的那層白，畫面會變深、對比變高。亮部往左可以壓暗刺眼的反光，暗部往右可以把太暗的地方拉亮。' })
+    ], ['dehaze', 'hl', 'sh']);
+    var tone = fixCard('清晰與色彩', [
+      fixRow('clarity', '清晰度', 0, 100, String),
+      fixRow('vib', '鮮豔度', -100, 100, signed),
+      el('p', { class: 'hint', text: '清晰度讓輪廓和紋理更清楚；鮮豔度主要加強原本偏淡的顏色，不容易過頭。' })
+    ], ['clarity', 'vib']);
+    var resetAll = el('button', { type: 'button', class: 'btn small ghost' }, rstIcon(), '還原這張的修復');
+    resetAll.addEventListener('click', function () {
+      commitFix('已還原這張的修復', function (f) { FIX_KEYS.forEach(function (k) { f[k] = 0; }); });
+    });
+    panel.replaceChildren(head, veil, tone, showIf(el('div', { class: 'tabrst' }, resetAll), curFixActive));
+    refreshVisibility();
+  }
   function signed(v) { return (v > 0 ? '+' : '') + v; }
-  var thumbTiles = [], thumbCache = new Map(), thumbBase = { id: null, canvas: null }, thumbJob = 0;
+  var thumbTiles = [], thumbCache = new Map(), thumbBase = { key: null, canvas: null }, thumbJob = 0;
   function squareCrop(src, size) {
     var d = dims(src), k = size / Math.min(d.w, d.h);
     var c = makeCanvas(size, size), g = c.getContext('2d');
@@ -1717,11 +2076,26 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function refreshFilterThumbs() {
     var p = currentPhoto();
     if (!p || !currentPrev || !thumbTiles.length) return;
-    if (thumbBase.id !== p.id) {
+    var baseKey = p.id + '|' + fixSig(p.fix);
+    if (thumbBase.key !== baseKey) {
       if (thumbBase.canvas) releaseCanvas(thumbBase.canvas);
       thumbCache.forEach(function (c) { releaseCanvas(c); });
       thumbCache.clear();
-      thumbBase = { id: p.id, canvas: squareCrop(currentPrev, 96) };
+      var base;
+      if (fixActive(p.fix)) {
+        // Repair a small copy of the whole photo, so the haze estimate matches the preview, then crop.
+        var d0 = dims(currentPrev), k0 = Math.min(1, 240 / Math.max(d0.w, d0.h));
+        var small = makeCanvas(Math.max(1, Math.round(d0.w * k0)), Math.max(1, Math.round(d0.h * k0)));
+        var sg = small.getContext('2d');
+        sg.imageSmoothingQuality = 'high';
+        sg.drawImage(currentPrev, 0, 0, small.width, small.height);
+        var sid = sg.getImageData(0, 0, small.width, small.height);
+        fixData(sid.data, small.width, small.height, p.fix);
+        sg.putImageData(sid, 0, 0);
+        base = squareCrop(small, 96);
+        releaseCanvas(small);
+      } else base = squareCrop(currentPrev, 96);
+      thumbBase = { key: baseKey, canvas: base };
     }
     var job = ++thumbJob, i = 0;
     (function next() {
@@ -1944,9 +2318,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     );
     updateSizeHint();
   }
-  var BUILDERS = { photo: buildPhotoPanel, filter: buildFilterPanel, text: buildTextPanel, wm: buildWmPanel, layout: buildLayoutPanel, out: buildOutPanel };
+  var BUILDERS = { photo: buildPhotoPanel, fix: buildFixPanel, filter: buildFilterPanel, text: buildTextPanel, wm: buildWmPanel, layout: buildLayoutPanel, out: buildOutPanel };
   function rebuildPanels() {
-    buildPhotoPanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
+    buildPhotoPanel(); buildFixPanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
     refreshVisibility();
   }
   function updateSizeHint() {
@@ -1958,7 +2332,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
 
   /* ---------- chrome ---------- */
-  var TABS = ['photo', 'filter', 'text', 'wm', 'layout', 'out'];
+  var TABS = ['photo', 'fix', 'filter', 'text', 'wm', 'layout', 'out'];
   function selectTab(name) {
     if (TABS.indexOf(name) < 0) name = 'text';
     if (name === 'filter') setTimeout(refreshFilterThumbs, 0);
