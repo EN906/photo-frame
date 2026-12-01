@@ -141,6 +141,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 .ftile canvas{width:66px;height:66px;border-radius:10px;border:2px solid transparent;background:var(--surface-2);display:block}
 .ftile[aria-pressed="true"] canvas{border-color:var(--accent)}
 .ftile[aria-pressed="true"] span{color:var(--accent);font-weight:600}
+.fstyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.fstyles .ftile{flex:none;min-width:0}
+.fstyles .ftile canvas{width:100%;height:auto;aspect-ratio:1}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .field{display:grid;gap:4px;min-width:0}
 .field label{font-size:.8rem;color:var(--muted)}
@@ -298,6 +301,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       { on: true, tpl: '{光圈}  {ISO}  {快門}', font: 'system', weight: 500, size: 1.45, opacity: 62, spacing: 3, upper: false }
     ],
     wm: { on: false, type: 'text', tpl: '© EN', font: 'system', weight: 600, size: 1.8, color: '#ffffff', opacity: 70, imgH: 6, pos: 'br', scope: 'photo', margin: 2.5, rotate: 0, tile: false, tileGap: 10 },
+    frame: { on: true, style: 'blur',
+      leica: { theme: 'white', bar: 11, border: 0, font: 'system', scale: 100, date: true, lens: false },
+      film: { ink: 'orange', edge: true, scale: 100 },
+      ccd: { mode: 'shoot', bezel: true, scale: 100 },
+      polaroid: { theme: 'cream', border: 5.5, bottom: 24 },
+      mat: { theme: 'white', ratio: 'auto', border: 6, bottom: 14 } },
     out: { long: 3072, format: 'jpg', quality: 92, space: 'auto' },
     flt: { preset: 'none', amount: 100, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
       grain: 0, vignette: 0, glow: 0, sharpen: 0, leak: 0, bg: true,
@@ -1277,7 +1286,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (!key) releaseCanvas(small);
   }
   var grainTile = null;
-  function drawGrain(ctx, w, h) {
+  function drawBgGrain(ctx, w, h) {
     if (!grainTile) {
       grainTile = makeCanvas(96, 96);
       var g = grainTile.getContext('2d');
@@ -1419,10 +1428,265 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     }
     ctx.restore();
   }
+  /* ---------- frame styles: each one places the photo and draws its own border and text ---------- */
+  // All sizes are in layout units: the output is 1000 units wide.
+  var FRAME_STYLES = [['blur', '模糊背景'], ['leica', '徠卡風'], ['film', '底片'], ['ccd', 'CCD'], ['polaroid', '拍立得'], ['mat', '簡約邊框']];
+  var FRAME_NAME = {};
+  FRAME_STYLES.forEach(function (f) { FRAME_NAME[f[0]] = f[1]; });
+  var PAPER = { white: { bg: '#ffffff', ink: '#1c1c1c', edge: 'rgba(0,0,0,0.12)' }, cream: { bg: '#f3efe6', ink: '#2b2622', edge: 'rgba(60,40,20,0.14)' }, black: { bg: '#141414', ink: '#efefef', edge: 'rgba(255,255,255,0.10)' } };
+  var FILM_INK = { orange: '#f29b38', yellow: '#e8c55a', white: '#e8e5de' };
+  var MONO_FONT = '"IBM Plex Mono", Menlo, "SF Mono", Consolas, monospace';
+  function frameStyle(s) {
+    var f = s.frame || {};
+    if (f.on === false) return 'none';
+    return FRAME_NAME[f.style] ? f.style : 'blur';
+  }
+  function paperOf(t) { return PAPER[t] || PAPER.white; }
+  function lineText(l, vals) {
+    if (!l || !l.on) return '';
+    var t = resolveTpl(l.tpl, vals);
+    return l.upper ? t.toUpperCase() : t;
+  }
+  function textW(ctx, text, sp) { return text ? ctx.measureText(text).width + (sp || 0) * (Array.from(text).length - 1) : 0; }
+  function pad4(n) { return ('000' + n).slice(-4); }
+  function frameLayout(iw, ih, s) {
+    var st = frameStyle(s), F = s.frame, W = 1000, L;
+    if (st === 'blur') L = layout(iw, ih, s);
+    else if (st === 'mat') L = layout(iw, ih, { ratio: F.mat.ratio, side: F.mat.border, top: F.mat.border, bottom: Math.max(F.mat.border, F.mat.bottom) });
+    else if (st === 'polaroid') L = layout(iw, ih, { ratio: 'auto', side: F.polaroid.border, top: F.polaroid.border, bottom: Math.max(F.polaroid.border, F.polaroid.bottom) });
+    else if (st === 'leica') {
+      var m = F.leica.border / 100 * W, pw = W - 2 * m, ph = pw * ih / iw, bar = F.leica.bar / 100 * W;
+      L = { W: W, H: m + ph + bar, photo: { x: m, y: m, w: pw, h: ph }, bar: { x: 0, y: m + ph, w: W, h: bar } };
+    } else if (st === 'film') {
+      // 35mm film: the picture is 24mm across a 35mm strip, so each sprocket side is 5.5/24 of the picture's short side.
+      var land = iw >= ih, r = land ? iw / ih : ih / iw, s0 = land ? W / (r + 0.28) : W * 24 / 35, e = s0 * 0.14, band = s0 * 5.5 / 24;
+      L = land ? { W: W, H: s0 * 35 / 24, photo: { x: e, y: band, w: s0 * r, h: s0 } }
+        : { W: W, H: s0 * r + 2 * e, photo: { x: band, y: e, w: s0, h: s0 * r } };
+      L.film = { land: land, s0: s0 };
+    } else if (st === 'ccd' && F.ccd.bezel) {
+      var b = 34, bb = 96, pw2 = W - 2 * b, ph2 = pw2 * ih / iw;
+      L = { W: W, H: b + ph2 + bb, photo: { x: b, y: b, w: pw2, h: ph2 }, bezel: { bb: bb } };
+    } else {
+      L = { W: W, H: W * ih / iw, photo: { x: 0, y: 0, w: W, h: W * ih / iw } };
+    }
+    L.style = st;
+    return L;
+  }
+  function drawPaperText(ctx, s, L, vals, k) {
+    var o = s.frame[L.style], p = paperOf(o.theme), P = L.photo;
+    if (o.border > 0.4) {
+      ctx.save();
+      ctx.strokeStyle = p.edge;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(P.x + 0.6, P.y + 0.6, P.w - 1.2, P.h - 1.2);
+      ctx.restore();
+    }
+    drawTextBlock(ctx, Object.assign({}, s, { textColor: p.ink, textShadow: false }), L, vals, k);
+  }
+  function drawLeica(ctx, s, L, vals) {
+    var lc = s.frame.leica, B = L.bar, dark = lc.theme === 'black', ln = s.lines;
+    var ink = dark ? '#f2f2f2' : '#121212', sub = dark ? '#9a9a9a' : '#8a8a8a', rule = dark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)';
+    var fam = FONT_CSS[lc.font] || FONT_CSS.system, l0 = ln[0];
+    var model = lineText(ln[1], vals), params = lineText(ln[2], vals);
+    var lens = lc.lens ? String(vals.lens || '') : '';
+    var when = lc.date ? [vals.date, vals.time].filter(Boolean).join(' ') : '';
+    var useLogo = !!(l0.on && l0.logo && logoImg), brand = useLogo ? '' : lineText(l0, vals);
+    // Text follows the bar's height, so a taller bar keeps the same proportions.
+    var u = B.h / 100 * lc.scale / 100, pad = Math.max(30, B.h * 0.42);
+    function plan(f) {
+      var q = { f: f, big: 27 * u * f, small: 18 * u * f, gy: 8 * u * f, gx: 20 * u * f };
+      q.fModel = '700 ' + q.big.toFixed(3) + 'px ' + fam;
+      q.fParam = '600 ' + q.big.toFixed(3) + 'px ' + fam;
+      q.fSub = '400 ' + q.small.toFixed(3) + 'px ' + fam;
+      var bs = q.big * 1.05;
+      q.fBrand = l0.weight + ' ' + bs.toFixed(3) + 'px ' + (FONT_CSS[l0.font] || FONT_CSS.system);
+      q.spBrand = l0.spacing / 100 * bs;
+      ctx.font = q.fModel; var wm = textW(ctx, model);
+      ctx.font = q.fParam; var wp = textW(ctx, params);
+      ctx.font = q.fSub; var wl = textW(ctx, lens), ww = textW(ctx, when);
+      q.leftW = Math.max(wm, wl);
+      q.colW = Math.max(wp, ww);
+      if (useLogo) { var d = dims(logoImg); q.lh = 34 * u * f; q.lw = q.lh * d.w / d.h; }
+      else { ctx.font = q.fBrand; q.lh = 0; q.lw = textW(ctx, brand, q.spBrand); }
+      q.rightW = q.colW + (q.lw ? q.lw + (q.colW ? 2 * q.gx : 0) : 0);
+      return q;
+    }
+    var avail = B.w - 2 * pad, q = plan(1);
+    var need = q.leftW + q.rightW + (q.leftW && q.rightW ? 40 : 0);
+    if (need > avail) q = plan(avail / need);
+    var cy = B.y + B.h / 2;
+    function ys(a, b) {
+      if (!(a && b)) return [cy, cy];
+      var top = cy - (q.big + q.gy + q.small) / 2;
+      return [top + q.big / 2, top + q.big + q.gy + q.small / 2];
+    }
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    var yl = ys(model, lens), xl = B.x + pad;
+    if (model) { ctx.font = q.fModel; ctx.fillStyle = ink; ctx.fillText(model, xl, yl[0]); }
+    if (lens) { ctx.font = q.fSub; ctx.fillStyle = sub; ctx.fillText(lens, xl, model ? yl[1] : cy); }
+    var xr = B.x + B.w - pad, colX = xr - q.colW, yr = ys(params, when);
+    if (params) { ctx.font = q.fParam; ctx.fillStyle = ink; ctx.fillText(params, colX, yr[0]); }
+    if (when) { ctx.font = q.fSub; ctx.fillStyle = sub; ctx.fillText(when, colX, params ? yr[1] : cy); }
+    if (q.lw) {
+      var bx = xr;
+      if (q.colW) {
+        var dx = colX - q.gx, dh = params && when ? q.big + q.gy + q.small : q.big * 1.2;
+        ctx.fillStyle = rule;
+        ctx.fillRect(dx - 0.6, cy - dh / 2, 1.2, dh);
+        bx = dx - q.gx;
+      }
+      if (useLogo) {
+        ctx.globalAlpha = l0.opacity / 100;
+        ctx.drawImage(logoFor(ink, l0.logoTint), bx - q.lw, cy - q.lh / 2, q.lw, q.lh);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.font = q.fBrand; ctx.fillStyle = ink;
+        drawSpaced(ctx, brand, bx, cy, q.spBrand, 'right');
+      }
+    }
+    ctx.restore();
+  }
+  function drawFilm(ctx, s, L, vals, opt, k) {
+    var f = s.frame.film, fm = L.film, s0 = fm.s0, P = L.photo;
+    var len = fm.land ? L.W : L.H, thick = fm.land ? L.H : L.W;
+    var u0 = fm.land ? P.x : P.y, u1 = u0 + (fm.land ? P.w : P.h), span = u1 - u0;
+    // Kodak Standard perforations: 1.98 × 2.79 mm, every 4.75 mm, about 2 mm in from the edge.
+    var hw = s0 * 1.98 / 24, hh = s0 * 2.79 / 24, hr = s0 * 0.45 / 24, pitch = s0 * 4.75 / 24, edge = s0 * 2.05 / 24;
+    ctx.save();
+    if (!fm.land) { ctx.translate(L.W, 0); ctx.rotate(Math.PI / 2); }
+    ctx.fillStyle = '#efece6';
+    var mid = (u0 + u1) / 2, n = Math.ceil(len / pitch / 2) + 2;
+    for (var i = -n; i <= n; i++) {
+      var u = mid + (i + 0.5) * pitch - hw / 2;
+      if (u + hw < 0 || u > len) continue;
+      pathRound(ctx, u, edge, hw, hh, hr); ctx.fill();
+      pathRound(ctx, u, thick - edge - hh, hw, hh, hr); ctx.fill();
+    }
+    if (f.edge) {
+      var ink = FILM_INK[f.ink] || FILM_INK.orange, size = s0 * 0.06 * f.scale / 100, inset = s0 * 0.03;
+      var vTop = edge / 2, vBot = thick - edge / 2, font = '400 ' + size.toFixed(3) + 'px ' + FONT_CSS.bebas, sp = size * 0.06;
+      ctx.fillStyle = ink;
+      ctx.shadowColor = ink;
+      ctx.shadowBlur = size * 0.25 * k;
+      ctx.textBaseline = 'middle';
+      var name = [lineText(s.lines[0], vals), lineText(s.lines[1], vals)].filter(Boolean).join('  ').toUpperCase();
+      var params = lineText(s.lines[2], vals).toUpperCase();
+      ctx.font = font;
+      var need = textW(ctx, name, sp) + textW(ctx, params, sp) + (name && params ? size * 1.5 : 0), room = span - 2 * inset;
+      var fk = need > room ? room / need : 1;
+      ctx.font = '400 ' + (size * fk).toFixed(3) + 'px ' + FONT_CSS.bebas;
+      if (name) drawSpaced(ctx, name, u0 + inset, vTop, sp * fk, 'left');
+      if (params) drawSpaced(ctx, params, u1 - inset, vTop, sp * fk, 'right');
+      ctx.font = font;
+      var N = (opt.index || 0) + 1;
+      drawSpaced(ctx, String(N), u0 + span * 0.08, vBot, sp, 'left');
+      var ax = u0 + span * 0.52, tri = size * 0.6;
+      ctx.beginPath(); ctx.moveTo(ax, vBot - tri / 2); ctx.lineTo(ax + tri * 0.9, vBot); ctx.lineTo(ax, vBot + tri / 2); ctx.closePath(); ctx.fill();
+      drawSpaced(ctx, N + 'A', ax + tri * 1.3, vBot, sp, 'left');
+      if (vals.date) drawSpaced(ctx, String(vals.date), u1 - inset, vBot, sp, 'right');
+      ctx.shadowBlur = 0;
+      var bx = u0 + span * 0.2, bh = size * 0.6, seed = N * 7 + 3;
+      for (var j = 0; j < 22; j++) {
+        seed = (seed * 9301 + 49297) % 233280;
+        if (seed % 5) ctx.fillRect(bx, vBot - bh / 2, size * (seed % 3 ? 0.08 : 0.16), bh);
+        bx += size * 0.22;
+      }
+    }
+    ctx.restore();
+  }
+  function drawBattery(ctx, right, cy, h) {
+    var w = h * 1.9, nub = h * 0.14, left = right - w - nub, g = h * 0.16, bw = (w - g * 4) / 3;
+    ctx.lineWidth = h * 0.11;
+    ctx.strokeRect(left, cy - h / 2, w, h);
+    ctx.fillRect(left + w, cy - h * 0.2, nub, h * 0.4);
+    for (var i = 0; i < 3; i++) ctx.fillRect(left + g + i * (bw + g), cy - h / 2 + g, bw, h - 2 * g);
+    return left;
+  }
+  function drawBolt(ctx, x, cy, h) {
+    var w = h * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.62, cy - h / 2); ctx.lineTo(x + w * 0.05, cy + h * 0.08); ctx.lineTo(x + w * 0.45, cy + h * 0.08);
+    ctx.lineTo(x + w * 0.3, cy + h / 2); ctx.lineTo(x + w * 0.95, cy - h * 0.12); ctx.lineTo(x + w * 0.55, cy - h * 0.12);
+    ctx.closePath(); ctx.fill();
+  }
+  function corners(ctx, x, y, w, h, len) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + len); ctx.lineTo(x, y); ctx.lineTo(x + len, y);
+    ctx.moveTo(x + w - len, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + len);
+    ctx.moveTo(x + w, y + h - len); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - len, y + h);
+    ctx.moveTo(x + len, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - len);
+    ctx.stroke();
+  }
+  function drawCcd(ctx, s, L, vals, opt, k) {
+    var cc = s.frame.ccd, P = L.photo, u = Math.min(P.w, P.h) / 100, fs = 3.8 * u * cc.scale / 100, m = 4.2 * u;
+    var N = (opt.index || 0) + 1;
+    var params = lineText(s.lines[2], vals);
+    var when = [String(vals.date || '').replace(/\./g, '/'), vals.time || ''].filter(Boolean).join(' ');
+    ctx.save();
+    ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = Math.max(1, 0.7 * u * k);
+    ctx.shadowOffsetY = 0.12 * u * k;
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    var font = '500 ' + fs.toFixed(3) + 'px ' + MONO_FONT;
+    ctx.font = font;
+    var xl = P.x + m, xr = P.x + P.w - m, yt = P.y + m + fs * 0.55, yb = P.y + P.h - m - fs * 0.55;
+    if (cc.mode === 'play') {
+      var tri = fs * 0.8;
+      ctx.beginPath(); ctx.moveTo(xl, yt - tri / 2); ctx.lineTo(xl + tri * 0.85, yt); ctx.lineTo(xl, yt + tri / 2); ctx.closePath(); ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.fillText('100-' + pad4(N), xl + fs * 1.2, yt);
+      drawBattery(ctx, xr, yt, fs * 0.72);
+    } else {
+      ctx.save();
+      ctx.strokeStyle = '#4be36b';
+      ctx.lineWidth = Math.max(0.5 * u, 0.7);
+      var aw = 15 * u, ah = 11 * u;
+      corners(ctx, P.x + (P.w - aw) / 2, P.y + (P.h - ah) / 2, aw, ah, 3.2 * u);
+      ctx.restore();
+      var bs = fs * 1.2;
+      ctx.lineWidth = Math.max(0.3 * u, 0.6);
+      ctx.strokeRect(xl, yt - bs / 2, bs * 1.05, bs);
+      ctx.textAlign = 'center';
+      ctx.fillText('P', xl + bs * 0.525, yt);
+      drawBolt(ctx, xl + bs * 1.05 + fs * 0.55, yt, fs * 0.95);
+      var left = drawBattery(ctx, xr, yt, fs * 0.72);
+      if (opt.mp) { ctx.textAlign = 'right'; ctx.fillText(Math.max(1, Math.round(opt.mp)) + 'M', left - fs * 0.6, yt); }
+    }
+    var wP = textW(ctx, params), wW = textW(ctx, when), room = xr - xl;
+    if (wP + wW + fs * 1.5 > room && wP + wW > 0) ctx.font = '500 ' + (fs * room / (wP + wW + fs * 1.5)).toFixed(3) + 'px ' + MONO_FONT;
+    ctx.textAlign = 'left';
+    if (params) ctx.fillText(params, xl, yb);
+    ctx.textAlign = 'right';
+    if (when) ctx.fillText(when, xr, yb);
+    ctx.restore();
+    if (L.bezel) {
+      var label = [lineText(s.lines[0], vals), lineText(s.lines[1], vals)].filter(Boolean).join('  ');
+      var by = P.y + P.h + L.bezel.bb / 2, ls = 21 * cc.scale / 100, mpText = opt.mp ? opt.mp.toFixed(1) + ' MEGA PIXELS' : '';
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      ctx.font = '500 ' + (ls * 0.78).toFixed(3) + 'px ' + FONT_CSS.system;
+      var wMp = textW(ctx, mpText, ls * 0.1);
+      ctx.font = '600 ' + ls.toFixed(3) + 'px ' + FONT_CSS.system;
+      var wLab = textW(ctx, label, ls * 0.1), roomL = P.w - 8 - (wMp ? wMp + ls * 2 : 0), lk = wLab > roomL && wLab > 0 ? roomL / wLab : 1;
+      if (lk < 1) ctx.font = '600 ' + (ls * lk).toFixed(3) + 'px ' + FONT_CSS.system;
+      ctx.fillStyle = '#a7a7ac';
+      if (label) drawSpaced(ctx, label, P.x + 4, by, ls * 0.1 * lk, 'left');
+      if (mpText) {
+        ctx.fillStyle = '#86868b';
+        ctx.font = '500 ' + (ls * 0.78).toFixed(3) + 'px ' + FONT_CSS.system;
+        drawSpaced(ctx, mpText, P.x + P.w - 4, by, ls * 0.1, 'right');
+      }
+      ctx.restore();
+    }
+  }
   function drawFrame(canvas, src, bgSrc, s, long, vals, opt) {
     opt = opt || {};
     var sd = dims(src);
-    var L = layout(sd.w, sd.h, s);
+    var L = frameLayout(sd.w, sd.h, s), st = L.style;
     var O = outSize(L, long);
     canvas.width = O.w;
     canvas.height = O.h;
@@ -1432,32 +1696,55 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    if (s.bg === 'solid') {
-      ctx.fillStyle = s.bgColor;
-      ctx.fillRect(0, 0, O.w, O.h);
-    } else {
-      drawBlurBg(ctx, bgSrc || src, src, O.w, O.h, s, opt);
-      if (s.tone) {
-        ctx.fillStyle = s.tone > 0 ? 'rgba(0,0,0,' + (s.tone / 100) + ')' : 'rgba(255,255,255,' + (-s.tone / 100) + ')';
+    if (st === 'blur') {
+      if (s.bg === 'solid') {
+        ctx.fillStyle = s.bgColor;
         ctx.fillRect(0, 0, O.w, O.h);
+      } else {
+        drawBlurBg(ctx, bgSrc || src, src, O.w, O.h, s, opt);
+        if (s.tone) {
+          ctx.fillStyle = s.tone > 0 ? 'rgba(0,0,0,' + (s.tone / 100) + ')' : 'rgba(255,255,255,' + (-s.tone / 100) + ')';
+          ctx.fillRect(0, 0, O.w, O.h);
+        }
+        drawBgGrain(ctx, O.w, O.h);
       }
-      drawGrain(ctx, O.w, O.h);
+    } else if (st === 'ccd' && L.bezel) {
+      var body = ctx.createLinearGradient(0, 0, 0, O.h);
+      body.addColorStop(0, '#2c2c2f'); body.addColorStop(1, '#161618');
+      ctx.fillStyle = body;
+      ctx.fillRect(0, 0, O.w, O.h);
+    } else if (st === 'leica') {
+      ctx.fillStyle = s.frame.leica.theme === 'black' ? '#0f0f0f' : '#ffffff';
+      ctx.fillRect(0, 0, O.w, O.h);
+    } else if (st === 'film' || st === 'mat' || st === 'polaroid') {
+      ctx.fillStyle = st === 'film' ? '#0f0d0c' : paperOf(s.frame[st].theme).bg;
+      ctx.fillRect(0, 0, O.w, O.h);
+      drawBgGrain(ctx, O.w, O.h);
     }
     var k = O.scale;
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    var P = L.photo;
-    var rad = Math.min(s.radius / 100 * L.W, Math.min(P.w, P.h) / 2);
-    if (s.shadow > 0) {
-      var a = s.shadow / 100, OFF = L.W * 4;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,' + (0.2 + 0.45 * a).toFixed(3) + ')';
-      ctx.shadowBlur = a * 0.05 * O.w;
-      ctx.shadowOffsetX = OFF * k;
-      ctx.shadowOffsetY = a * 0.014 * O.w;
-      ctx.fillStyle = '#000';
-      pathRound(ctx, P.x - OFF, P.y, P.w, P.h, rad);
+    var P = L.photo, rad = 0;
+    if (st === 'blur') {
+      rad = Math.min(s.radius / 100 * L.W, Math.min(P.w, P.h) / 2);
+      if (s.shadow > 0) {
+        var a = s.shadow / 100, OFF = L.W * 4;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,' + (0.2 + 0.45 * a).toFixed(3) + ')';
+        ctx.shadowBlur = a * 0.05 * O.w;
+        ctx.shadowOffsetX = OFF * k;
+        ctx.shadowOffsetY = a * 0.014 * O.w;
+        ctx.fillStyle = '#000';
+        pathRound(ctx, P.x - OFF, P.y, P.w, P.h, rad);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (st === 'film') {
+      rad = L.film.s0 * 0.012;
+      drawFilm(ctx, s, L, vals, opt, k);
+    } else if (st === 'ccd' && L.bezel) {
+      ctx.fillStyle = '#050505';
+      pathRound(ctx, P.x - 8, P.y - 8, P.w + 16, P.h + 16, 9);
       ctx.fill();
-      ctx.restore();
     }
     var photoImg = src;
     if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(src, Math.max(1, Math.round(P.w * k)), Math.max(1, Math.round(P.h * k)), s, vals, opt);
@@ -1467,7 +1754,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ctx.drawImage(photoImg, P.x, P.y, P.w, P.h);
     ctx.restore();
     if (photoImg !== src && !opt.cacheKey) releaseCanvas(photoImg);
-    drawTextBlock(ctx, s, L, vals, k);
+    if (st === 'blur') drawTextBlock(ctx, s, L, vals, k);
+    else if (st === 'mat' || st === 'polaroid') drawPaperText(ctx, s, L, vals, k);
+    else if (st === 'leica') drawLeica(ctx, s, L, vals);
+    else if (st === 'ccd') drawCcd(ctx, s, L, vals, opt, k);
     drawWatermark(ctx, s, L, vals);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     return O;
@@ -1476,14 +1766,22 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   /* ---------- fonts ---------- */
   var fontsSeen = new Set();
   function fontSpecs(s) {
-    var specs = [];
-    s.lines.forEach(function (l) { if (l.on) specs.push(l.weight + ' 40px ' + (FONT_CSS[l.font] || FONT_CSS.system)); });
-    if (s.wm.on && s.wm.type === 'text') specs.push(s.wm.weight + ' 40px ' + (FONT_CSS[s.wm.font] || FONT_CSS.system));
+    var specs = [], st = frameStyle(s);
+    function add(w, key) { specs.push(w + ' 40px ' + (FONT_CSS[key] || FONT_CSS.system)); }
+    if (st === 'blur' || st === 'mat' || st === 'polaroid') s.lines.forEach(function (l) { if (l.on) add(l.weight, l.font); });
+    if (st === 'leica') {
+      [400, 600, 700].forEach(function (w) { add(w, s.frame.leica.font); });
+      if (s.lines[0].on) add(s.lines[0].weight, s.lines[0].font);
+    }
+    if (st === 'film') add(400, 'bebas');
+    if (st === 'ccd') specs.push('500 40px ' + MONO_FONT, '600 40px ' + FONT_CSS.system);
+    if (s.wm.on && s.wm.type === 'text') add(s.wm.weight, s.wm.font);
     return specs;
   }
-  function ensureFonts(s) {
+  function ensureFonts(s) { return ensureSpecs(fontSpecs(s)); }
+  function ensureSpecs(specs) {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
-    var todo = fontSpecs(s).filter(function (x) { return !fontsSeen.has(x); });
+    var todo = uniq(specs).filter(function (x) { return !fontsSeen.has(x); });
     if (!todo.length) return Promise.resolve();
     var all = Promise.all(todo.map(function (x) { return document.fonts.load(x).catch(function () { return null; }); }));
     var timeout = new Promise(function (r) { setTimeout(r, 2500); });
@@ -1509,7 +1807,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ensureFonts(S).then(function () {
       if (my !== gen) return;
       try {
-        drawFrame(previewCanvas, currentPrev, currentPrev, S, previewLong(), valsFor(p), { space: WORK_SPACE, cacheKey: 'p' + p.id, fix: compareOrig ? null : p.fix });
+        drawFrame(previewCanvas, currentPrev, currentPrev, S, previewLong(), valsFor(p), { space: WORK_SPACE, cacheKey: 'p' + p.id, fix: compareOrig ? null : p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
       } catch (e) { console.error(e); }
     });
   }
@@ -1556,6 +1854,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       clearPhotoCache();
       setCompare(false);
       refreshFilterThumbs();
+      refreshFrameThumbs();
       renderStrip(); buildPhotoPanel(); buildFixPanel(); refreshVisibility(); updateReadout(); updateActions(); updateSizeHint();
       requestRender();
     }).catch(function (e) { console.error(e); toast('這張照片的預覽開不起來'); });
@@ -1609,7 +1908,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var src = p.sample ? sampleCanvas : d.img;
       var c = makeCanvas(1, 1);
       ctx2d(c, space);
-      drawFrame(c, src, bg, S, S.out.long, valsFor(p), { space: space, fix: p.fix });
+      drawFrame(c, src, bg, S, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
       var png = S.out.format === 'png';
       var thumb = makeThumb(c, 120);
       var size = { w: c.width, h: c.height };
@@ -1754,6 +2053,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (path) afterChange(path);
     saveSoon(); refreshVisibility(); requestRender(); updateSizeHint();
     if (path && /^aliases/.test(path)) updateReadout();
+    if (!$('#panel-layout').hidden) frameThumbsSoon();
   }
   function idOf(path) { return 'c-' + path.replace(/\./g, '-'); }
   function rangeRow(path, label, min, max, step, fmt) {
@@ -2174,44 +2474,66 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     refreshVisibility();
     refreshFilterThumbs();
   }
+  // Which text settings each frame style uses: the three free-layout styles use everything,
+  // the others place the lines themselves and only take their content (徠卡風 also uses line 1's lettering).
+  function textFree() { var st = frameStyle(S); return st === 'blur' || st === 'mat' || st === 'polaroid'; }
+  function logoUsed() { var st = frameStyle(S); return st === 'blur' || st === 'mat' || st === 'polaroid' || st === 'leica'; }
+  var TEXT_NOTES = {
+    none: '畫框關閉中，照片上不會印這些文字。想在照片上放參數，可以用「浮水印」，它也能插入參數。',
+    leica: '「徠卡風」的位置是固定的：第 1 行是右邊的品牌或 Logo，第 2 行是左邊的機型，第 3 行是右邊的參數。這裡改內容和開關；機型和參數的字體、大小在「版面」調整。',
+    film: '「底片」把第 1、2 行印在片邊左上，第 3 行印在右上，下方是格數和日期。這裡改內容和開關，片邊字型是固定的。',
+    ccd: '「CCD」把第 3 行的參數放在螢幕左下；開著「機身邊框」時，第 1、2 行印在機身上。這裡改內容和開關，字型是固定的。',
+    mat: '「簡約邊框」的文字顏色會跟著底色自動調整，其他都照這裡的設定。',
+    polaroid: '「拍立得」的文字顏色會跟著相紙自動調整，其他都照這裡的設定。'
+  };
   function buildTextPanel() {
     var panel = $('#panel-text');
-    var global = card('整體', [
-      colorRow('textColor', '文字顏色'),
+    function isBlur() { return frameStyle(S) === 'blur'; }
+    function frameOn() { return frameStyle(S) !== 'none'; }
+    var note = showIf(el('section', { class: 'card' }, el('div', { class: 'card-h' }, el('h2', { text: '畫框樣式' })),
+      Object.keys(TEXT_NOTES).map(function (k) {
+        return showIf(el('p', { class: 'hint', text: TEXT_NOTES[k] }), function () { return frameStyle(S) === k; });
+      })), function () { return !!TEXT_NOTES[frameStyle(S)]; });
+    var global = showIf(card('整體', [
+      showIf(colorRow('textColor', '文字顏色'), isBlur),
       segRow('align', '對齊', [['left', '靠左'], ['center', '置中'], ['right', '靠右']]),
       rangeRow('textY', '上下位置', -100, 100, 1, function (v) { return v > 0 ? '下 ' + v : v < 0 ? '上 ' + (-v) : '0'; }),
       rangeRow('gap', '行距', 0, 5, 0.05, pct),
-      switchRow('textShadow', '文字陰影（淺色背景時好讀）')
-    ]);
+      showIf(switchRow('textShadow', '文字陰影（淺色背景時好讀）'), isBlur)
+    ]), textFree);
     var titles = ['第 1 行・品牌／Logo', '第 2 行・機型', '第 3 行・參數'];
-    panel.replaceChildren(global, lineCard(0, titles[0]), lineCard(1, titles[1]), lineCard(2, titles[2]), tabResetRow('text'));
+    panel.replaceChildren(note, global,
+      showIf(lineCard(0, titles[0]), frameOn), showIf(lineCard(1, titles[1]), frameOn), showIf(lineCard(2, titles[2]), frameOn),
+      tabResetRow('text'));
     refreshVisibility();
   }
   function lineCard(i, title) {
     var b = 'lines.' + i;
-    function isLogo() { return i === 0 && !!logoImg && !!S.lines[0].logo; }
+    function isLogo() { return i === 0 && !!logoImg && !!S.lines[0].logo && logoUsed(); }
     function notLogo() { return !isLogo(); }
+    function lettering() { return notLogo() && (textFree() || (i === 0 && frameStyle(S) === 'leica')); }
+    function sizing() { return notLogo() && textFree(); }
     var rows = [];
     if (i === 0) {
       var fb = fileButton('logoFile', logoImg ? '換 Logo 圖片' : '上傳 Logo 圖片', function (f) { loadUserImage(f, 'logo'); });
       rows.push(
-        el('div', { class: 'row wide' }, el('span', { class: 'lbl', text: 'Logo' }),
-          el('div', { class: 'btnrow' }, fb[0], logoImg ? el('button', { type: 'button', class: 'btn small', onclick: function () { clearUserImage('logo'); } }, '移除') : null, fb[1])),
-        showIf(switchRow('lines.0.logo', '用 Logo 取代文字'), function () { return !!logoImg; }),
-        showIf(rangeRow('lines.0.logoH', 'Logo 高度', 1, 12, 0.05, pct), isLogo),
+        showIf(el('div', { class: 'row wide' }, el('span', { class: 'lbl', text: 'Logo' }),
+          el('div', { class: 'btnrow' }, fb[0], logoImg ? el('button', { type: 'button', class: 'btn small', onclick: function () { clearUserImage('logo'); } }, '移除') : null, fb[1])), logoUsed),
+        showIf(switchRow('lines.0.logo', '用 Logo 取代文字'), function () { return !!logoImg && logoUsed(); }),
+        showIf(rangeRow('lines.0.logoH', 'Logo 高度', 1, 12, 0.05, pct), function () { return isLogo() && textFree(); }),
         showIf(switchRow('lines.0.logoTint', 'Logo 染成文字顏色'), isLogo)
       );
     }
     rows.push(
       showIf(textRow(b + '.tpl', '內容'), notLogo),
-      showIf(selectRow(b + '.font', '字體', FONT_OPTS), notLogo),
-      showIf(selectRow(b + '.weight', '粗細', WEIGHTS, true), notLogo),
-      showIf(rangeRow(b + '.size', '大小', 0.5, 7, 0.05, pct), notLogo),
-      rangeRow(b + '.opacity', '不透明度', 5, 100, 1, function (v) { return v + '%'; }),
-      showIf(rangeRow(b + '.spacing', '字距', -5, 80, 1, function (v) { return (v / 100).toFixed(2) + 'em'; }), notLogo),
+      showIf(selectRow(b + '.font', '字體', FONT_OPTS), lettering),
+      showIf(selectRow(b + '.weight', '粗細', WEIGHTS, true), lettering),
+      showIf(rangeRow(b + '.size', '大小', 0.5, 7, 0.05, pct), sizing),
+      showIf(rangeRow(b + '.opacity', '不透明度', 5, 100, 1, function (v) { return v + '%'; }), function () { return textFree() || isLogo(); }),
+      showIf(rangeRow(b + '.spacing', '字距', -5, 80, 1, function (v) { return (v / 100).toFixed(2) + 'em'; }), lettering),
       showIf(switchRow(b + '.upper', '英文全部大寫'), notLogo)
     );
-    if (i === 0) rows.push(el('p', { class: 'hint', text: 'Logo 請用你自己的去背 PNG 圖片。沒有上傳時，這一行就顯示文字。' }));
+    if (i === 0) rows.push(showIf(el('p', { class: 'hint', text: 'Logo 請用你自己的去背 PNG 圖片。沒有上傳時，這一行就顯示文字。' }), logoUsed));
     return card(title, rows, b + '.on');
   }
   function posRow() {
@@ -2252,31 +2574,134 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       showIf(el('p', { class: 'hint', text: '圖片浮水印建議用去背 PNG，例如簽名或個人標誌。' }), function () { return !isText(); })
     ], 'wm.on'));
   }
+  /* ---------- frame style picker: each tile is the current photo in that style ---------- */
+  var frameTiles = [], frameThumbJob = 0, frameThumbTimer = 0, frameThumbSrc = { key: null, canvas: null };
+  function styleVariant(id) {
+    var s2 = Object.assign({}, S);
+    s2.frame = Object.assign({}, S.frame, { on: true, style: id });
+    return s2;
+  }
+  function frameThumbsSoon() { clearTimeout(frameThumbTimer); frameThumbTimer = setTimeout(refreshFrameThumbs, 250); }
+  function refreshFrameThumbs() {
+    var p = currentPhoto(), panel = $('#panel-layout');
+    if (!p || !currentPrev || !frameTiles.length || !panel || panel.hidden || frameStyle(S) === 'none') return;
+    if (frameThumbSrc.key !== p.id) {
+      if (frameThumbSrc.canvas) releaseCanvas(frameThumbSrc.canvas);
+      var d = dims(currentPrev), kk = Math.min(1, 360 / Math.max(d.w, d.h));
+      var c = makeCanvas(Math.max(1, Math.round(d.w * kk)), Math.max(1, Math.round(d.h * kk)));
+      var g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(currentPrev, 0, 0, c.width, c.height);
+      frameThumbSrc = { key: p.id, canvas: c };
+    }
+    var job = ++frameThumbJob, vals = valsFor(p), opt = { space: 'srgb', fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 };
+    var specs = [];
+    FRAME_STYLES.forEach(function (f) { specs = specs.concat(fontSpecs(styleVariant(f[0]))); });
+    ensureSpecs(specs).then(function () {
+      var i = 0;
+      (function next() {
+        if (job !== frameThumbJob) return;
+        var t = frameTiles[i++];
+        if (!t) return;
+        if (t[1].isConnected) {
+          var tmp = makeCanvas(1, 1);
+          try {
+            drawFrame(tmp, frameThumbSrc.canvas, frameThumbSrc.canvas, styleVariant(t[0]), 260, vals, opt);
+            var T = t[1].width, g2 = t[1].getContext('2d'), kf = Math.min((T - 16) / tmp.width, (T - 16) / tmp.height);
+            g2.clearRect(0, 0, T, T);
+            g2.imageSmoothingQuality = 'high';
+            g2.drawImage(tmp, (T - tmp.width * kf) / 2, (T - tmp.height * kf) / 2, tmp.width * kf, tmp.height * kf);
+          } catch (e) { console.error(e); }
+          releaseCanvas(tmp);
+        }
+        setTimeout(next, 0);
+      })();
+    });
+  }
+  function chooseFrame(id) {
+    if (S.frame.style === id) return;
+    S.frame.style = id;
+    $$('#panel-layout .ftile[data-style]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-style') === id)); });
+    changed('frame.style');
+  }
   function buildLayoutPanel() {
     var panel = $('#panel-layout');
     function blur() { return S.bg === 'blur'; }
+    function is(st) { return function () { return frameStyle(S) === st; }; }
+    function percent(v) { return v + '%'; }
+    frameTiles = [];
+    var tiles = el('div', { class: 'fstyles', 'data-path': 'frame.style' }, FRAME_STYLES.map(function (f) {
+      var cv = el('canvas', { width: '192', height: '192', 'aria-hidden': 'true' });
+      frameTiles.push([f[0], cv]);
+      return el('button', { type: 'button', class: 'ftile', 'data-style': f[0], 'aria-pressed': String(S.frame.style === f[0]), onclick: function () { chooseFrame(f[0]); } },
+        cv, el('span', { text: f[1] }));
+    }));
+    var paperThemes = [['white', '白'], ['cream', '米白'], ['black', '黑']];
     panel.replaceChildren(
-      card('畫面', [
+      card('畫框', [
+        tiles,
+        el('p', { class: 'hint', text: '點一下換樣式，細節在下面調整。不想要畫框，就關掉右上角的開關。' })
+      ], 'frame.on'),
+      showIf(el('section', { class: 'card' }, el('div', { class: 'card-h' }, el('h2', { text: '只輸出照片' })),
+        el('p', { class: 'hint', text: '畫框關閉中：輸出只有照片本身，比例和原圖一樣，也不會放大超過原圖。濾鏡、修復、日期戳記和浮水印照樣會套用。' })),
+        function () { return frameStyle(S) === 'none'; }),
+      showIf(card('畫面', [
         selectRow('ratio', '比例', RATIOS),
         rangeRow('side', '左右留白', 0, 15, 0.1, pct),
         rangeRow('top', '上方留白', 0, 15, 0.1, pct),
         rangeRow('bottom', '文字區高度', 0, 45, 0.1, pct)
-      ]),
-      card('照片', [
+      ]), is('blur')),
+      showIf(card('照片', [
         rangeRow('radius', '圓角', 0, 6, 0.05, pct),
         rangeRow('shadow', '陰影', 0, 100, 1, function (v) { return String(v); })
-      ]),
-      card('背景', [
+      ]), is('blur')),
+      showIf(card('背景', [
         segRow('bg', '背景', [['blur', '模糊照片'], ['solid', '純色']]),
         showIf(rangeRow('blur', '模糊程度', 0, 100, 1, function (v) { return String(v); }), blur),
         showIf(rangeRow('zoom', '放大', 1, 2.5, 0.01, function (v) { return v.toFixed(2) + '×'; }), blur),
         showIf(rangeRow('tone', '亮暗', -60, 80, 1, function (v) { return v > 0 ? '暗 ' + v : v < 0 ? '亮 ' + (-v) : '0'; }), blur),
         showIf(colorRow('bgColor', '顏色'), function () { return S.bg === 'solid'; }),
         showIf(el('p', { class: 'hint', text: '純色背景如果選淺色，記得到「文字」把文字顏色改深。' }), function () { return S.bg === 'solid'; })
-      ]),
+      ]), is('blur')),
+      showIf(card('徠卡風', [
+        segRow('frame.leica.theme', '底色', [['white', '白'], ['black', '黑']]),
+        rangeRow('frame.leica.bar', '資訊條高度', 6, 20, 0.1, pct),
+        rangeRow('frame.leica.border', '照片外框', 0, 8, 0.1, pct),
+        selectRow('frame.leica.font', '字體', FONT_OPTS),
+        rangeRow('frame.leica.scale', '文字大小', 60, 150, 1, percent),
+        switchRow('frame.leica.date', '顯示拍攝日期時間'),
+        switchRow('frame.leica.lens', '顯示鏡頭型號'),
+        el('p', { class: 'hint', text: '左邊是機型，右邊是品牌（或你自己的 Logo）和參數。要改內容或放 Logo，到「文字」。' })
+      ]), is('leica')),
+      showIf(card('底片', [
+        segRow('frame.film.ink', '片邊字色', [['orange', '橘'], ['yellow', '黃'], ['white', '白']]),
+        switchRow('frame.film.edge', '片邊文字'),
+        rangeRow('frame.film.scale', '文字大小', 60, 150, 1, percent),
+        el('p', { class: 'hint', text: '仿 35mm 底片條：上下是齒孔，片邊印機型、參數、格數和日期，格數照照片順序編號。直式照片會變成直的底片條。' })
+      ]), is('film')),
+      showIf(card('CCD', [
+        segRow('frame.ccd.mode', '螢幕畫面', [['shoot', '拍攝中'], ['play', '播放']]),
+        switchRow('frame.ccd.bezel', '機身邊框'),
+        rangeRow('frame.ccd.scale', '文字大小', 60, 150, 1, percent),
+        el('p', { class: 'hint', text: '像老數位相機的螢幕：拍攝中有對焦框、閃光燈和電池，播放會顯示檔案編號。想要橘色日期，到「濾鏡」打開日期戳記。' })
+      ]), is('ccd')),
+      showIf(card('拍立得', [
+        segRow('frame.polaroid.theme', '相紙', paperThemes),
+        rangeRow('frame.polaroid.border', '邊框寬度', 2, 10, 0.1, pct),
+        rangeRow('frame.polaroid.bottom', '下方高度', 10, 40, 0.1, pct),
+        el('p', { class: 'hint', text: '文字的內容、字體和大小在「文字」設定，顏色會跟著相紙自動調整。想要手寫感，可以把字體換成 Snell Roundhand。' })
+      ]), is('polaroid')),
+      showIf(card('簡約邊框', [
+        segRow('frame.mat.theme', '底色', paperThemes),
+        selectRow('frame.mat.ratio', '比例', RATIOS),
+        rangeRow('frame.mat.border', '邊框寬度', 0, 15, 0.1, pct),
+        rangeRow('frame.mat.bottom', '文字區高度', 0, 40, 0.1, pct),
+        el('p', { class: 'hint', text: '文字的內容、字體和大小在「文字」設定，顏色會跟著底色自動調整。' })
+      ]), is('mat')),
       tabResetRow('layout')
     );
     refreshVisibility();
+    setTimeout(refreshFrameThumbs, 0);
   }
   function buildOutPanel() {
     var panel = $('#panel-out');
@@ -2323,12 +2748,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     buildPhotoPanel(); buildFixPanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
     refreshVisibility();
   }
+  // Without a frame the photo is never enlarged past its own size.
+  function outLong(p) { return frameStyle(S) === 'none' ? Math.min(S.out.long, Math.max(p.w, p.h)) : S.out.long; }
   function updateSizeHint() {
     var e = document.getElementById('outSize');
     var p = currentPhoto();
     if (!e || !p) return;
-    var O = outSize(layout(p.w, p.h, S), S.out.long);
-    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（已依瀏覽器上限自動縮小）' : '') + '。';
+    var long = outLong(p), O = outSize(frameLayout(p.w, p.h, S), long);
+    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（已依瀏覽器上限自動縮小）' : '') +
+      (long < S.out.long ? '（畫框關閉時保持原圖大小，不放大）' : '') + '。';
   }
 
   /* ---------- chrome ---------- */
@@ -2336,6 +2764,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function selectTab(name) {
     if (TABS.indexOf(name) < 0) name = 'text';
     if (name === 'filter') setTimeout(refreshFilterThumbs, 0);
+    if (name === 'layout') setTimeout(refreshFrameThumbs, 0);
     TABS.forEach(function (t) {
       var on = t === name;
       var tab = document.getElementById('tab-' + t);
