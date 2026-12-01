@@ -75,6 +75,12 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 #preview{display:block;max-width:100%;max-height:100%;box-shadow:0 2px 6px var(--shadow),0 14px 36px var(--shadow)}
 .badge{position:absolute;left:12px;top:12px;font-size:.74rem;padding:3px 9px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line)}
 .badge.right{left:auto;right:12px;background:var(--accent);color:var(--accent-fg);border-color:transparent;font-weight:600}
+.stage-inner.picking #preview{cursor:crosshair;touch-action:none}
+.pickbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);padding:7px 14px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 2px 10px var(--shadow);font-size:.84rem;line-height:1.35;z-index:2}
+.pickbar span{min-width:0}
+.pickbar{pointer-events:none}
+.pickbar button{pointer-events:auto}
+.pickdot{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.5),inset 0 0 0 2px rgba(0,0,0,.35);pointer-events:none;z-index:2}
 .hold{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .busy{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:max-content;max-width:90%;font-size:.8rem;padding:6px 12px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line);font-variant-numeric:tabular-nums}
 
@@ -741,10 +747,16 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   // Dehaze follows the dark-channel prior (He, Sun & Tang 2009) refined with a guided filter (He, Sun & Tang 2010).
   // The model is estimated on a small copy and applied at full size; then highlights, shadows, clarity, vibrance.
   var FIX_KEYS = ['dehaze', 'hl', 'sh', 'clarity', 'vib'];
-  var FIX_DEF = { dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0 };
+  // White balance: wbr/wbg/wbb are natural-log gains for linear R, G, B from 自動 or a picked spot,
+  // wbs their strength in %, wbl 1 = only where the cast light falls, wbm how it was set (1 自動, 2 白色, 3 皮膚).
+  var WB_KEYS = ['wbr', 'wbg', 'wbb', 'wbs', 'wbl', 'wbm', 'temp', 'tint'];
+  var FIX_DEF = { dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0 };
   var FIX_ZERO = { hl: 0, sh: 0, clarity: 0, vib: 0 };
-  function fixActive(f) { return !!f && FIX_KEYS.some(function (k) { return !!f[k]; }); }
-  function fixSig(f) { return fixActive(f) ? FIX_KEYS.map(function (k) { return f[k]; }).join(',') : ''; }
+  function toneActive(f) { return !!f && FIX_KEYS.some(function (k) { return !!f[k]; }); }
+  function wbPicked(f) { return !!f && !!f.wbs && (!!f.wbr || !!f.wbg || !!f.wbb); }
+  function wbActive(f) { return !!f && (wbPicked(f) || !!f.temp || !!f.tint); }
+  function fixActive(f) { return toneActive(f) || wbActive(f); }
+  function fixSig(f) { return fixActive(f) ? FIX_KEYS.concat(WB_KEYS).map(function (k) { return f[k] || 0; }).join(',') : ''; }
   function smooth(e0, e1, x) { var u = (x - e0) / (e1 - e0); u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
   function boxMean(src, w, h, r) {
     var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, acc, cnt, add, sub, row;
@@ -886,8 +898,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     for (i = 0; i < 1024; i++) { acc += hist[i]; if (acc >= need) return i / 1023; }
     return 1;
   }
-  function fixData(d, w, h, f) {
+  function fixData(d, w, h, f, space) {
     if (!fixActive(f)) return;
+    if (wbActive(f)) wbData(d, w, h, f, space);
+    if (!toneActive(f)) return;
     var g = fixGrid(d, w, h), sw = g.w, sh = g.h, n = g.n, i, c = [0, 0, 0];
     var M = null, hm = null, lum = new Float32Array(n);
     if (f.dehaze > 0) {
@@ -954,6 +968,294 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var dehaze = Math.round(Math.min(70, Math.max(0, (med - 0.06) / 0.4 * 75)));
     if (dehaze < 8) dehaze = 0;
     return { dehaze: dehaze, hl: p98 > 0.9 ? -25 : -15, sh: 0, clarity: 20, vib: dehaze ? 25 : 15 };
+  }
+
+  /* ---------- white balance ---------- */
+  // Corrections are channel gains in linear sRGB. In 局部 mode each spot gets the correction in proportion to how
+  // much of the cast light falls on it, so a purple LED cast on a person can go while the gold lights behind stay gold.
+  var LIN8 = new Float32Array(256), ENC = new Uint8ClampedArray(4097);
+  (function () {
+    var i, c;
+    for (i = 0; i < 256; i++) { c = i / 255; LIN8[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    for (i = 0; i <= 4096; i++) { c = i / 4096; ENC[i] = Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); }
+  })();
+  var P3_TO_SRGB = [1.2249401, -0.2249404, 0, -0.0420569, 1.0420571, 0, -0.0196376, -0.0786361, 1.0982735];
+  var SRGB_TO_P3 = [0.8224621, 0.177538, 0, 0.0331941, 0.9668058, 0, 0.0170827, 0.0723974, 0.9105199];
+  var SRGB_XYZ = [0.4124564, 0.3575761, 0.1804375, 0.2126729, 0.7151522, 0.072175, 0.0193339, 0.119192, 0.9503041];
+  var XYZ_SRGB = [3.2404542, -1.5371385, -0.4985314, -0.969266, 1.8760108, 0.041556, 0.0556434, -0.2040259, 1.0572252];
+  var D65 = [0.95047, 1, 1.08883];
+  function lumOf(c) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+  function mul3(M, c) { return [M[0] * c[0] + M[1] * c[1] + M[2] * c[2], M[3] * c[0] + M[4] * c[1] + M[5] * c[2], M[6] * c[0] + M[7] * c[1] + M[8] * c[2]]; }
+  function linToLab(c) {
+    var x = mul3(SRGB_XYZ, c), f = [0, 0, 0];
+    for (var i = 0; i < 3; i++) { var t = x[i] / D65[i]; f[i] = t > 0.008856 ? Math.cbrt(t) : t / 0.128418 + 4 / 29; }
+    return [116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])];
+  }
+  function labToLin(lab) {
+    var fy = (lab[0] + 16) / 116, f = [fy + lab[1] / 500, fy, fy - lab[2] / 200], x = [0, 0, 0];
+    for (var i = 0; i < 3; i++) x[i] = (f[i] > 6 / 29 ? f[i] * f[i] * f[i] : 0.128418 * (f[i] - 4 / 29)) * D65[i];
+    return mul3(XYZ_SRGB, x);
+  }
+  // 色溫 warms or cools, 色調 moves between green and magenta; a mid grey keeps its brightness.
+  function manualGains(f) {
+    var t = (f.temp || 0) / 100, m = (f.tint || 0) / 100;
+    var r = 0.3 * t, g = -0.3 * m, b = -0.3 * t;
+    var n = Math.log(0.2126 * Math.exp(r) + 0.7152 * Math.exp(g) + 0.0722 * Math.exp(b));
+    return [r - n, g - n, b - n];
+  }
+  // Average the picture onto a small grid of linear sRGB values (long side 360).
+  function wbGrid(d, w, h, p3) {
+    var k = Math.min(1, 360 / Math.max(w, h));
+    var sw = Math.max(1, Math.round(w * k)), sh = Math.max(1, Math.round(h * k)), n = sw * sh;
+    var R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), C = new Float32Array(n);
+    var cx = new Int32Array(w), x, y, i, p, cy;
+    for (x = 0; x < w; x++) cx[x] = Math.min(sw - 1, Math.floor(x * sw / w));
+    for (y = 0; y < h; y++) {
+      cy = Math.min(sh - 1, Math.floor(y * sh / h)) * sw; p = y * w * 4;
+      for (x = 0; x < w; x++, p += 4) { i = cy + cx[x]; R[i] += LIN8[d[p]]; G[i] += LIN8[d[p + 1]]; B[i] += LIN8[d[p + 2]]; C[i]++; }
+    }
+    for (i = 0; i < n; i++) {
+      var c = C[i] || 1, v = [R[i] / c, G[i] / c, B[i] / c];
+      if (p3) v = mul3(P3_TO_SRGB, v);
+      R[i] = v[0]; G[i] = v[1]; B[i] = v[2];
+    }
+    return { w: sw, h: sh, n: n, R: R, G: G, B: B };
+  }
+  // How much each grid cell is lit by the cast light (du, dv in log R/G, log B/G): a neutral surface fully in it
+  // scores 1. Smoothed (normalised blur, then a guided filter on brightness) so it follows objects, not colours.
+  function wbWeights(gr, du, dv) {
+    var w = gr.w, h = gr.h, n = gr.n, i, dd = du * du + dv * dv || 1, e = 1e-4;
+    var s = new Float32Array(n), cf = new Float32Array(n), I = new Float32Array(n);
+    for (i = 0; i < n; i++) {
+      var r = Math.max(0, gr.R[i]), g = Math.max(0, gr.G[i]), b = Math.max(0, gr.B[i]);
+      var y = 0.2126 * r + 0.7152 * g + 0.0722 * b, c = (y - 0.004) / 0.02;
+      c = c < 0 ? 0 : c > 1 ? 1 : c;
+      cf[i] = c;
+      s[i] = c * (Math.log((r + e) / (g + e)) * du + Math.log((b + e) / (g + e)) * dv) / dd;
+      I[i] = Math.log(y + 0.01);
+    }
+    var L = Math.max(w, h), rb = Math.max(1, Math.round(L * 0.01));
+    var num = boxMean(boxMean(s, w, h, rb), w, h, rb), den = boxMean(boxMean(cf, w, h, rb), w, h, rb);
+    var lo = Infinity, hi = -Infinity;
+    for (i = 0; i < n; i++) { s[i] = num[i] / (den[i] + 1e-6); if (I[i] < lo) lo = I[i]; if (I[i] > hi) hi = I[i]; }
+    var II = new Float32Array(n), IP = new Float32Array(n);
+    for (i = 0; i < n; i++) { I[i] = (I[i] - lo) / (hi - lo + 1e-6); II[i] = I[i] * I[i]; IP[i] = I[i] * s[i]; }
+    var r2 = Math.max(2, Math.round(L * 0.035)), eps = 4e-3;
+    var mI = boxMean(I, w, h, r2), mP = boxMean(s, w, h, r2), mII = boxMean(II, w, h, r2), mIP = boxMean(IP, w, h, r2);
+    var a = new Float32Array(n), b0 = new Float32Array(n);
+    for (i = 0; i < n; i++) { a[i] = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + eps); b0[i] = mP[i] - a[i] * mI[i]; }
+    var ma = boxMean(a, w, h, r2), mb = boxMean(b0, w, h, r2), out = new Float32Array(n);
+    for (i = 0; i < n; i++) out[i] = smooth(0.15, 0.55, ma[i] * I[i] + mb[i]);
+    return out;
+  }
+  // Gains for linear P3 pixels: to linear sRGB, scale, back, folded into one matrix.
+  function p3Gain(g) {
+    var A = P3_TO_SRGB, B = SRGB_TO_P3, out = [], r, c;
+    for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) out.push(B[r * 3] * g[0] * A[c] + B[r * 3 + 1] * g[1] * A[3 + c] + B[r * 3 + 2] * g[2] * A[6 + c]);
+    return out;
+  }
+  function wbData(d, w, h, f, space) {
+    var p3 = space === 'display-p3', mg = manualGains(f), k = wbPicked(f) ? f.wbs / 100 : 0;
+    var pg = [k * (f.wbr || 0), k * (f.wbg || 0), k * (f.wbb || 0)], local = !!(k && f.wbl), wm = null, gw = 0, gh = 0;
+    if (local) {
+      var gr = wbGrid(d, w, h, p3);
+      wm = wbWeights(gr, (f.wbg || 0) - (f.wbr || 0), (f.wbg || 0) - (f.wbb || 0));
+      gw = gr.w; gh = gr.h;
+    }
+    // 65 levels of the local weight are plenty; each gets its gain matrix up front.
+    var LV = local ? 64 : 0, mats = [], q;
+    for (q = 0; q <= LV; q++) {
+      var t = LV ? q / LV : 1, g3 = [Math.exp(mg[0] + t * pg[0]), Math.exp(mg[1] + t * pg[1]), Math.exp(mg[2] + t * pg[2])];
+      mats.push(p3 ? p3Gain(g3) : [g3[0], 0, 0, 0, g3[1], 0, 0, 0, g3[2]]);
+    }
+    var ux = local ? upAxis(w, gw) : null, uy = local ? upAxis(h, gh) : null, rw = local ? new Float32Array(gw) : null;
+    var m = mats[0], x, y, i;
+    for (y = 0; y < h; y++) {
+      if (local) {
+        var o0 = uy.i0[y] * gw, o1 = uy.i1[y] * gw, fy = uy.f[y];
+        for (x = 0; x < gw; x++) rw[x] = wm[o0 + x] + (wm[o1 + x] - wm[o0 + x]) * fy;
+      }
+      for (x = 0, i = y * w * 4; x < w; x++, i += 4) {
+        if (local) {
+          var xa = ux.i0[x], wv = rw[xa] + (rw[ux.i1[x]] - rw[xa]) * ux.f[x];
+          m = mats[(wv * LV + 0.5) | 0];
+        }
+        var r = LIN8[d[i]], g = LIN8[d[i + 1]], b = LIN8[d[i + 2]];
+        var r2 = m[0] * r + m[1] * g + m[2] * b, g2 = m[3] * r + m[4] * g + m[5] * b, b2 = m[6] * r + m[7] * g + m[8] * b;
+        d[i] = r2 <= 0 ? 0 : r2 >= 1 ? 255 : ENC[(r2 * 4096 + 0.5) | 0];
+        d[i + 1] = g2 <= 0 ? 0 : g2 >= 1 ? 255 : ENC[(g2 * 4096 + 0.5) | 0];
+        d[i + 2] = b2 <= 0 ? 0 : b2 >= 1 ? 255 : ENC[(b2 * 4096 + 0.5) | 0];
+      }
+    }
+  }
+  // Natural-log gains that turn ref into (gains) while keeping ref's brightness.
+  function wbKeepLum(ref, lg) {
+    var y1 = lumOf([ref[0] * Math.exp(lg[0]), ref[1] * Math.exp(lg[1]), ref[2] * Math.exp(lg[2])]);
+    var kk = Math.log(lumOf(ref) / Math.max(1e-6, y1));
+    return [lg[0] + kk, lg[1] + kk, lg[2] + kk];
+  }
+  function wbFromWhite(ref) {
+    var e = 1e-4;
+    return wbKeepLum(ref, [-Math.log((ref[0] + e) / (ref[1] + e)), 0, -Math.log((ref[2] + e) / (ref[1] + e))]);
+  }
+  // Skin is aimed at a natural skin colour of the same lightness (CIELAB a* 16, b* 8).
+  function wbFromSkin(ref) {
+    var lab = linToLab(ref), t = labToLin([lab[0], 16, 8]), e = 1e-4;
+    return wbKeepLum(ref, [Math.log((Math.max(0, t[0]) + e) / (ref[0] + e)), Math.log((Math.max(0, t[1]) + e) / (ref[1] + e)), Math.log((Math.max(0, t[2]) + e) / (ref[2] + e))]);
+  }
+  // A cast stronger than this is more likely a coloured object than light; scale it back.
+  function wbCap(lg) {
+    var du = lg[1] - lg[0], dv = lg[1] - lg[2], mag = Math.sqrt(du * du + dv * dv), lim = 1.6;
+    if (mag <= lim) return { lg: lg, capped: false };
+    var s = lim / mag;
+    return { lg: [lg[0] * s, lg[1] * s, lg[2] * s], capped: true };
+  }
+  // A small copy read in the working colour space (P3 on iPhone), so strong casts are not clipped to sRGB first.
+  function smallLinear(src, long) {
+    var dd = dims(src), k = Math.min(1, long / Math.max(dd.w, dd.h));
+    var cw = Math.max(1, Math.round(dd.w * k)), ch = Math.max(1, Math.round(dd.h * k));
+    var cv = makeCanvas(cw, ch), cg = ctx2d(cv, WORK_SPACE);
+    cg.imageSmoothingQuality = 'high';
+    cg.drawImage(src, 0, 0, cw, ch);
+    var data = cg.getImageData(0, 0, cw, ch).data;
+    releaseCanvas(cv);
+    return { w: cw, h: ch, data: data, p3: WORK_SPACE === 'display-p3' };
+  }
+  function pxLinear(d, i, p3) {
+    var c = [LIN8[d[i]], LIN8[d[i + 1]], LIN8[d[i + 2]]];
+    return p3 ? mul3(P3_TO_SRGB, c) : c;
+  }
+  // Average linear colour around a point of the photo (nx, ny in 0..1), leaving out the darkest
+  // part (shadows, hair, seams) and anything blown out.
+  function wbSampleAt(src, nx, ny, kind) {
+    var dd = dims(src), rr = Math.max(3, Math.max(dd.w, dd.h) * 0.018), px = nx * dd.w, py = ny * dd.h;
+    var x0 = Math.max(0, px - rr), y0 = Math.max(0, py - rr), x1 = Math.min(dd.w, px + rr), y1 = Math.min(dd.h, py + rr);
+    if (x1 - x0 < 1 || y1 - y0 < 1) return null;
+    var N = 48, cv = makeCanvas(N, N), cg = ctx2d(cv, WORK_SPACE), p3 = WORK_SPACE === 'display-p3';
+    cg.imageSmoothingQuality = 'high';
+    cg.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, N, N);
+    var data = cg.getImageData(0, 0, N, N).data, list = [], x, y, i;
+    releaseCanvas(cv);
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+      var sx = x0 + (x + 0.5) / N * (x1 - x0) - px, sy = y0 + (y + 0.5) / N * (y1 - y0) - py;
+      if (sx * sx + sy * sy > rr * rr) continue;
+      i = (y * N + x) * 4;
+      if (data[i] > 251 && data[i + 1] > 251 && data[i + 2] > 251) continue;
+      var c = pxLinear(data, i, p3);
+      list.push([Math.max(0, c[0]), Math.max(0, c[1]), Math.max(0, c[2]), lumOf(c)]);
+    }
+    if (list.length < 12) return null;
+    list.sort(function (a, b) { return a[3] - b[3]; });
+    var a0 = Math.floor(list.length * (kind === 'skin' ? 0.15 : 0.45)), a1 = Math.max(a0 + 1, Math.floor(list.length * (kind === 'skin' ? 0.9 : 0.97)));
+    var s = [0, 0, 0];
+    for (i = a0; i < a1; i++) { s[0] += list[i][0]; s[1] += list[i][1]; s[2] += list[i][2]; }
+    return [s[0] / (a1 - a0), s[1] / (a1 - a0), s[2] / (a1 - a0)];
+  }
+  // Share of the picture the correction would reach in 局部 mode; a cast over most of it is simply a whole-photo cast.
+  function wbCoverage(src, lg) {
+    var sm = smallLinear(src, 360), gr = wbGrid(sm.data, sm.w, sm.h, sm.p3);
+    var wm = wbWeights(gr, lg[1] - lg[0], lg[1] - lg[2]), sum = 0, cnt = 0;
+    for (var i = 0; i < gr.n; i++) {
+      if (0.2126 * gr.R[i] + 0.7152 * gr.G[i] + 0.0722 * gr.B[i] > 0.02) { sum += wm[i]; cnt++; }
+    }
+    return cnt ? sum / cnt : 1;
+  }
+  function medianOf(a) {
+    var b = Float32Array.from ? Float32Array.from(a) : new Float32Array(a);
+    b.sort();
+    return b.length ? b[b.length >> 1] : 0;
+  }
+  function percentileOf(a, p) {
+    var b = Float32Array.from ? Float32Array.from(a) : new Float32Array(a);
+    b.sort();
+    return b.length ? b[Math.min(b.length - 1, Math.max(0, Math.floor(p * (b.length - 1))))] : 0;
+  }
+  function warmish(u, v) { return u > -0.05 && v < 0.05; }
+  // 自動: find surfaces that are probably grey. Their local contrast is the same in R, G and B whatever the light
+  // colour (Yang, Gao & Li 2015, colour constancy with grey pixels). If those split into two clearly different light
+  // colours and the odd one is not the usual warm light (lamps, sunsets), only that light is corrected (局部);
+  // otherwise the whole photo is pulled towards neutral, gently for warm light.
+  function autoWbFor(src) {
+    var sm = smallLinear(src, 360), w = sm.w, h = sm.h, n = w * h, d = sm.data, i, x, y, ch;
+    var lin = [new Float32Array(n), new Float32Array(n), new Float32Array(n)], lg = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+    for (i = 0; i < n; i++) {
+      var pc = pxLinear(d, i * 4, sm.p3);
+      for (ch = 0; ch < 3; ch++) { lin[ch][i] = Math.max(0, pc[ch]); lg[ch][i] = Math.log(lin[ch][i] + 1e-3); }
+    }
+    var K = [1 / 16, 4 / 16, 6 / 16, 4 / 16, 1 / 16], D = [];
+    for (ch = 0; ch < 3; ch++) {
+      var a = lg[ch], t = new Float32Array(n), bl = new Float32Array(n), lap = new Float32Array(n), j, acc;
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        acc = 0;
+        for (j = -2; j <= 2; j++) acc += K[j + 2] * a[y * w + Math.min(w - 1, Math.max(0, x + j))];
+        t[y * w + x] = acc;
+      }
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        acc = 0;
+        for (j = -2; j <= 2; j++) acc += K[j + 2] * t[Math.min(h - 1, Math.max(0, y + j)) * w + x];
+        bl[y * w + x] = acc;
+      }
+      for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) {
+        i = y * w + x;
+        lap[i] = Math.abs(bl[i - 1] + bl[i + 1] + bl[i - w] + bl[i + w] - 4 * bl[i]);
+      }
+      D.push(lap);
+    }
+    var gi = new Float32Array(n), ok = new Uint8Array(n), hist = new Uint32Array(2048), nv = 0;
+    for (i = 0; i < n; i++) {
+      var r = lin[0][i], g = lin[1][i], b = lin[2][i], dm = (D[0][i] + D[1][i] + D[2][i]) / 3;
+      if (0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.012 || Math.max(r, g, b) >= 0.97 || dm <= 0.04) continue;
+      gi[i] = (Math.abs(D[0][i] - D[1][i]) + Math.abs(D[2][i] - D[1][i])) / (dm + 1e-6);
+      ok[i] = 1; nv++;
+      hist[Math.min(2047, Math.floor(gi[i] * 512))]++;
+    }
+    if (nv < 200) return { mode: 'none' };
+    var need = Math.max(40, Math.round(nv * 0.03)), cut = 0, seen = 0;
+    while (cut < 2047 && seen + hist[cut] < need) { seen += hist[cut]; cut++; }
+    var lim = (cut + 1) / 512, U = [], V = [];
+    for (i = 0; i < n; i++) {
+      if (!ok[i] || gi[i] >= lim) continue;
+      U.push(Math.log((lin[0][i] + 1e-4) / (lin[1][i] + 1e-4)));
+      V.push(Math.log((lin[2][i] + 1e-4) / (lin[1][i] + 1e-4)));
+    }
+    var m = U.length;
+    if (m < 40) return { mode: 'none' };
+    // Split along the main spread into two groups (a few rounds of nearest-median).
+    var mu = medianOf(U), mv = medianOf(V), cuu = 0, cuv = 0, cvv = 0;
+    for (i = 0; i < m; i++) { var du = U[i] - mu, dv = V[i] - mv; cuu += du * du; cuv += du * dv; cvv += dv * dv; }
+    var ang = 0.5 * Math.atan2(2 * cuv, cuu - cvv), ax = Math.cos(ang), ay = Math.sin(ang), proj = [];
+    for (i = 0; i < m; i++) proj.push((U[i] - mu) * ax + (V[i] - mv) * ay);
+    var p15 = percentileOf(proj, 0.15), p85 = percentileOf(proj, 0.85);
+    var c0 = [mu + ax * p15, mv + ay * p15], c1 = [mu + ax * p85, mv + ay * p85], grp = new Uint8Array(m), it;
+    for (it = 0; it < 12; it++) {
+      var u0 = [], v0 = [], u1 = [], v1 = [];
+      for (i = 0; i < m; i++) {
+        var e0 = (U[i] - c0[0]) * (U[i] - c0[0]) + (V[i] - c0[1]) * (V[i] - c0[1]);
+        var e1 = (U[i] - c1[0]) * (U[i] - c1[0]) + (V[i] - c1[1]) * (V[i] - c1[1]);
+        grp[i] = e1 < e0 ? 1 : 0;
+        if (grp[i]) { u1.push(U[i]); v1.push(V[i]); } else { u0.push(U[i]); v0.push(V[i]); }
+      }
+      if (!u0.length || !u1.length) break;
+      c0 = [medianOf(u0), medianOf(v0)]; c1 = [medianOf(u1), medianOf(v1)];
+    }
+    var far = Math.hypot(c0[0], c0[1]) > Math.hypot(c1[0], c1[1]) ? 0 : 1, fc = far ? c1 : c0, nf = 0;
+    for (i = 0; i < m; i++) if (grp[i] === far) nf++;
+    var sep = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]), cast, mode, strength;
+    if (sep >= 0.5 && nf / m >= 0.15 && !warmish(fc[0], fc[1])) {
+      // The odd light's own colour: towards the purest end of its group, past the mixed edges.
+      var fl = Math.hypot(fc[0], fc[1]), ex = fc[0] / fl, ey = fc[1] / fl, pr = [];
+      for (i = 0; i < m; i++) if (grp[i] === far) pr.push(U[i] * ex + V[i] * ey);
+      var p80 = percentileOf(pr, 0.8);
+      cast = [ex * p80, ey * p80]; mode = 'local'; strength = 100;
+    } else {
+      cast = [mu, mv];
+      var mag = Math.hypot(mu, mv);
+      if (mag < 0.06) return { mode: 'none' };
+      if (mag > 1) cast = [mu / mag, mv / mag];
+      mode = 'global'; strength = warmish(mu, mv) ? 60 : 85;
+    }
+    var ref = [Math.exp(cast[0]), 1, Math.exp(cast[1])];
+    return { mode: mode, lg: wbKeepLum(ref, [-cast[0], 0, -cast[1]]), strength: strength };
   }
 
   /* ---------- texture effects ---------- */
@@ -1111,7 +1413,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var lut = getLUT(s, N), doFix = fixActive(fix);
     if (lut || f.sharpen > 0 || doFix) {
       var id = g.getImageData(0, 0, w, h);
-      if (doFix) fixData(id.data, w, h, fix);
+      if (doFix) fixData(id.data, w, h, fix, space);
       if (lut) applyLUT(id.data, lut, N);
       if (f.sharpen > 0) sharpenData(id.data, w, h, f.sharpen / 100 * 0.6);
       g.putImageData(id, 0, 0);
@@ -1271,7 +1573,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var canBlur = !!(window.StackBlur && window.StackBlur.imageDataRGB);
       if (bgLut || bgFix || (canBlur && R >= 1)) {
         var id = g.getImageData(0, 0, sw, sh);
-        if (bgFix) fixData(id.data, sw, sh, opt.fix);
+        if (bgFix) fixData(id.data, sw, sh, opt.fix, opt.space);
         if (bgLut) applyLUT(id.data, bgLut, 17);
         if (canBlur && R >= 1) window.StackBlur.imageDataRGB(id, 0, 0, sw, sh, r);
         g.putImageData(id, 0, 0);
@@ -1843,6 +2145,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var p = null;
     photos.forEach(function (x) { if (x.id === id) p = x; });
     if (!p) return Promise.resolve();
+    setWbPick(null);
     currentId = id;
     var getPrev = p.sample ? Promise.resolve(sampleCanvas) : bitmapFromBlob(p.previewBlob);
     return getPrev.then(function (prev) {
@@ -2228,7 +2531,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 
   /* ---------- 修復: repair settings belong to each photo ---------- */
   function fixOf(p) { return (p && p.fix) || FIX_DEF; }
-  function setFix(p, f) { p.fix = fixActive(f) ? f : null; }
+  // A picked white balance is kept even at 0% strength, so the slider can bring it back.
+  function setFix(p, f) { p.fix = fixActive(f) || f.wbr || f.wbg || f.wbb ? f : null; }
   function curFixActive() { return fixActive(fixOf(currentPhoto())); }
   var thumbsSoon = 0;
   function fixChanged() {
@@ -2251,13 +2555,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       toast('已復原');
     });
   }
-  function fixRow(key, label, min, max, fmt) {
-    var id = 'fx-' + key;
+  function fixRow(key, label, min, max, fmt, def) {
+    var id = 'fx-' + key, d0 = def || 0;
     var input = el('input', { type: 'range', id: id, min: min, max: max, step: 1 });
-    input.value = fixOf(currentPhoto())[key];
+    input.value = fixOf(currentPhoto())[key] || 0;
     var out = el('output', { class: 'val', for: id });
     var rb = el('button', { type: 'button', class: 'rst', title: '還原', 'aria-label': '還原「' + label + '」' }, rstIcon());
-    function sync() { var v = +input.value; out.textContent = fmt(v); out.classList.toggle('mod', v !== 0); rb.hidden = v === 0; }
+    function sync() { var v = +input.value; out.textContent = fmt(v); out.classList.toggle('mod', v !== d0); rb.hidden = v === d0; }
     input.addEventListener('input', function () {
       var p = currentPhoto();
       if (!p) return;
@@ -2266,7 +2570,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       setFix(p, f);
       sync(); fixChanged();
     });
-    rb.addEventListener('click', function () { commitFix('已還原「' + label + '」', function (f) { f[key] = 0; }); });
+    rb.addEventListener('click', function () { commitFix('已還原「' + label + '」', function (f) { f[key] = d0; }); });
     sync();
     return el('div', { class: 'row' }, el('div', { class: 'lab' }, el('label', { for: id, text: label }), rb), input, out);
   }
@@ -2320,6 +2624,132 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       toast('已復原');
     });
   }
+  /* 白平衡: 自動, or tap a spot that should be white / skin on the preview */
+  var wbPick = null, pickDotTimer = 0;
+  function wbHas(f) { return !!f && !!(f.wbr || f.wbg || f.wbb); }
+  function setWbPick(kind) {
+    if (kind && !currentPhoto()) kind = null;
+    if (wbPick === kind) return;
+    wbPick = kind;
+    stageInner.classList.toggle('picking', !!kind);
+    $('#pickText').textContent = kind === 'skin' ? '點一下臉頰或手臂的皮膚' : '點一下照片上原本應該是白色或灰色的地方';
+    $('#pickBar').hidden = !kind;
+    $$('#panel-fix [data-pick]').forEach(function (b) {
+      var on = b.getAttribute('data-pick') === kind;
+      b.setAttribute('aria-pressed', String(on));
+      b.classList.toggle('primary', on);
+    });
+  }
+  // Where a tap on the preview lands on the photo, as 0..1 across and down (null if outside the photo).
+  function previewPoint(clientX, clientY) {
+    if (!currentPrev) return null;
+    var r = previewCanvas.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    var sd = dims(currentPrev), L = frameLayout(sd.w, sd.h, S), k = previewCanvas.width / L.W, P = L.photo;
+    var lx = (clientX - r.left) * previewCanvas.width / r.width / k, ly = (clientY - r.top) * previewCanvas.height / r.height / k;
+    var nx = (lx - P.x) / P.w, ny = (ly - P.y) / P.h;
+    return nx < 0 || ny < 0 || nx > 1 || ny > 1 ? null : { nx: nx, ny: ny };
+  }
+  function showPickDot(clientX, clientY) {
+    var dot = $('#pickDot'), r = stageInner.getBoundingClientRect();
+    dot.style.left = (clientX - r.left) + 'px';
+    dot.style.top = (clientY - r.top) + 'px';
+    dot.hidden = false;
+    clearTimeout(pickDotTimer);
+    pickDotTimer = setTimeout(function () { dot.hidden = true; }, 1200);
+  }
+  function wbPickAt(clientX, clientY) {
+    var p = currentPhoto(), kind = wbPick;
+    if (!p || !currentPrev || !kind) return;
+    var pt = previewPoint(clientX, clientY);
+    if (!pt) { toast('請點在照片上'); return; }
+    showPickDot(clientX, clientY);
+    var ref = wbSampleAt(currentPrev, pt.nx, pt.ny, kind);
+    if (!ref) { toast('這裡取不到顏色，換個地方試試'); return; }
+    if (lumOf(ref) < 0.008) { toast('這裡太暗了，換個亮一點的地方'); return; }
+    var cap = wbCap(kind === 'skin' ? wbFromSkin(ref) : wbFromWhite(ref));
+    var loc = wbCoverage(currentPrev, cap.lg) < 0.7 ? 1 : 0;
+    setWbPick(null);
+    var msg = cap.capped ? '這裡顏色太鮮豔，不太像' + (kind === 'skin' ? '皮膚' : '白色') + '，已盡量校正；可以換個地方再點一次'
+      : (kind === 'skin' ? '已依皮膚校正' : '已把你點的地方校正成白色') + (loc ? '，只修被色光照到的地方' : '，整張一起修');
+    commitFix(msg, function (f) {
+      f.wbr = Math.round(cap.lg[0] * 1000) / 1000; f.wbg = Math.round(cap.lg[1] * 1000) / 1000; f.wbb = Math.round(cap.lg[2] * 1000) / 1000;
+      f.wbs = 100; f.wbl = loc; f.wbm = kind === 'skin' ? 3 : 2;
+    });
+  }
+  function runAutoWb() {
+    var p = currentPhoto();
+    if (!p || !currentPrev) return;
+    setWbPick(null);
+    var a = autoWbFor(currentPrev);
+    if (a.mode === 'none') { toast('這張看起來沒有明顯偏色，可以用「點白色的地方」指定'); return; }
+    commitFix(a.mode === 'local' ? '偵測到兩種顏色的光，已修正被色光照到的地方，其他燈光的顏色保留' : '已自動修正偏色，可以再用色溫、色調微調', function (f) {
+      f.wbr = Math.round(a.lg[0] * 1000) / 1000; f.wbg = Math.round(a.lg[1] * 1000) / 1000; f.wbb = Math.round(a.lg[2] * 1000) / 1000;
+      f.wbs = a.strength; f.wbl = a.mode === 'local' ? 1 : 0; f.wbm = 1;
+    });
+  }
+  function wbScopeRow(f) {
+    var seg = el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'fx-wbl-l' });
+    [[1, '只修色光照到的地方'], [0, '整張']].forEach(function (o) {
+      var rid = 'fx-wbl-' + o[0];
+      var r = el('input', { type: 'radio', name: 'fx-wbl', id: rid, value: String(o[0]), class: 'vh' });
+      r.checked = (f.wbl ? 1 : 0) === o[0];
+      r.addEventListener('change', function () {
+        var p = currentPhoto();
+        if (!r.checked || !p) return;
+        var nf = Object.assign({}, FIX_DEF, p.fix || {});
+        nf.wbl = o[0];
+        setFix(p, nf);
+        fixChanged();
+        var note = $('#wbNote');
+        if (note) note.textContent = wbNote(nf);
+      });
+      seg.append(r, el('label', { for: rid, text: o[1] }));
+    });
+    return el('div', { class: 'row wide' }, el('span', { class: 'lbl', id: 'fx-wbl-l', text: '範圍' }), seg);
+  }
+  function wbNote(f) {
+    var how = f.wbm === 1 ? '自動校正' : f.wbm === 3 ? '依你點的皮膚校正' : '依你點的白色校正';
+    return '目前是' + how + '，' + (f.wbl ? '只修被色光照到的地方，其他燈光的顏色保留。' : '整張照片一起修。');
+  }
+  function wbCard() {
+    var f = fixOf(currentPhoto()), has = wbHas(f);
+    function pickBtn(kind, label) {
+      var b = el('button', { type: 'button', class: 'btn small' + (wbPick === kind ? ' primary' : ''), 'data-pick': kind, 'aria-pressed': String(wbPick === kind) }, label);
+      b.addEventListener('click', function () { setWbPick(wbPick === kind ? null : kind); });
+      return b;
+    }
+    return fixCard('白平衡', [
+      el('div', { class: 'btnrow' },
+        el('button', { type: 'button', class: 'btn small', onclick: runAutoWb }, '自動'),
+        pickBtn('white', '點白色的地方'),
+        pickBtn('skin', '點皮膚')),
+      has ? el('p', { class: 'hint', id: 'wbNote', text: wbNote(f) }) : null,
+      has ? wbScopeRow(f) : null,
+      has ? fixRow('wbs', '校正強度', 0, 100, function (v) { return v + '%'; }, 100) : null,
+      fixRow('temp', '色溫', -100, 100, signed),
+      fixRow('tint', '色調', -100, 100, signed),
+      el('p', { class: 'hint', text: '照片偏紫、偏藍、偏黃時用。最準的是按「點白色的地方」，再點照片上原本是白色或灰色的東西（衣服、牆、紙）；沒有白色的東西就按「點皮膚」點臉頰。被聖誕燈、霓虹燈照到這種混合光，選「只修色光照到的地方」可以保留背景燈光的顏色。色溫往右變暖、色調往右偏洋紅，用來最後微調。' })
+    ], WB_KEYS);
+  }
+  function initWbPick() {
+    stageInner.append(
+      el('div', { class: 'pickbar', id: 'pickBar', hidden: true, role: 'status' },
+        el('span', { id: 'pickText' }),
+        el('button', { type: 'button', class: 'linkbtn', onclick: function () { setWbPick(null); } }, '取消')),
+      el('span', { class: 'pickdot', id: 'pickDot', hidden: true, 'aria-hidden': 'true' }));
+    var down = null;
+    previewCanvas.addEventListener('pointerdown', function (e) { down = wbPick ? { x: e.clientX, y: e.clientY } : null; });
+    previewCanvas.addEventListener('pointerup', function (e) {
+      if (!wbPick || !down) return;
+      var moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
+      down = null;
+      if (moved > 14) return;
+      e.preventDefault();
+      wbPickAt(e.clientX, e.clientY);
+    });
+    document.addEventListener('keydown', function (e) { if (wbPick && e.key === 'Escape') setWbPick(null); });
+  }
   function buildFixPanel() {
     var panel = $('#panel-fix');
     var p = currentPhoto();
@@ -2348,9 +2778,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ], ['clarity', 'vib']);
     var resetAll = el('button', { type: 'button', class: 'btn small ghost' }, rstIcon(), '還原這張的修復');
     resetAll.addEventListener('click', function () {
-      commitFix('已還原這張的修復', function (f) { FIX_KEYS.forEach(function (k) { f[k] = 0; }); });
+      commitFix('已還原這張的修復', function (f) { FIX_KEYS.concat(WB_KEYS).forEach(function (k) { f[k] = 0; }); });
     });
-    panel.replaceChildren(head, veil, tone, showIf(el('div', { class: 'tabrst' }, resetAll), curFixActive));
+    panel.replaceChildren(head, wbCard(), veil, tone, showIf(el('div', { class: 'tabrst' }, resetAll), function () { var f = fixOf(currentPhoto()); return fixActive(f) || wbHas(f); }));
     refreshVisibility();
   }
   function signed(v) { return (v > 0 ? '+' : '') + v; }
@@ -2390,7 +2820,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         sg.imageSmoothingQuality = 'high';
         sg.drawImage(currentPrev, 0, 0, small.width, small.height);
         var sid = sg.getImageData(0, 0, small.width, small.height);
-        fixData(sid.data, small.width, small.height, p.fix);
+        fixData(sid.data, small.width, small.height, p.fix, 'srgb');
         sg.putImageData(sid, 0, 0);
         base = squareCrop(small, 96);
         releaseCanvas(small);
@@ -2763,6 +3193,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   var TABS = ['photo', 'fix', 'filter', 'text', 'wm', 'layout', 'out'];
   function selectTab(name) {
     if (TABS.indexOf(name) < 0) name = 'text';
+    if (name !== 'fix') setWbPick(null);
     if (name === 'filter') setTimeout(refreshFilterThumbs, 0);
     if (name === 'layout') setTimeout(refreshFrameThumbs, 0);
     TABS.forEach(function (t) {
@@ -2976,6 +3407,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function init() {
     previewCanvas = $('#preview');
     stageInner = $('#stageInner');
+    initWbPick();
     addSample();
     wire();
     rebuildPanels();

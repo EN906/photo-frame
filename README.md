@@ -16,6 +16,7 @@
 - 內建 18 種濾鏡（電影暖橙、日系灰霧、徠卡風、底片、CCD 等），可微調顆粒、暗角、光暈，也能加日期戳記
 - 「版面」有 6 種畫框：模糊背景、徠卡風資訊條、35mm 底片條、CCD 相機螢幕、拍立得、簡約邊框，各有自己的選項；也可以關掉畫框，只輸出照片本身
 - 「修復」分頁專門救被水面、玻璃反光或霧氣弄得發白的照片：按「自動修復」就會去霧，也能自己調整去霧、亮部、暗部、清晰度和鮮豔度；長按「按住看原圖」可以和原圖比較，調好的修復也能套用到全部照片
+- 「修復」分頁也能修偏色（白平衡）：點一下照片上原本是白色的地方（或點皮膚），就會校正偏紫、偏藍、偏黃的顏色；遇到聖誕燈、霓虹燈這種混合光，可以只修被色光照到的地方，背景燈光的顏色保留；也有「自動」和色溫、色調滑桿
 - 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，濾鏡、文字、版面也能一次還原整頁；按錯了可以馬上按「復原」
 
 照片只在手機上處理，不會上傳到任何地方。
@@ -75,6 +76,7 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - It includes 18 filters (warm cinematic, faded Japanese style, Leica style, film, CCD and more), with adjustable grain, vignette and glow, plus an optional date stamp
 - The 版面 (Layout) tab offers 6 frame styles: blurred background, a Leica-style info bar, a 35mm film strip, a CCD camera screen, an instant photo and a simple border, each with its own options. You can also switch the frame off and export just the photo
 - The 修復 (Repair) tab rescues photos washed out by glare off water or glass, or by haze: tap 自動修復 (Auto Repair) to remove the haze, or adjust dehaze, highlights, shadows, clarity and vibrance yourself. Press and hold 按住看原圖 (Hold to See Original) to compare with the original, and apply the same repair to all your photos at once
+- The 修復 tab also fixes colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
 - Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, and the filter, text and layout tabs can each be reset as a whole. If you reset something by mistake, tap 復原 (Undo) right away
 
 Photos are processed only on your device and are never uploaded.
