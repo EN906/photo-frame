@@ -91,8 +91,8 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 .thumb.add{display:grid;place-items:center;border:1.5px dashed var(--line);color:var(--muted);font-size:1.5rem;line-height:1;background:none}
 
 .panel{grid-area:panel;display:grid;gap:12px;min-width:0}
-.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
-.tab{border:0;background:none;padding:9px 0;border-radius:9px;font-size:.86rem;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.tab{border:0;background:none;padding:9px 0;border-radius:9px;font-size:clamp(.72rem,3.3vw,.86rem);color:var(--muted);cursor:pointer;white-space:nowrap}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 3px var(--shadow)}
 .tabpanel{display:grid;gap:12px;min-width:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:grid;gap:12px;min-width:0}
@@ -150,6 +150,18 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 .fstyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
 .fstyles .ftile{flex:none;min-width:0}
 .fstyles .ftile canvas{width:100%;height:auto;aspect-ratio:1}
+.spadwrap{display:grid;justify-items:center}
+.spad{position:relative;width:min(100%,240px);aspect-ratio:1/1;border-radius:16px;border:1px solid var(--line);overflow:hidden;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,.55),rgba(255,255,255,0) 46%,rgba(0,0,0,0) 54%,rgba(0,0,0,.62)),linear-gradient(to right,#9b9b9b,#c6a284 34%,#e57d4f 58%,#d9476f 80%,#7d5cf0)}
+.spad::before,.spad::after{content:"";position:absolute;background:rgba(255,255,255,.5);pointer-events:none}
+.spad::before{left:50%;top:0;bottom:0;width:1px}
+.spad::after{top:50%;left:0;right:0;height:1px}
+.spad-knob{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.22);box-shadow:0 1px 5px rgba(0,0,0,.55);pointer-events:none}
+.spad-ax{position:absolute;font-size:.72rem;line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7);pointer-events:none}
+.spad-ax.t{top:7px;left:50%;transform:translateX(-50%)}
+.spad-ax.b{bottom:7px;left:50%;transform:translateX(-50%)}
+.spad-ax.l{left:8px;top:50%;transform:translateY(-50%)}
+.spad-ax.r{right:8px;top:50%;transform:translateY(-50%)}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .field{display:grid;gap:4px;min-width:0}
 .field label{font-size:.8rem;color:var(--muted)}
@@ -223,6 +235,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     <div class="tabs" role="tablist" aria-label="調整項目">
       <button class="tab" role="tab" type="button" id="tab-photo" aria-controls="panel-photo" aria-selected="false">照片</button>
       <button class="tab" role="tab" type="button" id="tab-fix" aria-controls="panel-fix" aria-selected="false">修復</button>
+      <button class="tab" role="tab" type="button" id="tab-style" aria-controls="panel-style" aria-selected="false">風格</button>
       <button class="tab" role="tab" type="button" id="tab-filter" aria-controls="panel-filter" aria-selected="false">濾鏡</button>
       <button class="tab" role="tab" type="button" id="tab-text" aria-controls="panel-text" aria-selected="false">文字</button>
       <button class="tab" role="tab" type="button" id="tab-wm" aria-controls="panel-wm" aria-selected="false">浮水印</button>
@@ -231,6 +244,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     </div>
     <section class="tabpanel" role="tabpanel" id="panel-photo" aria-labelledby="tab-photo" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-fix" aria-labelledby="tab-fix" hidden></section>
+    <section class="tabpanel" role="tabpanel" id="panel-style" aria-labelledby="tab-style" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-filter" aria-labelledby="tab-filter" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-text" aria-labelledby="tab-text" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-wm" aria-labelledby="tab-wm" hidden></section>
@@ -260,6 +274,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 
 <script src="vendor/exifr.full.umd.js"></script>
 <script src="vendor/stackblur.min.js"></script>
+<script src="vendor/pico.js"></script>
 <script>
 (function () {
   'use strict';
@@ -317,6 +332,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     flt: { preset: 'none', amount: 100, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
       grain: 0, vignette: 0, glow: 0, sharpen: 0, leak: 0, bg: true,
       stamp: false, stampAuto: false, stampColor: '#ff7a1a', stampPos: 'br', stampSize: 3.6 },
+    sty: { style: 'standard', tone: 0, color: 0, palette: 50, tex: 'none', texAmt: 50, grain: false, grainAmt: 35, grainAuto: false, bg: true },
     aliases: {}
   };
 
@@ -373,6 +389,39 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ['相機風格', ['leica', 'leicav', 'grpos', 'grneg', 'chrome', 'cneg']],
     ['底片', ['portra', 'gold', 'cinestill', 'expired', 'trix']],
     ['數位 CCD', ['ccd', 'ccdflash']]
+  ];
+
+  /* ---------- Photographic Styles (iPhone 16 and later): approximations from Apple's descriptions, not Apple's processing ---------- */
+  // Undertones mainly move skin: gains for linear R, G, B on skin and (smaller) on everything, skin saturation and lift.
+  // Moods are looks like the filters above; skin keeps `protect` of its own colour so faces stay natural.
+  // At 強度 (palette) 50 a style looks as designed; 0 removes it, 100 doubles it.
+  var STYLES = {
+    standard: { name: '標準' },
+    amber: { name: '琥珀色', under: { skin: [1.1, 1.02, 0.86], all: [1.025, 1, 0.965], sat: 1.06, lift: 0 } },
+    gold: { name: '金色', under: { skin: [1.07, 1.055, 0.83], all: [1.02, 1.01, 0.96], sat: 1.04, lift: 0.015 } },
+    rosegold: { name: '玫瑰金色', under: { skin: [1.1, 0.975, 0.94], all: [1.02, 0.99, 0.99], sat: 1.04, lift: 0.005 } },
+    neutral: { name: '中性', under: { skin: [0.975, 1, 1.07], all: [0.99, 1, 1.02], sat: 0.92, lift: 0 } },
+    coolrose: { name: '玫瑰冷色', under: { skin: [1.04, 0.965, 1.06], all: [0.985, 0.995, 1.025], sat: 0.98, lift: 0.005 } },
+    vibrant: { name: '鮮豔', protect: 0.5, mood: { exposure: 0.04, contrast: 10, hi: -6, sh: 6, sat: 14, vib: 24, hsl: { green: { s: 6 }, blue: { s: 8 } } } },
+    natural: { name: '自然', protect: 0.4, mood: { exposure: 0.06, contrast: -10, hi: -12, sh: 12, sat: -10, vib: 6, temp: 2 } },
+    luminous: { name: '夢幻光芒', protect: 0.4, mood: { exposure: 0.14, contrast: -14, hi: -16, sh: 20, sat: -8, vib: 4,
+      hsl: { red: { h: -8, s: -6, l: 3 }, orange: { h: -3, s: 6, l: 2 }, yellow: { h: -10, s: -12 }, green: { h: 10, s: -22, l: 6 }, aqua: { h: -6, s: -6, l: 8 }, blue: { h: -16, s: -14, l: 10 }, magenta: { h: -6, s: 6, l: 4 } },
+      lift: [0.03, 0.03, 0.035], split: { s: '#7f9cc0', sa: 0.05, h: '#ffd7bd', ha: 0.07 } } },
+    dramatic: { name: '戲劇', protect: 0.4, mood: { exposure: -0.1, contrast: 30, hi: -12, sh: -20, sat: -16, temp: -6, split: { s: '#36536b', sa: 0.08, h: '#ffe2c4', ha: 0.03 } } },
+    quiet: { name: '寧靜', protect: 0.35, mood: { exposure: 0.03, contrast: -18, hi: -10, sh: 6, sat: -38, vib: -8, temp: 6, fade: 24,
+      lift: [0.06, 0.055, 0.05], gain: [0.98, 0.965, 0.94], split: { s: '#7c7466', sa: 0.06 } } },
+    cozy: { name: '溫馨', protect: 0.3, mood: { exposure: -0.06, contrast: 10, temp: 26, tint: 4, sat: 2, hi: -16, sh: -6,
+      hsl: { orange: { s: 8, l: 2 }, yellow: { h: -8, s: 4 }, green: { h: -14, s: -18, l: -4 }, aqua: { s: -15 }, blue: { s: -22, l: -8 } },
+      split: { s: '#5b3c2a', sa: 0.07, h: '#ffb56e', ha: 0.1 } } },
+    ethereal: { name: '空靈', protect: 0.35, mood: { exposure: 0.12, contrast: -22, hi: -22, sh: 18, sat: -14, vib: 10, tint: 7, temp: -3,
+      hsl: { red: { h: -10, s: 6, l: 4 }, orange: { h: -6, s: 4, l: 5 }, yellow: { h: -6, s: -12, l: 4 }, green: { h: 12, s: -28, l: 6 }, aqua: { h: 6, s: -10, l: 8 }, blue: { h: 10, s: -8, l: 10 }, magenta: { s: 14, l: 6 } },
+      lift: [0.05, 0.045, 0.065], split: { s: '#8d86b8', sa: 0.07, h: '#ffd3e6', ha: 0.1 } } },
+    mutedbw: { name: '黑白柔和', bw: true, mood: { bw: true, mix: [0.3, 0.59, 0.11], contrast: -16, hi: -14, sh: 14, fade: 18, lift: [0.045, 0.045, 0.045] } },
+    starkbw: { name: '黑白鮮明', bw: true, mood: { bw: true, mix: [0.32, 0.56, 0.12], contrast: 38, hi: 6, sh: -20, gamma: 1.04 } }
+  };
+  var STYLE_GROUPS = [
+    ['膚色底調', ['standard', 'amber', 'gold', 'rosegold', 'neutral', 'coolrose']],
+    ['氛圍', ['vibrant', 'natural', 'luminous', 'dramatic', 'quiet', 'cozy', 'ethereal', 'mutedbw', 'starkbw']]
   ];
 
   /* ---------- small helpers ---------- */
@@ -718,7 +767,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function colorSig(s) { var f = s.flt; return [f.preset, f.amount, f.exposure, f.contrast, f.saturation, f.temp, f.tint, f.fade].join(','); }
   function filterSig(s) {
     var f = s.flt;
-    return [colorSig(s), f.grain, f.vignette, f.glow, f.sharpen, f.leak, f.stamp ? f.stampColor + f.stampPos + f.stampSize : 0].join(',');
+    return [colorSig(s), f.grain, f.vignette, f.glow, f.sharpen, f.leak, f.stamp ? f.stampColor + f.stampPos + f.stampSize : 0, styleSig(s)].join(',');
   }
   function colorActive(s) {
     var f = s.flt;
@@ -726,7 +775,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function filterActive(s) {
     var f = s.flt;
-    return colorActive(s) || !!(f.grain || f.vignette || f.glow || f.sharpen || f.leak || f.stamp);
+    return colorActive(s) || !!(f.grain || f.vignette || f.glow || f.sharpen || f.leak || f.stamp) || styleActive(s) || grainOn(s);
   }
   var lutCache = new Map();
   function getLUT(s, N) {
@@ -740,6 +789,113 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var lut = buildLUT(N, pf, f.amount / 100, mf);
     if (lutCache.size > 5) lutCache.delete(lutCache.keys().next().value);
     lutCache.set(key, lut);
+    return lut;
+  }
+
+  /* ---------- style engine: skin-aware colour baked into its own LUT, applied before the filter ---------- */
+  // How skin-like a colour is (sRGB values 0..1): red channel highest, hue about 0-45°, moderate saturation.
+  function skinWeight(r, g, b) {
+    var mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), d = mx - mn;
+    if (mx < 0.1 || d < 0.025 || r < g || r < b) return 0;
+    var h = 60 * (g - b) / d, s = d / mx;
+    return smooth(-12, 4, h) * (1 - smooth(38, 52, h)) * smooth(0.08, 0.2, s) * (1 - smooth(0.6, 0.78, s)) * smooth(0.12, 0.28, mx);
+  }
+  // In a Display P3 canvas the values are converted to sRGB first, so the same skin is found in either space.
+  function styleSkinFn(space) {
+    if (space !== 'display-p3') return skinWeight;
+    var M = P3_TO_SRGB;
+    return function (r, g, b) {
+      var lr = toLin(r), lg = toLin(g), lb = toLin(b);
+      return skinWeight(toGam(clamp01(M[0] * lr + M[1] * lg + M[2] * lb)), toGam(clamp01(M[3] * lr + M[4] * lg + M[5] * lb)), toGam(clamp01(M[6] * lr + M[7] * lg + M[8] * lb)));
+    };
+  }
+  function scaleMood(P, k) {
+    var o = {};
+    Object.keys(P).forEach(function (key) {
+      var v = P[key];
+      if (key === 'bw' || key === 'mix') o[key] = v;
+      else if (key === 'gamma') o[key] = 1 + (v - 1) * k;
+      else if (typeof v === 'number') o[key] = v * k;
+      else if (key === 'lift') o[key] = v.map(function (x) { return x * k; });
+      else if (key === 'gain') o[key] = v.map(function (x) { return 1 + (x - 1) * k; });
+      else if (key === 'split') o[key] = { s: v.s, sa: (v.sa || 0) * k, h: v.h, ha: (v.ha || 0) * k };
+      else if (key === 'hsl') {
+        var hs = {};
+        Object.keys(v).forEach(function (bd) { hs[bd] = { h: (v[bd].h || 0) * k, s: (v[bd].s || 0) * k, l: (v[bd].l || 0) * k }; });
+        o[key] = hs;
+      }
+    });
+    return o;
+  }
+  // tone, color: the pad (-100..100); palette: strength (0..100, 50 = as designed).
+  function buildStyleFn(id, tone, color, palette, space) {
+    var st = STYLES[id] || STYLES.standard, k = palette / 50, t = tone / 100, cc = color / 100;
+    var skinOf = styleSkinFn(space), U = k > 0 ? st.under : null, moodFn = null, bw = !!st.bw, bwAmt = 1;
+    if (st.mood && k > 0) {
+      var P = scaleMood(st.mood, k);
+      if (bw) {
+        // In black and white the left-right axis works like a colour filter: right = red filter (darker sky, lighter skin).
+        var m0 = st.mood.mix;
+        P.mix = [Math.max(0.02, m0[0] + 0.28 * cc), Math.max(0.02, m0[1] - 0.06 * cc), Math.max(0.02, m0[2] - 0.22 * cc)];
+        bwAmt = Math.min(1, k * 2);
+      }
+      moodFn = buildColorFn(P);
+    }
+    var prot = st.protect || 0, tmp = [0, 0, 0];
+    return function (c) {
+      var r = c[0], g = c[1], b = c[2], w = skinOf(r, g, b);
+      if (U) {
+        var lr = toLin(r), lg = toLin(g), lb = toLin(b), y0 = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+        lr *= (1 + (U.all[0] - 1) * k) * (1 + (U.skin[0] - 1) * k * w);
+        lg *= (1 + (U.all[1] - 1) * k) * (1 + (U.skin[1] - 1) * k * w);
+        lb *= (1 + (U.all[2] - 1) * k) * (1 + (U.skin[2] - 1) * k * w);
+        var y1 = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+        if (y1 > 1e-6) { var kl = y0 * (1 + U.lift * k * w) / y1; lr *= kl; lg *= kl; lb *= kl; }
+        if (U.sat !== 1) {
+          var ys = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb, ks = 1 + (U.sat - 1) * k * w;
+          lr = ys + (lr - ys) * ks; lg = ys + (lg - ys) * ks; lb = ys + (lb - ys) * ks;
+        }
+        r = toGam(shoulder(lr)); g = toGam(shoulder(lg)); b = toGam(shoulder(lb));
+      }
+      if (moodFn) {
+        tmp[0] = r; tmp[1] = g; tmp[2] = b;
+        moodFn(tmp);
+        var keep = bw ? 1 - bwAmt : prot * w;
+        r = tmp[0] + (r - tmp[0]) * keep; g = tmp[1] + (g - tmp[1]) * keep; b = tmp[2] + (b - tmp[2]) * keep;
+      }
+      if (t) {
+        // Up lifts shadows and midtones, down darkens them; skin moves less.
+        var y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (y > 1e-4) {
+          var y2 = t > 0 ? y + t * 0.28 * y * (1 - y) * (1.4 - y) : y + t * 0.3 * y * (1 - y) * (0.5 + y);
+          var kq = 1 + (y2 / y - 1) * (1 - 0.35 * w);
+          r *= kq; g *= kq; b *= kq;
+        }
+      }
+      if (cc && !bw) {
+        var yc = 0.2126 * r + 0.7152 * g + 0.0722 * b, cs = Math.max(r, g, b) - Math.min(r, g, b);
+        cs = cs < 0 ? 0 : cs > 1 ? 1 : cs;
+        var kc = cc > 0 ? 1 + cc * 0.55 * (1.15 - cs) * (1 - 0.35 * w) : 1 + cc * 0.85 * (1 - 0.3 * w);
+        r = yc + (r - yc) * kc; g = yc + (g - yc) * kc; b = yc + (b - yc) * kc;
+      }
+      c[0] = clamp01(r); c[1] = clamp01(g); c[2] = clamp01(b);
+      return c;
+    };
+  }
+  function styleColorSig(s) { var t = s.sty; return [t.style, t.tone, t.color, t.palette].join(','); }
+  function styleColorActive(s) { var t = s.sty; return (t.style !== 'standard' && t.palette > 0) || !!t.tone || !!t.color; }
+  function textureActive(s) { var t = s.sty; return t.tex !== 'none' && t.texAmt > 0; }
+  function styleActive(s) { return styleColorActive(s) || textureActive(s); }
+  function grainOn(s) { return !!s.sty.grain && s.sty.grainAmt > 0; }
+  function styleSig(s) { var t = s.sty; return [styleColorSig(s), textureActive(s) ? t.tex + t.texAmt : '', grainOn(s) ? t.grainAmt : 0].join(','); }
+  var styleLutCache = new Map();
+  function getStyleLUT(s, N, space) {
+    if (!styleColorActive(s)) return null;
+    var key = styleColorSig(s) + '|' + N + '|' + space;
+    if (styleLutCache.has(key)) return styleLutCache.get(key);
+    var t = s.sty, lut = buildLUT(N, buildStyleFn(t.style, t.tone, t.color, t.palette, space), 1, null);
+    if (styleLutCache.size > 5) styleLutCache.delete(styleLutCache.keys().next().value);
+    styleLutCache.set(key, lut);
     return lut;
   }
 
@@ -1408,12 +1564,225 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
     g.restore();
   }
+  /* ---------- texture (iPhone 18 Pro): 柔膚, 光暈, 底片; approximations from Apple's and reviewers' descriptions ---------- */
+  // Area-average onto a grid whose long side is at most `long` (RGB and luminance, 0..1).
+  function gridAt(d, w, h, long) {
+    var k = Math.min(1, long / Math.max(w, h));
+    var sw = Math.max(1, Math.round(w * k)), sh = Math.max(1, Math.round(h * k)), n = sw * sh;
+    var R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), C = new Float32Array(n), Y = new Float32Array(n);
+    var cx = new Int32Array(w), x, y, i, p, cy;
+    for (x = 0; x < w; x++) cx[x] = Math.min(sw - 1, Math.floor(x * sw / w));
+    for (y = 0; y < h; y++) {
+      cy = Math.min(sh - 1, Math.floor(y * sh / h)) * sw; p = y * w * 4;
+      for (x = 0; x < w; x++, p += 4) { i = cy + cx[x]; R[i] += d[p]; G[i] += d[p + 1]; B[i] += d[p + 2]; C[i]++; }
+    }
+    for (i = 0; i < n; i++) {
+      var c = C[i] * 255 || 1;
+      R[i] /= c; G[i] /= c; B[i] /= c;
+      Y[i] = 0.2126 * R[i] + 0.7152 * G[i] + 0.0722 * B[i];
+    }
+    return { w: sw, h: sh, n: n, R: R, G: G, B: B, Y: Y };
+  }
+  function blur3(a, w, h, r) { return boxMean(boxMean(boxMean(a, w, h, r), w, h, r), w, h, r); }
+  // Bilinear rows of several grid maps, for walking a full-size picture row by row.
+  function gridRows(maps, sw, sh, w, h) {
+    var uy = upAxis(h, sh), rows = maps.map(function () { return new Float32Array(sw); });
+    return {
+      ux: upAxis(w, sw), rows: rows,
+      at: function (y) {
+        var o0 = uy.i0[y] * sw, o1 = uy.i1[y] * sw, fy = uy.f[y];
+        for (var m = 0; m < maps.length; m++) {
+          var M = maps[m], R = rows[m];
+          for (var x = 0; x < sw; x++) R[x] = M[o0 + x] + (M[o1 + x] - M[o0 + x]) * fy;
+        }
+      }
+    };
+  }
+  // Skin found on a grid: colour, then kept only where enough of the neighbourhood is skin, so stray skin-coloured spots are left alone.
+  function skinMap(gr, space) {
+    var sw = gr.w, sh = gr.h, n = gr.n, skinOf = styleSkinFn(space), M = new Float32Array(n), i;
+    for (i = 0; i < n; i++) M[i] = skinOf(gr.R[i], gr.G[i], gr.B[i]);
+    var rr = Math.max(2, Math.round(Math.max(sw, sh) * 0.02)), reg = boxMean(boxMean(M, sw, sh, rr), sw, sh, rr);
+    M = boxMean(M, sw, sh, 1);
+    for (i = 0; i < n; i++) M[i] *= smooth(0.1, 0.35, reg[i]);
+    return M;
+  }
+  // Faces, found with pico.js (Markuš et al., MIT) on a small grey copy, so 柔膚 knows whose skin it is even under
+  // coloured light. The cascade loads once in the background; until then the colour-only skin map is used.
+  var faceCascade = null, faceLoad = null, faceCache = new Map();
+  function loadFaceCascade() {
+    if (faceCascade || faceLoad || !window.pico) return;
+    faceLoad = fetch('vendor/facefinder').then(function (r) { if (!r.ok) throw new Error('facefinder ' + r.status); return r.arrayBuffer(); })
+      .then(function (buf) {
+        faceCascade = window.pico.unpack_cascade(new Int8Array(buf));
+        if (textureActive(S)) { clearPhotoCache(); requestRender(); }
+      })
+      .catch(function (e) { console.warn(e); faceLoad = null; });
+  }
+  // Faces as [x, y, size]: centre in fractions of the width and height, size as a fraction of the long side.
+  function facesIn(d, w, h) {
+    if (!faceCascade) { loadFaceCascade(); return null; }
+    var gr = gridAt(d, w, h, 640), sw = gr.w, sh = gr.h, n = gr.n, key = sw + 'x' + sh + ':', i;
+    for (i = 0; i < 97; i++) key += Math.min(63, Math.round(gr.Y[Math.floor((i + 0.5) / 97 * n)] * 63)).toString(36);
+    if (faceCache.has(key)) return faceCache.get(key);
+    var gray = new Uint8Array(n), L = Math.max(sw, sh);
+    for (i = 0; i < n; i++) gray[i] = Math.min(255, (0.2 * gr.R[i] + 0.7 * gr.G[i] + 0.1 * gr.B[i]) * 255);
+    var dets = window.pico.run_cascade({ pixels: gray, nrows: sh, ncols: sw, ldim: sw }, faceCascade,
+      { shiftfactor: 0.1, minsize: Math.max(20, Math.round(L * 0.035)), maxsize: L, scalefactor: 1.1 });
+    dets = window.pico.cluster_detections(dets, 0.2).filter(function (x) { return x[3] >= 5; })
+      .map(function (x) { return [x[1] / sw, x[0] / sh, x[2] / L]; });
+    if (faceCache.size > 8) faceCache.delete(faceCache.keys().next().value);
+    faceCache.set(key, dets);
+    return dets;
+  }
+  // Skin by the colour of each face's own cheeks (log-chromaticity), full strength over the face, neck and shoulders
+  // and 40 % elsewhere (arms, hands), so walls and wood that only look skin-coloured are mostly left alone.
+  function faceSkinMap(gr, faces) {
+    var sw = gr.w, sh = gr.h, n = gr.n, L = Math.max(sw, sh), M = new Float32Array(n), U = new Float32Array(n), V = new Float32Array(n), i, x, y;
+    for (i = 0; i < n; i++) { var g1 = gr.G[i] + 0.004; U[i] = Math.log((gr.R[i] + 0.004) / g1); V[i] = Math.log((gr.B[i] + 0.004) / g1); }
+    faces.forEach(function (f) {
+      var fx = f[0] * sw, fy = f[1] * sh, fs = f[2] * L, us = [], vs = [];
+      for (y = Math.max(0, Math.round(fy - 0.05 * fs)); y <= Math.min(sh - 1, Math.round(fy + 0.3 * fs)); y++) {
+        for (x = Math.max(0, Math.round(fx - 0.22 * fs)); x <= Math.min(sw - 1, Math.round(fx + 0.22 * fs)); x++) {
+          i = y * sw + x;
+          if (gr.Y[i] > 0.06 && gr.Y[i] < 0.97) { us.push(U[i]); vs.push(V[i]); }
+        }
+      }
+      if (us.length < 12) return;
+      var u0 = medianOf(us), v0 = medianOf(vs);
+      var su = Math.max(0.06, 1.8 * medianOf(us.map(function (a) { return Math.abs(a - u0); })));
+      var sv = Math.max(0.06, 1.8 * medianOf(vs.map(function (a) { return Math.abs(a - v0); })));
+      var ex = 1.15 * fs, ey = 1.7 * fs, cy = fy + 0.55 * fs;
+      for (y = 0; y < sh; y++) {
+        for (x = 0, i = y * sw; x < sw; x++, i++) {
+          var du = (U[i] - u0) / su, dv = (V[i] - v0) / sv, col = Math.exp(-0.5 * (du * du + dv * dv));
+          if (col < 0.02) continue;
+          var ddx = (x - fx) / ex, ddy = (y - cy) / ey, rr = Math.sqrt(ddx * ddx + ddy * ddy);
+          var sp = rr <= 1 ? 1 : Math.max(0.4, 1 - (rr - 1));
+          var m = col * sp * smooth(0.04, 0.1, gr.Y[i]) * (1 - smooth(0.96, 0.995, gr.Y[i]));
+          if (m > M[i]) M[i] = m;
+        }
+      }
+    });
+    return boxMean(M, sw, sh, 1);
+  }
+  // Where 柔膚 and 光暈 treat skin: by the faces when there are any, otherwise by colour alone and more gently.
+  function skinFor(d, w, h, gr, space) {
+    var faces = facesIn(d, w, h);
+    if (faces && faces.length) return faceSkinMap(gr, faces);
+    var M = skinMap(gr, space);
+    for (var i = 0; i < M.length; i++) M[i] *= 0.6;
+    return M;
+  }
+  // 柔膚: smooths fine lines and blotches on skin but keeps pores. Luminance goes through a fast guided filter
+  // (He & Sun 2015) worked out on a grid; the mid-size detail is reduced most, the finest (pores) only a little,
+  // and the skin colour is evened out towards its local average.
+  function softSkinData(d, w, h, a, space) {
+    var n = w * h, long = Math.max(w, h), gr = gridAt(d, w, h, 1100), sw = gr.w, sh = gr.h, m = gr.n, i, x, y;
+    var cell = long / Math.max(sw, sh), M = skinFor(d, w, h, gr, space);
+    var r = Math.max(1, Math.round(long * 0.0045 / cell)), eps = 0.0016, I = gr.Y, II = new Float32Array(m);
+    for (i = 0; i < m; i++) II[i] = I[i] * I[i];
+    var mI = boxMean(I, sw, sh, r), mII = boxMean(II, sw, sh, r), A = new Float32Array(m), B = new Float32Array(m);
+    for (i = 0; i < m; i++) { var v = mII[i] - mI[i] * mI[i]; A[i] = v / (v + eps); B[i] = mI[i] * (1 - A[i]); }
+    A = boxMean(A, sw, sh, r); B = boxMean(B, sw, sh, r);
+    var rc = Math.max(1, Math.round(r * 1.5)), CR = new Float32Array(m), CG = new Float32Array(m), CB = new Float32Array(m);
+    for (i = 0; i < m; i++) { CR[i] = gr.R[i] - I[i]; CG[i] = gr.G[i] - I[i]; CB[i] = gr.B[i] - I[i]; }
+    CR = boxMean(CR, sw, sh, rc); CG = boxMean(CG, sw, sh, rc); CB = boxMean(CB, sw, sh, rc);
+    var Y = new Float32Array(n);
+    for (i = 0, x = 0; i < n; i++, x += 4) Y[i] = (0.2126 * d[x] + 0.7152 * d[x + 1] + 0.0722 * d[x + 2]) / 255;
+    var gw = gridRows([M, A, B, CR, CG, CB], sw, sh, w, h), ux = gw.ux, rw = gw.rows;
+    var kMid = 0.75 * a, kFine = 0.25 * a, kCol = 0.5 * a;
+    for (y = 0; y < h; y++) {
+      gw.at(y);
+      var rM = rw[0], rA = rw[1], rB = rw[2], rR = rw[3], rG = rw[4], rBb = rw[5];
+      var yC = y * w, yU = y > 0 ? yC - w : yC, yD = y < h - 1 ? yC + w : yC;
+      for (x = 0; x < w; x++) {
+        var xa = ux.i0[x], xb = ux.i1[x], fx = ux.f[x];
+        var mk = rM[xa] + (rM[xb] - rM[xa]) * fx;
+        if (mk < 0.004) continue;
+        var q = yC + x, p = q * 4, yv = Y[q], xl = x > 0 ? x - 1 : x, xr = x < w - 1 ? x + 1 : x;
+        var y9 = (Y[yU + xl] + Y[yU + x] + Y[yU + xr] + Y[yC + xl] + yv + Y[yC + xr] + Y[yD + xl] + Y[yD + x] + Y[yD + xr]) / 9;
+        var base = (rA[xa] + (rA[xb] - rA[xa]) * fx) * yv + rB[xa] + (rB[xb] - rB[xa]) * fx;
+        var fine = yv - y9, mid = yv - base - fine;
+        var y2 = yv - mk * (kMid * mid + kFine * fine), ce = mk * kCol;
+        var cr = d[p] / 255 - yv, cg = d[p + 1] / 255 - yv, cb = d[p + 2] / 255 - yv;
+        d[p] = (y2 + cr + ce * (rR[xa] + (rR[xb] - rR[xa]) * fx - cr)) * 255;
+        d[p + 1] = (y2 + cg + ce * (rG[xa] + (rG[xb] - rG[xa]) * fx - cg)) * 255;
+        d[p + 2] = (y2 + cb + ce * (rBb[xa] + (rBb[xb] - rBb[xa]) * fx - cb)) * 255;
+      }
+    }
+  }
+  // 光暈: highlights roll off more softly (shiny spots on skin most) and spread a soft glow around them.
+  function glowData(d, w, h, a, space) {
+    var gr = gridAt(d, w, h, 480), sw = gr.w, sh = gr.h, m = gr.n, i, x, y;
+    var BR = new Float32Array(m), BG = new Float32Array(m), BB = new Float32Array(m);
+    for (i = 0; i < m; i++) { var hw = smooth(0.45, 0.95, gr.Y[i]); BR[i] = gr.R[i] * hw; BG[i] = gr.G[i] * hw; BB[i] = gr.B[i] * hw; }
+    var rb = Math.max(2, Math.round(Math.max(sw, sh) * 0.02));
+    BR = blur3(BR, sw, sh, rb); BG = blur3(BG, sw, sh, rb); BB = blur3(BB, sw, sh, rb);
+    var SK = skinFor(d, w, h, gr, space), gw = gridRows([BR, BG, BB, SK], sw, sh, w, h), ux = gw.ux, rw = gw.rows, kb = a * 0.5;
+    for (y = 0; y < h; y++) {
+      gw.at(y);
+      var r0 = rw[0], r1 = rw[1], r2 = rw[2], r3 = rw[3];
+      for (x = 0, i = y * w * 4; x < w; x++, i += 4) {
+        var xa = ux.i0[x], xb = ux.i1[x], fx = ux.f[x];
+        var r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, yv = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (yv > 0.66) {
+          var sk = r3[xa] + (r3[xb] - r3[xa]) * fx, cut = a * (0.14 + 0.2 * sk) * smooth(0.66, 1, yv) * (yv - 0.66), kq = (yv - cut) / yv;
+          r *= kq; g *= kq; b *= kq;
+        }
+        r = 1 - (1 - r) * (1 - kb * (r0[xa] + (r0[xb] - r0[xa]) * fx));
+        g = 1 - (1 - g) * (1 - kb * (r1[xa] + (r1[xb] - r1[xa]) * fx));
+        b = 1 - (1 - b) * (1 - kb * (r2[xa] + (r2[xb] - r2[xa]) * fx));
+        d[i] = r * 255; d[i + 1] = g * 255; d[i + 2] = b * 255;
+      }
+    }
+  }
+  // 底片: red halation around strong highlights (CineStill-like), a softer highlight shoulder, slightly softer detail.
+  function filmData(d, w, h, a, space) {
+    var gr = gridAt(d, w, h, 640), sw = gr.w, sh = gr.h, m = gr.n, L = Math.max(sw, sh), i, x, y;
+    // Halation starts at lights and bright edges that stand out from their surroundings, not inside a bright sky;
+    // a tight and a wide spread together give the red rim and its fainter glow.
+    var Ym = blur3(gr.Y, sw, sh, Math.max(2, Math.round(L * 0.03))), H0 = new Float32Array(m);
+    for (i = 0; i < m; i++) H0[i] = smooth(0.72, 0.97, gr.Y[i]) * smooth(0.05, 0.25, gr.Y[i] - Ym[i]);
+    var H1 = blur3(H0, sw, sh, Math.max(1, Math.round(L * 0.006))), H2 = blur3(H0, sw, sh, Math.max(2, Math.round(L * 0.02))), H = new Float32Array(m);
+    for (i = 0; i < m; i++) H[i] = Math.min(1, 2.5 * H1[i] + 1.8 * H2[i]);
+    var src = new Uint8ClampedArray(d), row = w * 4, gw = gridRows([H], sw, sh, w, h), ux = gw.ux, rH = gw.rows[0];
+    var ks = a * 0.3, kh = a * 0.85, lift = a * 0.012, c3 = [0, 0, 0];
+    for (y = 0; y < h; y++) {
+      gw.at(y);
+      var up = y > 0 ? -row : 0, dn = y < h - 1 ? row : 0;
+      for (x = 0, i = y * row; x < w; x++, i += 4) {
+        var lf = x > 0 ? -4 : 0, rt = x < w - 1 ? 4 : 0;
+        for (var ch = 0; ch < 3; ch++) {
+          var j = i + ch;
+          c3[ch] = (src[j + up + lf] + src[j + up] + src[j + up + rt] + src[j + lf] + src[j] + src[j + rt] + src[j + dn + lf] + src[j + dn] + src[j + dn + rt]) / 2295;
+        }
+        var r = src[i] / 255, g = src[i + 1] / 255, b = src[i + 2] / 255;
+        r += (c3[0] - r) * ks; g += (c3[1] - g) * ks; b += (c3[2] - b) * ks;
+        var yv = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (yv > 0.7) { var kq = (yv - a * 0.22 * smooth(0.7, 1, yv) * (yv - 0.7)) / yv; r *= kq; g *= kq; b *= kq; }
+        var hv = kh * (rH[ux.i0[x]] + (rH[ux.i1[x]] - rH[ux.i0[x]]) * ux.f[x]);
+        r = 1 - (1 - r) * (1 - hv); g = 1 - (1 - g) * (1 - 0.3 * hv); b = 1 - (1 - b) * (1 - 0.12 * hv);
+        d[i] = (lift + r * (1 - lift)) * 255; d[i + 1] = (lift + g * (1 - lift)) * 255; d[i + 2] = (lift + b * (1 - lift)) * 255;
+      }
+    }
+  }
+  // Style, in iPhone order: skin smoothing on the photo as shot, then the style's colour, then glow or film.
+  function styleData(d, w, h, s, space, N) {
+    var t = s.sty, a = t.texAmt / 100, tex = textureActive(s) ? t.tex : 'none';
+    if (tex === 'skin') softSkinData(d, w, h, a, space);
+    var lut = getStyleLUT(s, N, space);
+    if (lut) applyLUT(d, lut, N);
+    if (tex === 'glow') glowData(d, w, h, a, space);
+    else if (tex === 'film') filmData(d, w, h, a, space);
+  }
   function applyFilter(c, g, w, h, s, vals, space, N, fix) {
     var f = s.flt, fx = (PRESETS[f.preset] || PRESETS.none).fx || {};
-    var lut = getLUT(s, N), doFix = fixActive(fix);
-    if (lut || f.sharpen > 0 || doFix) {
+    var lut = getLUT(s, N), doFix = fixActive(fix), doStyle = styleActive(s);
+    if (lut || f.sharpen > 0 || doFix || doStyle) {
       var id = g.getImageData(0, 0, w, h);
       if (doFix) fixData(id.data, w, h, fix, space);
+      if (doStyle) styleData(id.data, w, h, s, space, N);
       if (lut) applyLUT(id.data, lut, N);
       if (f.sharpen > 0) sharpenData(id.data, w, h, f.sharpen / 100 * 0.6);
       g.putImageData(id, 0, 0);
@@ -1423,6 +1792,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (f.vignette > 0) drawVignette(g, w, h, f.vignette);
     if (f.stamp) drawStamp(g, w, h, s, vals);
     if (f.grain > 0) drawGrain(g, w, h, f.grain, fx.grainSize || 1.2, !!fx.chroma);
+    if (grainOn(s)) drawGrain(g, w, h, s.sty.grainAmt, 1, false);
   }
   // Two preview results are kept, so holding 看原圖 and letting go does not redo the repair.
   var photoCache = [];
@@ -1553,14 +1923,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function drawBlurBg(ctx, bgSrc, fullSrc, w, h, s, opt) {
     var R = s.blur / 100 * 0.07 * Math.min(w, h);
     var bgLut = s.flt && s.flt.bg ? getLUT(s, 17) : null, bgFix = fixActive(opt.fix);
+    var styLut = s.sty && s.sty.bg ? getStyleLUT(s, 17, opt.space) : null;
     var src = R < 1 ? fullSrc : bgSrc;
     var d0 = dims(src);
     var cover = Math.max(w / d0.w, h / d0.h) * s.zoom;
     var dw = d0.w * cover, dh = d0.h * cover, dx = (w - dw) / 2, dy = (h - dh) / 2;
-    if (R < 1 && !bgLut && !bgFix) { ctx.drawImage(src, dx, dy, dw, dh); return; }
+    if (R < 1 && !bgLut && !bgFix && !styLut) { ctx.drawImage(src, dx, dy, dw, dh); return; }
     var f = Math.max(1, R / 10);
     var sw = Math.max(4, Math.round(w / f)), sh = Math.max(4, Math.round(h / f));
-    var key = opt.cacheKey ? opt.cacheKey + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + fixSig(opt.fix) : '';
+    var key = opt.cacheKey ? opt.cacheKey + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + (styLut ? styleColorSig(s) : '') + '|' + fixSig(opt.fix) : '';
     var small = key ? blurCache.get(key) : null;
     if (!small) {
       small = makeCanvas(sw, sh);
@@ -1571,9 +1942,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       g.drawImage(src, dx * fx, dy * fy, dw * fx, dh * fy);
       var r = Math.max(1, Math.min(200, Math.round(R / f)));
       var canBlur = !!(window.StackBlur && window.StackBlur.imageDataRGB);
-      if (bgLut || bgFix || (canBlur && R >= 1)) {
+      if (bgLut || bgFix || styLut || (canBlur && R >= 1)) {
         var id = g.getImageData(0, 0, sw, sh);
         if (bgFix) fixData(id.data, sw, sh, opt.fix, opt.space);
+        if (styLut) applyLUT(id.data, styLut, 17);
         if (bgLut) applyLUT(id.data, bgLut, 17);
         if (canBlur && R >= 1) window.StackBlur.imageDataRGB(id, 0, 0, sw, sh, r);
         g.putImageData(id, 0, 0);
@@ -2157,6 +2529,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       clearPhotoCache();
       setCompare(false);
       refreshFilterThumbs();
+      refreshStyleThumbs();
       refreshFrameThumbs();
       renderStrip(); buildPhotoPanel(); buildFixPanel(); refreshVisibility(); updateReadout(); updateActions(); updateSizeHint();
       requestRender();
@@ -2291,7 +2664,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 
   /* ---------- resets: one item, one card, or a whole tab, each with undo ---------- */
   var FX_KEYS = ['grain', 'vignette', 'glow', 'sharpen', 'leak'];
-  var TAB_NAMES = { photo: '照片', fix: '修復', filter: '濾鏡', text: '文字', wm: '浮水印', layout: '版面', out: '輸出' };
+  var TAB_NAMES = { photo: '照片', fix: '修復', style: '風格', filter: '濾鏡', text: '文字', wm: '浮水印', layout: '版面', out: '輸出' };
   // Texture sliders start from the chosen filter's own values, so "reset" returns to those.
   function baseline(path) {
     var m = /^flt\.(\w+)$/.exec(path);
@@ -2314,10 +2687,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function applyReset(paths) {
     if (paths.indexOf('flt.preset') >= 0) setPreset('none');
-    paths.forEach(function (path) { if (path !== 'flt.preset') setPath(S, path, copyVal(baseline(path))); });
+    if (paths.indexOf('sty.style') >= 0) setStyle('standard');
+    paths.forEach(function (path) { if (path !== 'flt.preset' && path !== 'sty.style') setPath(S, path, copyVal(baseline(path))); });
+    if (paths.indexOf('sty.grain') >= 0) S.sty.grainAuto = false;
   }
   function resetPanelDefaults(name) {
     if (name === 'filter') { S.flt = clone(DEFAULTS.flt); return; }
+    if (name === 'style') { S.sty = clone(DEFAULTS.sty); return; }
     panelPaths(name).forEach(function (path) { setPath(S, path, copyVal(getPath(DEFAULTS, path))); });
   }
   function commitReset(msg, fn, panel) {
@@ -2351,6 +2727,14 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function afterChange(path) {
     if (path === 'wm.tile' && S.wm.tile && !S.wm.rotate) { S.wm.rotate = -30; buildWmPanel(); }
     if (path === 'flt.stamp') S.flt.stampAuto = false;
+    // 底片 comes with grain, as on iPhone; grain switched on that way goes off again with another texture.
+    if (path === 'sty.tex') {
+      var st = S.sty;
+      if (st.tex === 'film' && !st.grain) { st.grain = true; st.grainAuto = true; syncSwitch('sty.grain'); }
+      else if (st.tex !== 'film' && st.grainAuto) { st.grain = false; st.grainAuto = false; syncSwitch('sty.grain'); }
+    }
+    if (path === 'sty.grain') S.sty.grainAuto = false;
+    if ((path === 'sty.tone' || path === 'sty.color') && padSync) padSync();
   }
   function changed(path) {
     if (path) afterChange(path);
@@ -2803,14 +3187,17 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (fx.vignette) drawVignette(g, 96, 96, fx.vignette);
     return c;
   }
-  function refreshFilterThumbs() {
+  // The current photo, repaired, as a 96 px square that the filter and style tiles are drawn from.
+  function ensureThumbBase() {
     var p = currentPhoto();
-    if (!p || !currentPrev || !thumbTiles.length) return;
+    if (!p || !currentPrev) return null;
     var baseKey = p.id + '|' + fixSig(p.fix);
     if (thumbBase.key !== baseKey) {
       if (thumbBase.canvas) releaseCanvas(thumbBase.canvas);
       thumbCache.forEach(function (c) { releaseCanvas(c); });
       thumbCache.clear();
+      styleThumbCache.forEach(function (c) { releaseCanvas(c); });
+      styleThumbCache.clear();
       var base;
       if (fixActive(p.fix)) {
         // Repair a small copy of the whole photo, so the haze estimate matches the preview, then crop.
@@ -2827,20 +3214,142 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       } else base = squareCrop(currentPrev, 96);
       thumbBase = { key: baseKey, canvas: base };
     }
-    var job = ++thumbJob, i = 0;
+    return thumbBase.canvas;
+  }
+  // Tiles are drawn one per tick so the panel stays responsive.
+  function paintTiles(tiles, cache, make, job, jobOf) {
+    var i = 0;
     (function next() {
-      if (job !== thumbJob) return;
-      var t = thumbTiles[i++];
+      if (job !== jobOf()) return;
+      var t = tiles[i++];
       if (!t) return;
       if (t[1].isConnected) {
-        var c = thumbCache.get(t[0]);
-        if (!c) { c = presetThumb(thumbBase.canvas, t[0]); thumbCache.set(t[0], c); }
+        var c = cache.get(t[0]);
+        if (!c) { c = make(thumbBase.canvas, t[0]); cache.set(t[0], c); }
         var g = t[1].getContext('2d');
         g.clearRect(0, 0, 96, 96);
         g.drawImage(c, 0, 0);
       }
       setTimeout(next, 0);
     })();
+  }
+  function refreshFilterThumbs() {
+    if (!thumbTiles.length || !ensureThumbBase()) return;
+    paintTiles(thumbTiles, thumbCache, presetThumb, ++thumbJob, function () { return thumbJob; });
+  }
+  var styleTiles = [], styleThumbCache = new Map(), styleThumbJob = 0, padSync = null;
+  function styleThumb(base, id) {
+    var c = makeCanvas(96, 96), g = c.getContext('2d');
+    g.drawImage(base, 0, 0);
+    if (id !== 'standard') {
+      var lut = buildLUT(13, buildStyleFn(id, 0, 0, 50, 'srgb'), 1, null), im = g.getImageData(0, 0, 96, 96);
+      applyLUT(im.data, lut, 13);
+      g.putImageData(im, 0, 0);
+    }
+    return c;
+  }
+  function refreshStyleThumbs() {
+    if (!styleTiles.length || !ensureThumbBase()) return;
+    paintTiles(styleTiles, styleThumbCache, styleThumb, ++styleThumbJob, function () { return styleThumbJob; });
+  }
+  // Picking a style starts it from its own look, like on iPhone: tone and colour back to the middle, strength 50.
+  function setStyle(id) {
+    var t = S.sty;
+    t.style = id; t.tone = 0; t.color = 0; t.palette = 50;
+  }
+  function chooseStyle(id) {
+    if (S.sty.style === id) return;
+    setStyle(id);
+    saveSoon();
+    buildStylePanel();
+    refreshVisibility();
+    requestRender();
+  }
+  function setRange(path, v) {
+    var input = document.getElementById(idOf(path));
+    if (!input || +input.value === v) return;
+    input.value = v;
+    input.dispatchEvent(new Event('input'));
+  }
+  function syncSwitch(path) { var e = document.getElementById(idOf(path)); if (e) e.checked = !!getPath(S, path); }
+  // The pad: up and down is 色調 (lighter or darker), left and right is 顏色 (paler or richer). The two sliders below
+  // carry the same values for precise and keyboard use, so the pad itself is hidden from screen readers.
+  function stylePad() {
+    var knob = el('span', { class: 'spad-knob' });
+    var pad = el('div', { class: 'spad', 'aria-hidden': 'true' },
+      el('span', { class: 'spad-ax t', text: '亮' }), el('span', { class: 'spad-ax b', text: '暗' }),
+      el('span', { class: 'spad-ax l', text: '淡' }), el('span', { class: 'spad-ax r', text: '濃' }), knob);
+    function place() { knob.style.left = (50 + S.sty.color / 2) + '%'; knob.style.top = (50 - S.sty.tone / 2) + '%'; }
+    function setFrom(e) {
+      var r = pad.getBoundingClientRect();
+      var x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      var col = Math.round(x * 200 - 100), ton = Math.round(100 - y * 200);
+      if (Math.abs(col) < 4) col = 0;
+      if (Math.abs(ton) < 4) ton = 0;
+      setRange('sty.color', col);
+      setRange('sty.tone', ton);
+    }
+    // A second tap within 350 ms near the first puts the dot back in the middle (dblclick is unreliable on iPhone).
+    var lastTap = { t: 0, x: 0, y: 0 };
+    pad.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      var now = Date.now();
+      if (now - lastTap.t < 350 && Math.abs(e.clientX - lastTap.x) < 30 && Math.abs(e.clientY - lastTap.y) < 30) {
+        lastTap.t = 0;
+        setRange('sty.color', 0);
+        setRange('sty.tone', 0);
+        return;
+      }
+      lastTap = { t: now, x: e.clientX, y: e.clientY };
+      if (pad.setPointerCapture) { try { pad.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } }
+      pad._drag = true;
+      setFrom(e);
+    });
+    pad.addEventListener('pointermove', function (e) { if (pad._drag) setFrom(e); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { pad.addEventListener(ev, function () { pad._drag = false; }); });
+    padSync = place;
+    place();
+    return el('div', { class: 'spadwrap' }, pad);
+  }
+  function buildStylePanel() {
+    var panel = $('#panel-style');
+    styleTiles = [];
+    var groups = el('div', { class: 'fgroups', 'data-path': 'sty.style' }, STYLE_GROUPS.map(function (grp) {
+      return el('div', { class: 'fgroup' },
+        el('div', { class: 'fgroup-h', text: grp[0] }),
+        el('div', { class: 'ftiles' }, grp[1].map(function (id) {
+          var cv = el('canvas', { width: '96', height: '96', 'aria-hidden': 'true' });
+          styleTiles.push([id, cv]);
+          return el('button', { type: 'button', class: 'ftile', 'aria-pressed': String(S.sty.style === id), onclick: function () { chooseStyle(id); } },
+            cv, el('span', { text: STYLES[id].name }));
+        })));
+    }));
+    function isBW() { return !!(STYLES[S.sty.style] || {}).bw; }
+    panel.replaceChildren(
+      card('攝影風格', [
+        groups,
+        el('p', { class: 'hint', text: 'iPhone 16 起的攝影風格。膚色底調主要改變皮膚的底色；氛圍風格像濾鏡，會改變整張照片的氣氛，但會盡量保住膚色。這些是照 Apple 的說明調出來的近似效果，不是 Apple 的演算法。' }),
+        switchRow('sty.bg', '模糊背景也套用風格')
+      ]),
+      card('調色盤', [
+        stylePad(),
+        rangeRow('sty.tone', '色調', -100, 100, 1, signed),
+        rangeRow('sty.color', '顏色', -100, 100, 1, signed),
+        showIf(rangeRow('sty.palette', '強度', 0, 100, 1, String), function () { return S.sty.style !== 'standard'; }),
+        el('p', { class: 'hint', text: '在方塊上拖曳：上下是色調（亮暗），左右是顏色（濃淡），點兩下回到中間。強度控制風格套多少，0 就等於沒套。' }),
+        showIf(el('p', { class: 'hint', text: '黑白風格的左右是濾色：往右像加了紅色濾鏡，天空變暗、皮膚變亮；往左相反。' }), isBW)
+      ]),
+      card('質感', [
+        segRow('sty.tex', '類型', [['none', '標準'], ['skin', '柔膚'], ['glow', '光暈'], ['film', '底片']]),
+        showIf(rangeRow('sty.texAmt', '強度', 0, 100, 1, String), function () { return S.sty.tex !== 'none'; }),
+        switchRow('sty.grain', '顆粒'),
+        showIf(rangeRow('sty.grainAmt', '顆粒強度', 0, 100, 1, String), function () { return S.sty.grain; }),
+        el('p', { class: 'hint', text: 'iPhone 18 Pro 新增的質感。柔膚是自然的美顏，皮膚的細紋和斑點變淡，但保留毛孔；光暈讓亮部變柔和、微微發光，臉上的油光也會收一點；底片會在強光周圍加上紅色光暈，像 CineStill 底片，選了會自動加顆粒。' })
+      ]),
+      tabResetRow('style')
+    );
+    refreshVisibility();
+    refreshStyleThumbs();
   }
   function setPreset(id) {
     var pr = PRESETS[id] || PRESETS.none, fx = pr.fx || {}, f = S.flt;
@@ -3167,15 +3676,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       card('輸出', rows),
       card('設定', [
         el('p', { class: 'hint', text: '調整會自動記在這支手機的這個 App 裡，下次打開還在；上傳的 Logo 和浮水印圖片也會記住。自動色彩在 iPhone 上會保留 P3 廣色域。照片只在手機上處理，不會上傳到任何地方。' }),
-        el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；濾鏡、文字、版面的最下面可以還原整頁。按錯了，馬上按提示裡的「復原」。' }),
+        el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。按錯了，馬上按提示裡的「復原」。' }),
         el('div', { class: 'btnrow' }, reset)
       ])
     );
     updateSizeHint();
   }
-  var BUILDERS = { photo: buildPhotoPanel, fix: buildFixPanel, filter: buildFilterPanel, text: buildTextPanel, wm: buildWmPanel, layout: buildLayoutPanel, out: buildOutPanel };
+  var BUILDERS = { photo: buildPhotoPanel, fix: buildFixPanel, style: buildStylePanel, filter: buildFilterPanel, text: buildTextPanel, wm: buildWmPanel, layout: buildLayoutPanel, out: buildOutPanel };
   function rebuildPanels() {
-    buildPhotoPanel(); buildFixPanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
+    buildPhotoPanel(); buildFixPanel(); buildStylePanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
     refreshVisibility();
   }
   // Without a frame the photo is never enlarged past its own size.
@@ -3190,10 +3699,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
 
   /* ---------- chrome ---------- */
-  var TABS = ['photo', 'fix', 'filter', 'text', 'wm', 'layout', 'out'];
+  var TABS = ['photo', 'fix', 'style', 'filter', 'text', 'wm', 'layout', 'out'];
   function selectTab(name) {
     if (TABS.indexOf(name) < 0) name = 'text';
     if (name !== 'fix') setWbPick(null);
+    if (name === 'style') setTimeout(refreshStyleThumbs, 0);
     if (name === 'filter') setTimeout(refreshFilterThumbs, 0);
     if (name === 'layout') setTimeout(refreshFrameThumbs, 0);
     TABS.forEach(function (t) {
@@ -3418,6 +3928,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     requestRender();
     loadStoredImages().then(function () { rebuildPanels(); requestRender(); });
     initDownloads();
+    setTimeout(loadFaceCascade, 1500);
   }
   init();
 })();

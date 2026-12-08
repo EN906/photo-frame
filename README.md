@@ -14,10 +14,12 @@
 - 打開過一次就能離線使用
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
 - 內建 18 種濾鏡（電影暖橙、日系灰霧、徠卡風、底片、CCD 等），可微調顆粒、暗角、光暈，也能加日期戳記
+- 「風格」分頁有 iPhone 16 起的 15 種攝影風格：6 種膚色底調（標準、琥珀色、金色、玫瑰金色、中性、玫瑰冷色）和 9 種氛圍風格（鮮豔、自然、夢幻光芒、戲劇、寧靜、溫馨、空靈、黑白柔和、黑白鮮明）。可以像 iPhone 一樣在調色盤上拖曳，調整色調（亮暗）和顏色（濃淡），也能調強度
+- 「風格」分頁也有 iPhone 18 Pro 的質感：柔膚（自然的美顏，會先找出照片裡的人臉，只柔化皮膚）、光暈、底片，以及顆粒。攝影風格和質感都是照 Apple 的說明做的近似效果，不是 Apple 的演算法
 - 「版面」有 6 種畫框：模糊背景、徠卡風資訊條、35mm 底片條、CCD 相機螢幕、拍立得、簡約邊框，各有自己的選項；也可以關掉畫框，只輸出照片本身
 - 「修復」分頁專門救被水面、玻璃反光或霧氣弄得發白的照片：按「自動修復」就會去霧，也能自己調整去霧、亮部、暗部、清晰度和鮮豔度；長按「按住看原圖」可以和原圖比較，調好的修復也能套用到全部照片
 - 「修復」分頁也能修偏色（白平衡）：點一下照片上原本是白色的地方（或點皮膚），就會校正偏紫、偏藍、偏黃的顏色；遇到聖誕燈、霓虹燈這種混合光，可以只修被色光照到的地方，背景燈光的顏色保留；也有「自動」和色溫、色調滑桿
-- 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，濾鏡、文字、版面也能一次還原整頁；按錯了可以馬上按「復原」
+- 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，風格、濾鏡、文字、版面也能一次還原整頁；按錯了可以馬上按「復原」
 
 照片只在手機上處理，不會上傳到任何地方。
 
@@ -58,6 +60,7 @@ https://en906.github.io/photo-frame/
 
 - exifr 7.1.3（MIT）：讀取照片的 EXIF
 - stackblur-canvas 2.7.0（MIT）：背景模糊
+- pico.js 和 facefinder 人臉偵測模型（MIT）：找出照片裡的人臉，讓柔膚只作用在皮膚上
 - Montserrat、Playfair Display、Bebas Neue、IBM Plex Mono：SIL Open Font License 1.1，取自 Fontsource
 
 各元件的授權全文放在 `licenses` 資料夾。
@@ -74,10 +77,12 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
 - It includes 18 filters (warm cinematic, faded Japanese style, Leica style, film, CCD and more), with adjustable grain, vignette and glow, plus an optional date stamp
+- The 風格 (Style) tab has the 15 Photographic Styles from iPhone 16 onward: 6 skin undertones (Standard, Amber, Gold, Rose Gold, Neutral, Cool Rose) and 9 moods (Vibrant, Natural, Luminous, Dramatic, Quiet, Cozy, Ethereal, Muted B&W, Stark B&W). As on iPhone, drag on the pad to adjust tone (lighter or darker) and color (paler or richer), and set the strength
+- The 風格 tab also has the iPhone 18 Pro textures: Soft Skin (a natural beauty effect that first finds the faces in the photo and smooths only skin), Glow and Film, plus grain. The styles and textures are approximations based on Apple's descriptions, not Apple's own processing
 - The 版面 (Layout) tab offers 6 frame styles: blurred background, a Leica-style info bar, a 35mm film strip, a CCD camera screen, an instant photo and a simple border, each with its own options. You can also switch the frame off and export just the photo
 - The 修復 (Repair) tab rescues photos washed out by glare off water or glass, or by haze: tap 自動修復 (Auto Repair) to remove the haze, or adjust dehaze, highlights, shadows, clarity and vibrance yourself. Press and hold 按住看原圖 (Hold to See Original) to compare with the original, and apply the same repair to all your photos at once
 - The 修復 tab also fixes colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
-- Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, and the filter, text and layout tabs can each be reset as a whole. If you reset something by mistake, tap 復原 (Undo) right away
+- Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, and the style, filter, text and layout tabs can each be reset as a whole. If you reset something by mistake, tap 復原 (Undo) right away
 
 Photos are processed only on your device and are never uploaded.
 
@@ -120,6 +125,7 @@ Whenever you change any file, also change the CACHE name on line 2 of `sw.js` (f
 
 - exifr 7.1.3 (MIT): reads photo EXIF data
 - stackblur-canvas 2.7.0 (MIT): background blur
+- pico.js and its facefinder face-detection cascade (MIT): find the faces in a photo so Soft Skin works only on skin
 - Montserrat, Playfair Display, Bebas Neue and IBM Plex Mono: SIL Open Font License 1.1, from Fontsource
 
 The full license text for each component is in the `licenses` folder.
