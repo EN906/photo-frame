@@ -1,5 +1,5 @@
 // Offline cache for the photo frame app. Bump CACHE when you change any file.
-const CACHE = 'pframe-1c5f0ba237';
+const CACHE = 'pframe-eb4f1416d5';
 const ASSETS = [
   "./",
   "./index.html",

@@ -282,8 +282,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   /* ---------- constants ---------- */
   var PREV_LONG = 2000;
   var MAX_PHOTOS = 30;
-  var MAX_AREA = 16000000;
-  var LS = { settings: 'pframe.settings.v1', logo: 'pframe.logo.v1', wm: 'pframe.wmimg.v1', tab: 'pframe.tab.v1' };
+  // Canvases up to SAFE_AREA pixels work everywhere (iOS 17 and earlier stop at 4096 × 4096).
+  // Where bigger ones work, outputs may reach BIG_AREA, enough for a 24 MP photo at full size.
+  var SAFE_AREA = 16000000;
+  var BIG_AREA = 25500000;
+  var LS = { settings: 'pframe.settings.v1', prefs: 'pframe.prefs.v1', logo: 'pframe.logo.v1', wm: 'pframe.wmimg.v1', tab: 'pframe.tab.v1' };
 
   var FONTS = [
     ['system', '系統字（SF／蘋方）', '-apple-system, system-ui, "PingFang TC", "Helvetica Neue", Arial, sans-serif'],
@@ -322,7 +325,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       { on: true, tpl: '{光圈}  {ISO}  {快門}', font: 'system', weight: 500, size: 1.45, opacity: 62, spacing: 3, upper: false }
     ],
     wm: { on: false, type: 'text', tpl: '© EN', font: 'system', weight: 600, size: 1.8, color: '#ffffff', opacity: 70, imgH: 6, pos: 'br', scope: 'photo', margin: 2.5, rotate: 0, tile: false, tileGap: 10 },
-    frame: { on: true, style: 'blur',
+    frame: { on: false, style: 'blur',
       leica: { theme: 'white', bar: 11, border: 0, font: 'system', scale: 100, date: true, lens: false },
       film: { ink: 'orange', edge: true, scale: 100 },
       ccd: { mode: 'shoot', bezel: true, scale: 100 },
@@ -481,14 +484,30 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
 
   /* ---------- settings ---------- */
-  function loadSettings() {
+  // Every photo has its own adjustments, and a newly added photo starts unadjusted, with no frame.
+  // Only the output settings and the model names are preferences: shared by all photos and remembered on this phone.
+  function loadPrefs() {
     var saved = null;
-    try { saved = JSON.parse(lsGet(LS.settings) || 'null'); } catch (e) { saved = null; }
-    return merge(clone(DEFAULTS), saved || {});
+    try { saved = JSON.parse(lsGet(LS.prefs) || 'null'); } catch (e) { saved = null; }
+    if (!isObj(saved)) {
+      // Older versions remembered every setting in one record; keep only its output settings and model names.
+      var old = null;
+      try { old = JSON.parse(lsGet(LS.settings) || 'null'); } catch (e) { old = null; }
+      saved = isObj(old) ? { out: old.out, aliases: old.aliases } : {};
+    }
+    return { out: merge(clone(DEFAULTS.out), saved.out || {}), aliases: isObj(saved.aliases) ? saved.aliases : {} };
   }
-  var S = loadSettings();
+  var PREFS = loadPrefs();
+  // A photo's settings point at the shared PREFS.out and PREFS.aliases instead of holding copies.
+  function linkPrefs(s) { s.out = PREFS.out; s.aliases = PREFS.aliases; return s; }
+  // The sample photo shows a frame, so the app shows what it does; real photos start without one.
+  function startSettings(sample) { var s = linkPrefs(clone(DEFAULTS)); if (sample) s.frame.on = true; return s; }
+  var S = startSettings(false);
   var saveTimer = 0;
-  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(function () { lsSet(LS.settings, JSON.stringify(S)); }, 300); }
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { if (lsSet(LS.prefs, JSON.stringify(PREFS))) lsDel(LS.settings); }, 300);
+  }
 
   /* ---------- canvas & color space ---------- */
   var P3_OK = (function () {
@@ -502,7 +521,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   var IS_WEBKIT = /AppleWebKit/.test(UA) && !/Chrome\/|Chromium|Edg\/|Android/.test(UA);
   var WORK_SPACE = P3_OK && IS_WEBKIT ? 'display-p3' : 'srgb';
   function outSpace() {
-    var v = S.out.space;
+    var v = PREFS.out.space;
     if (!P3_OK || v === 'srgb') return 'srgb';
     if (v === 'p3') return 'display-p3';
     return IS_WEBKIT ? 'display-p3' : 'srgb';
@@ -542,14 +561,76 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     function viaImg() { return decodeBlob(blob).then(function (d) { URL.revokeObjectURL(d.url); return d.img; }); }
   }
   function closeBitmap(b) { if (b && typeof b.close === 'function') { try { b.close(); } catch (e) { /* ignore */ } } }
-  function makeThumb(src, size) {
+
+  /* ---------- sharp resizing ---------- */
+  // Safari (and iPhone home-screen apps) decode a large <img> at 1/2, 1/4 or 1/8 size whenever it is drawn smaller,
+  // and round that reduction up: a 24 MP photo drawn into a 2000 px canvas really comes from a 1428 px decode that is
+  // then enlarged. Drawing it first at an exact power-of-two reduction gets a decode of that very size; the rest of
+  // the way goes canvas to canvas, where nothing is subsampled.
+  function isImgEl(x) { return typeof HTMLImageElement !== 'undefined' && x instanceof HTMLImageElement; }
+  // A canvas over the browser's size limit is still created but draws nothing, so test its far corner.
+  function canvasWorks(g, w, h) {
+    if (!g) return false;
+    try {
+      g.fillStyle = '#fff';
+      g.fillRect(w - 1, h - 1, 1, 1);
+      var ok = g.getImageData(w - 1, h - 1, 1, 1).data[3] === 255;
+      g.clearRect(w - 1, h - 1, 1, 1);
+      return ok;
+    } catch (e) { return false; }
+  }
+  var bigCanvasOK = null;
+  // Checked once, the first time an output would be bigger than SAFE_AREA.
+  function maxArea() {
+    if (bigCanvasOK === null) {
+      var c = makeCanvas(4100, 4100);
+      bigCanvasOK = canvasWorks(c.getContext('2d'), 4100, 4100);
+      releaseCanvas(c);
+    }
+    return bigCanvasOK ? BIG_AREA : SAFE_AREA;
+  }
+  function hqContext(c, space) {
+    var g = ctx2d(c, space);
+    if (g) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; }
+    return g;
+  }
+  // Returns a tw × th canvas of src (or of the part r = {x, y, w, h} of it), resized as sharply as the browser allows.
+  function scaledCopy(src, tw, th, space, r) {
     var d = dims(src);
-    var k = size / Math.min(d.w, d.h);
-    var t = makeCanvas(size, size);
-    var g = t.getContext('2d');
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(src, (size - d.w * k) / 2, (size - d.h * k) / 2, d.w * k, d.h * k);
-    var url = t.toDataURL('image/jpeg', 0.75);
+    r = r || { x: 0, y: 0, w: d.w, h: d.h };
+    var cur = src, cr = r, made = [];
+    var s = Math.max(tw / r.w, th / r.h);
+    if (isImgEl(src) && s < 1) {
+      for (var L = Math.min(3, Math.floor(Math.log2(1 / s) + 1e-9)); L <= 3; L++) {
+        var f = Math.pow(2, L), iw = Math.max(1, Math.ceil(r.w / f)), ih = Math.max(1, Math.ceil(r.h / f));
+        if (iw === tw && ih === th) break; // the exact reduction is the target itself: drawn straight into it below
+        if (iw * ih > 2 * BIG_AREA && L < 3) continue; // keep the memory it takes in check
+        var c = makeCanvas(iw, ih), g = hqContext(c, space);
+        if (g && (iw * ih <= SAFE_AREA || canvasWorks(g, iw, ih))) {
+          g.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, iw, ih);
+          made.push(c);
+          cur = c; cr = { x: 0, y: 0, w: iw, h: ih };
+          break;
+        }
+        releaseCanvas(c); // too big for this browser: take the next reduction
+      }
+    }
+    // Canvas to canvas, halve while the target is under half the size, so a big reduction still averages every pixel.
+    while (!isImgEl(cur) && cr.w >= tw * 2 && cr.h >= th * 2) {
+      var hw = Math.ceil(cr.w / 2), hh = Math.ceil(cr.h / 2), hc = makeCanvas(hw, hh);
+      hqContext(hc, space).drawImage(cur, cr.x, cr.y, cr.w, cr.h, 0, 0, hw, hh);
+      made.push(hc);
+      cur = hc; cr = { x: 0, y: 0, w: hw, h: hh };
+    }
+    var out = makeCanvas(tw, th);
+    hqContext(out, space).drawImage(cur, cr.x, cr.y, cr.w, cr.h, 0, 0, tw, th);
+    made.forEach(releaseCanvas);
+    return out;
+  }
+  function makeThumb(src, size) {
+    var d = dims(src), m = Math.min(d.w, d.h);
+    var t = scaledCopy(src, size, size, 'srgb', { x: (d.w - m) / 2, y: (d.h - m) / 2, w: m, h: m });
+    var url = t.toDataURL('image/jpeg', 0.82);
     releaseCanvas(t);
     return url;
   }
@@ -588,7 +669,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function exifShown(p) {
     var v = Object.assign({}, p.exif);
-    if (p.rawModel && S.aliases[p.rawModel]) v.model = S.aliases[p.rawModel];
+    if (p.rawModel && PREFS.aliases[p.rawModel]) v.model = PREFS.aliases[p.rawModel];
     return v;
   }
   function valsFor(p) {
@@ -1862,10 +1943,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     photos = [{
       id: ++uid, name: '', sample: true, file: null, w: 1600, h: 1200, rawModel: '', hasExif: true, ov: {},
       exif: { make: 'Apple', model: 'iPhone 15 Pro Max', f: 'F1.78', iso: 'ISO 80', ss: '1/120s', fl: '24mm', lens: 'iPhone 15 Pro Max back triple camera 6.765mm f/1.78', date: '2026.11.21', time: '17:42' },
-      thumb: makeThumb(sampleCanvas, 168)
+      thumb: makeThumb(sampleCanvas, 180), s: startSettings(true)
     }];
     currentId = photos[0].id;
     currentPrev = sampleCanvas;
+    S = photos[0].s;
   }
 
   /* ---------- layout & drawing ---------- */
@@ -1893,8 +1975,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return { W: W, H: H, photo: P, text: { x: P.x, y: P.y + P.h, w: P.w, h: Math.max(bottom, 1) } };
   }
   function outSize(L, long) {
-    var scale = long / Math.max(L.W, L.H), capped = false;
-    if (L.W * L.H * scale * scale > MAX_AREA) { scale = Math.sqrt(MAX_AREA / (L.W * L.H)); capped = true; }
+    var scale = long / Math.max(L.W, L.H), capped = false, area = L.W * L.H * scale * scale;
+    if (area > SAFE_AREA) {
+      var cap = maxArea();
+      if (area > cap) { scale = Math.sqrt(cap / (L.W * L.H)); capped = true; }
+    }
     return { scale: scale, w: Math.max(1, Math.round(L.W * scale)), h: Math.max(1, Math.round(L.H * scale)), capped: capped };
   }
   function pathRound(ctx, x, y, w, h, r) {
@@ -1928,7 +2013,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var d0 = dims(src);
     var cover = Math.max(w / d0.w, h / d0.h) * s.zoom;
     var dw = d0.w * cover, dh = d0.h * cover, dx = (w - dw) / 2, dy = (h - dh) / 2;
-    if (R < 1 && !bgLut && !bgFix && !styLut) { ctx.drawImage(src, dx, dy, dw, dh); return; }
+    // With no blur the original photo shows: resize just the part in view, sharply (see scaledCopy).
+    var sharp = R < 1 && isImgEl(src) && cover < 1 ? scaledCopy(src, w, h, opt.space, { x: -dx / cover, y: -dy / cover, w: w / cover, h: h / cover }) : null;
+    if (sharp) { src = sharp; dx = 0; dy = 0; dw = w; dh = h; }
+    if (R < 1 && !bgLut && !bgFix && !styLut) { ctx.drawImage(src, dx, dy, dw, dh); if (sharp) releaseCanvas(sharp); return; }
     var f = Math.max(1, R / 10);
     var sw = Math.max(4, Math.round(w / f)), sh = Math.max(4, Math.round(h / f));
     var key = opt.cacheKey ? opt.cacheKey + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + (styLut ? styleColorSig(s) : '') + '|' + fixSig(opt.fix) : '';
@@ -1958,6 +2046,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     }
     ctx.drawImage(small, 0, 0, w, h);
     if (!key) releaseCanvas(small);
+    if (sharp) releaseCanvas(sharp);
   }
   var grainTile = null;
   function drawBgGrain(ctx, w, h) {
@@ -2420,14 +2509,19 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       pathRound(ctx, P.x - 8, P.y - 8, P.w + 16, P.h + 16, 9);
       ctx.fill();
     }
-    var photoImg = src;
-    if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(src, Math.max(1, Math.round(P.w * k)), Math.max(1, Math.round(P.h * k)), s, vals, opt);
+    // The photo covers whole output pixels and is drawn 1:1 there, so it is resized once, sharply, and not again.
+    var x0 = Math.floor(P.x * k + 1e-6), y0 = Math.floor(P.y * k + 1e-6);
+    var pw = Math.max(1, Math.min(O.w, Math.ceil((P.x + P.w) * k - 1e-6)) - x0), ph = Math.max(1, Math.min(O.h, Math.ceil((P.y + P.h) * k - 1e-6)) - y0);
+    var base = isImgEl(src) && (pw < sd.w || ph < sd.h) ? scaledCopy(src, pw, ph, opt.space) : src;
+    var photoImg = base;
+    if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(base, pw, ph, s, vals, opt);
     ctx.save();
-    pathRound(ctx, P.x, P.y, P.w, P.h, rad);
-    ctx.clip();
-    ctx.drawImage(photoImg, P.x, P.y, P.w, P.h);
+    if (rad > 0.01) { pathRound(ctx, P.x, P.y, P.w, P.h, rad); ctx.clip(); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(photoImg, x0, y0, pw, ph);
     ctx.restore();
-    if (photoImg !== src && !opt.cacheKey) releaseCanvas(photoImg);
+    if (photoImg !== base && !opt.cacheKey) releaseCanvas(photoImg);
+    if (base !== src) releaseCanvas(base);
     if (st === 'blur') drawTextBlock(ctx, s, L, vals, k);
     else if (st === 'mat' || st === 'polaroid') drawPaperText(ctx, s, L, vals, k);
     else if (st === 'leica') drawLeica(ctx, s, L, vals);
@@ -2469,10 +2563,17 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     rq = true;
     requestAnimationFrame(function () { rq = false; renderPreview(); });
   }
-  function previewLong() {
-    var r = stageInner.getBoundingClientRect();
-    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    return Math.round(Math.min(2200, Math.max(700, Math.max(r.width, r.height) * dpr)));
+  // The preview is drawn at exactly the size it is shown, in device pixels (up to 3x), so the screen never stretches it.
+  function previewFit(L) {
+    var cs = getComputedStyle(stageInner);
+    var aw = stageInner.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    var ah = stageInner.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    if (!(aw > 20 && ah > 20)) return null;
+    var k = Math.min(aw / L.W, ah / L.H), dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+    return {
+      w: Math.floor(L.W * k * 100) / 100, h: Math.floor(L.H * k * 100) / 100,
+      long: Math.round(Math.min(2600, Math.max(600, Math.max(L.W, L.H) * k * dpr)))
+    };
   }
   function renderPreview() {
     var my = ++gen;
@@ -2481,7 +2582,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ensureFonts(S).then(function () {
       if (my !== gen) return;
       try {
-        drawFrame(previewCanvas, currentPrev, currentPrev, S, previewLong(), valsFor(p), { space: WORK_SPACE, cacheKey: 'p' + p.id, fix: compareOrig ? null : p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
+        var sd = dims(currentPrev), fit = previewFit(frameLayout(sd.w, sd.h, S));
+        drawFrame(previewCanvas, currentPrev, currentPrev, S, fit ? fit.long : 1200, valsFor(p), { space: WORK_SPACE, cacheKey: 'p' + p.id, fix: compareOrig ? null : p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
+        previewCanvas.style.width = fit ? fit.w + 'px' : '';
+        previewCanvas.style.height = fit ? fit.h + 'px' : '';
       } catch (e) { console.error(e); }
     });
   }
@@ -2496,42 +2600,45 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var dd = dims(d.img);
       if (!dd.w || !dd.h) { dropImg(d); throw new Error('size'); }
       var k = Math.min(1, PREV_LONG / Math.max(dd.w, dd.h));
-      var c = makeCanvas(Math.max(1, Math.round(dd.w * k)), Math.max(1, Math.round(dd.h * k)));
-      var g = ctx2d(c, WORK_SPACE);
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(d.img, 0, 0, c.width, c.height);
+      var c = scaledCopy(d.img, Math.max(1, Math.round(dd.w * k)), Math.max(1, Math.round(dd.h * k)), WORK_SPACE);
       dropImg(d);
-      var thumb = makeThumb(c, 168);
-      return canvasToBlob(c, 'image/jpeg', 0.9).then(function (blob) {
+      var thumb = makeThumb(c, 180);
+      return canvasToBlob(c, 'image/jpeg', 0.95).then(function (blob) {
         releaseCanvas(c);
         return {
           id: ++uid, name: file.name || '', file: file, sample: false, w: dd.w, h: dd.h,
           rawModel: String(exifRaw.Model || '').trim(),
           hasExif: !!(exifRaw.FNumber || exifRaw.ExposureTime || exifRaw.ISO || exifRaw.Model),
-          exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb
+          exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb,
+          s: startSettings(false)
         };
       });
     });
   }
+  // The photo, its preview and its settings (S) switch together once the preview is decoded.
+  var pendingId = null;
   function setCurrent(id) {
     var p = null;
     photos.forEach(function (x) { if (x.id === id) p = x; });
     if (!p) return Promise.resolve();
     setWbPick(null);
-    currentId = id;
+    pendingId = id;
     var getPrev = p.sample ? Promise.resolve(sampleCanvas) : bitmapFromBlob(p.previewBlob);
     return getPrev.then(function (prev) {
-      if (currentId !== id) { if (prev !== sampleCanvas) closeBitmap(prev); return; }
+      if (pendingId !== id || photos.indexOf(p) < 0) { if (prev !== sampleCanvas) closeBitmap(prev); return; }
       var old = currentPrev;
+      currentId = id;
       currentPrev = prev;
+      S = p.s;
       if (old && old !== sampleCanvas && old !== prev) closeBitmap(old);
       clearBlurCache();
       clearPhotoCache();
       setCompare(false);
+      rebuildPanels();
       refreshFilterThumbs();
       refreshStyleThumbs();
       refreshFrameThumbs();
-      renderStrip(); buildPhotoPanel(); buildFixPanel(); refreshVisibility(); updateReadout(); updateActions(); updateSizeHint();
+      renderStrip(); refreshVisibility(); updateReadout(); updateActions(); updateSizeHint();
       requestRender();
     }).catch(function (e) { console.error(e); toast('這張照片的預覽開不起來'); });
   }
@@ -2551,7 +2658,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
           if (photos.length && photos[0].sample) photos = [];
           photos.push(p);
           if (!firstDone) { firstDone = true; return setCurrent(p.id); }
-          renderStrip(); updateActions();
+          renderStrip(); updateActions(); buildPhotoPanel(); refreshVisibility();
         }).catch(function (e) { console.warn(e); failed++; });
       });
     });
@@ -2570,8 +2677,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var next = photos[Math.min(i, photos.length - 1)];
     setCurrent(next.id);
   }
+  // Each photo is drawn with its own settings, straight from the original file.
   function exportPhoto(p) {
-    var space = outSpace();
+    var space = outSpace(), s = p.s || S;
     var d = null, bg = null;
     var getSrc = p.sample ? Promise.resolve(null) : decodeBlob(p.file);
     return getSrc.then(function (dd) {
@@ -2579,16 +2687,16 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       return p.sample ? sampleCanvas : bitmapFromBlob(p.previewBlob);
     }).then(function (b) {
       bg = b;
-      return ensureFonts(S);
+      return ensureFonts(s);
     }).then(function () {
       var src = p.sample ? sampleCanvas : d.img;
       var c = makeCanvas(1, 1);
       ctx2d(c, space);
-      drawFrame(c, src, bg, S, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
-      var png = S.out.format === 'png';
-      var thumb = makeThumb(c, 120);
+      drawFrame(c, src, bg, s, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
+      var png = PREFS.out.format === 'png';
+      var thumb = makeThumb(c, 160);
       var size = { w: c.width, h: c.height };
-      return canvasToBlob(c, png ? 'image/png' : 'image/jpeg', S.out.quality / 100).then(function (blob) {
+      return canvasToBlob(c, png ? 'image/png' : 'image/jpeg', PREFS.out.quality / 100).then(function (blob) {
         releaseCanvas(c);
         return { blob: blob, name: outName(p), thumb: thumb, size: size, saved: false };
       }, function (e) { releaseCanvas(c); throw e; });
@@ -2598,14 +2706,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
   }
   function outName(p) {
-    var ext = S.out.format === 'png' ? 'png' : 'jpg';
+    var ext = PREFS.out.format === 'png' ? 'png' : 'jpg';
+    var kind = frameStyle(p.s || S) === 'none' ? 'edit' : 'frame';
     var base = (p.name || '').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|\s]+/g, '_');
     if (!base || /^image$/i.test(base)) {
       var n = new Date();
-      base = 'frame_' + n.getFullYear() + pad(n.getMonth() + 1) + pad(n.getDate()) + '_' + pad(n.getHours()) + pad(n.getMinutes()) + pad(n.getSeconds()) + '_' + p.id;
+      base = kind + '_' + n.getFullYear() + pad(n.getMonth() + 1) + pad(n.getDate()) + '_' + pad(n.getHours()) + pad(n.getMinutes()) + pad(n.getSeconds()) + '_' + p.id;
       return base + '.' + ext;
     }
-    return base + '_frame.' + ext;
+    return base + '_' + kind + '.' + ext;
   }
 
   /* ---------- user images (logo / watermark) ---------- */
@@ -2696,14 +2805,19 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (name === 'style') { S.sty = clone(DEFAULTS.sty); return; }
     panelPaths(name).forEach(function (path) { setPath(S, path, copyVal(getPath(DEFAULTS, path))); });
   }
+  // Undo puts the photo's own settings back, and the shared output settings too if this reset changed them.
   function commitReset(msg, fn, panel) {
-    var snap = clone(S);
+    var p = currentPhoto(), snap = clone(S), outBefore = JSON.stringify(PREFS.out);
     fn();
+    var outSnap = JSON.stringify(PREFS.out) !== outBefore ? JSON.parse(outBefore) : null;
     if (panel && BUILDERS[panel]) BUILDERS[panel]();
     saveSoon(); refreshVisibility(); requestRender(); updateSizeHint();
     toastUndo(msg, function () {
-      S = snap;
-      saveSoon(); rebuildPanels(); requestRender(); updateReadout();
+      linkPrefs(snap);
+      if (outSnap) Object.assign(PREFS.out, outSnap);
+      if (p) p.s = snap;
+      if (!p || p === currentPhoto()) S = snap;
+      saveSoon(); rebuildPanels(); requestRender(); updateReadout(); updateSizeHint();
       toast('已復原');
     });
   }
@@ -2858,7 +2972,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         el('h2', { text: p.sample ? '範例照片' : (p.name || '這張照片') }),
         p.sample ? null : el('button', { type: 'button', class: 'btn small', onclick: function () { removePhoto(p.id); } }, '移除這張')),
       el('p', { class: 'hint', text: p.sample
-        ? '這是畫出來的範例。按下方「選擇照片」從相簿挑原始照片，可以一次選多張，每張會用自己的參數。'
+        ? '這是畫出來的範例。按下方「選擇照片」從相簿挑原始照片，可以一次選多張。每張照片的調整是分開的，加進來時都是原圖、沒有畫框。'
         : (p.hasExif
           ? '已讀到拍攝參數。下面欄位留空就用照片裡的資料，填了只改這一張。'
           : '這張沒讀到拍攝參數。截圖，或經過 LINE、IG、Messenger 傳過的照片常被拿掉，可以在下面手動填。') })
@@ -2868,14 +2982,14 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     function renderAlias() {
       aliasBox.replaceChildren();
       if (!p.rawModel) return;
-      var alias = S.aliases[p.rawModel];
+      var alias = PREFS.aliases[p.rawModel];
       var typed = String(p.ov.model || '').trim();
       if (alias) {
         aliasBox.append(el('span', { text: '機型代號 ' + p.rawModel + ' 會顯示成「' + alias + '」' }),
-          el('button', { type: 'button', class: 'linkbtn', onclick: function () { delete S.aliases[p.rawModel]; saveSoon(); buildPhotoPanel(); updateReadout(); requestRender(); } }, '取消'));
+          el('button', { type: 'button', class: 'linkbtn', onclick: function () { delete PREFS.aliases[p.rawModel]; saveSoon(); buildPhotoPanel(); updateReadout(); requestRender(); } }, '取消'));
       } else if (typed && typed !== p.rawModel) {
         aliasBox.append(el('button', { type: 'button', class: 'btn small', onclick: function () {
-          S.aliases[p.rawModel] = typed; p.ov.model = ''; saveSoon(); buildPhotoPanel(); updateReadout(); requestRender();
+          PREFS.aliases[p.rawModel] = typed; p.ov.model = ''; saveSoon(); buildPhotoPanel(); updateReadout(); requestRender();
         } }, '以後 ' + p.rawModel + ' 都顯示成「' + typed + '」'));
       }
     }
@@ -2910,7 +3024,27 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       fields, aliasBox,
       el('p', { class: 'hint', text: '灰色字是照片裡讀到的資料，按欄位右邊的 × 就改回這個資料。機型是代號（例如小米、Sony 常見）時，填上名稱後可以設定以後自動換成這個名字。' })
     );
-    panel.replaceChildren(head, info);
+    var others = p.sample ? [] : photos.filter(function (x) { return !x.sample && x !== p; });
+    var multi = others.length ? el('section', { class: 'card' },
+      el('div', { class: 'card-h' }, el('h2', { text: '多張照片' })),
+      el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、文字、浮水印和畫框都會照這張，拍攝參數還是各自的。' }),
+      el('div', { class: 'btnrow' }, el('button', { type: 'button', class: 'btn small', onclick: applyToOthers }, '把這張的調整套用到其他 ' + others.length + ' 張'))) : null;
+    panel.replaceChildren.apply(panel, [head, info, multi].filter(Boolean));
+  }
+  // Copies this photo's adjustments (and repair) to every other photo; undo gives each its own back.
+  function applyToOthers() {
+    var p = currentPhoto();
+    if (!p || p.sample) return;
+    var others = photos.filter(function (x) { return !x.sample && x !== p; });
+    if (!others.length) return;
+    var snap = others.map(function (x) { return [x, x.s, x.fix]; });
+    others.forEach(function (x) { x.s = linkPrefs(clone(p.s)); x.fix = p.fix ? clone(p.fix) : null; });
+    toastUndo('已把這張的調整套用到其他 ' + others.length + ' 張', function () {
+      snap.forEach(function (e) { e[0].s = e[1]; e[0].fix = e[2]; });
+      var cp = currentPhoto();
+      if (cp && cp.s !== S) { S = cp.s; clearPhotoCache(); clearBlurCache(); rebuildPanels(); requestRender(); }
+      toast('已復原');
+    });
   }
 
   /* ---------- 修復: repair settings belong to each photo ---------- */
@@ -3168,26 +3302,25 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     refreshVisibility();
   }
   function signed(v) { return (v > 0 ? '+' : '') + v; }
+  // Filter and style tiles are 66 px on screen, so they are drawn at 192 px to stay sharp on a 3x screen.
+  var TILE = 192;
   var thumbTiles = [], thumbCache = new Map(), thumbBase = { key: null, canvas: null }, thumbJob = 0;
   function squareCrop(src, size) {
-    var d = dims(src), k = size / Math.min(d.w, d.h);
-    var c = makeCanvas(size, size), g = c.getContext('2d');
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(src, (size - d.w * k) / 2, (size - d.h * k) / 2, d.w * k, d.h * k);
-    return c;
+    var d = dims(src), m = Math.min(d.w, d.h);
+    return scaledCopy(src, size, size, 'srgb', { x: (d.w - m) / 2, y: (d.h - m) / 2, w: m, h: m });
   }
   function presetThumb(base, id) {
-    var c = makeCanvas(96, 96), g = c.getContext('2d'), pr = PRESETS[id] || PRESETS.none, fx = pr.fx || {};
+    var c = makeCanvas(TILE, TILE), g = c.getContext('2d'), pr = PRESETS[id] || PRESETS.none, fx = pr.fx || {};
     g.drawImage(base, 0, 0);
     if (pr.color) {
-      var lut = buildLUT(13, buildColorFn(pr.color), 1, null), im = g.getImageData(0, 0, 96, 96);
+      var lut = buildLUT(13, buildColorFn(pr.color), 1, null), im = g.getImageData(0, 0, TILE, TILE);
       applyLUT(im.data, lut, 13);
       g.putImageData(im, 0, 0);
     }
-    if (fx.vignette) drawVignette(g, 96, 96, fx.vignette);
+    if (fx.vignette) drawVignette(g, TILE, TILE, fx.vignette);
     return c;
   }
-  // The current photo, repaired, as a 96 px square that the filter and style tiles are drawn from.
+  // The current photo, repaired, as a square that the filter and style tiles are drawn from.
   function ensureThumbBase() {
     var p = currentPhoto();
     if (!p || !currentPrev) return null;
@@ -3201,17 +3334,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var base;
       if (fixActive(p.fix)) {
         // Repair a small copy of the whole photo, so the haze estimate matches the preview, then crop.
-        var d0 = dims(currentPrev), k0 = Math.min(1, 240 / Math.max(d0.w, d0.h));
-        var small = makeCanvas(Math.max(1, Math.round(d0.w * k0)), Math.max(1, Math.round(d0.h * k0)));
+        var d0 = dims(currentPrev), k0 = Math.min(1, 2.5 * TILE / Math.max(d0.w, d0.h));
+        var small = scaledCopy(currentPrev, Math.max(1, Math.round(d0.w * k0)), Math.max(1, Math.round(d0.h * k0)), 'srgb');
         var sg = small.getContext('2d');
-        sg.imageSmoothingQuality = 'high';
-        sg.drawImage(currentPrev, 0, 0, small.width, small.height);
         var sid = sg.getImageData(0, 0, small.width, small.height);
         fixData(sid.data, small.width, small.height, p.fix, 'srgb');
         sg.putImageData(sid, 0, 0);
-        base = squareCrop(small, 96);
+        base = squareCrop(small, TILE);
         releaseCanvas(small);
-      } else base = squareCrop(currentPrev, 96);
+      } else base = squareCrop(currentPrev, TILE);
       thumbBase = { key: baseKey, canvas: base };
     }
     return thumbBase.canvas;
@@ -3227,7 +3358,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         var c = cache.get(t[0]);
         if (!c) { c = make(thumbBase.canvas, t[0]); cache.set(t[0], c); }
         var g = t[1].getContext('2d');
-        g.clearRect(0, 0, 96, 96);
+        g.clearRect(0, 0, TILE, TILE);
         g.drawImage(c, 0, 0);
       }
       setTimeout(next, 0);
@@ -3239,10 +3370,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   var styleTiles = [], styleThumbCache = new Map(), styleThumbJob = 0, padSync = null;
   function styleThumb(base, id) {
-    var c = makeCanvas(96, 96), g = c.getContext('2d');
+    var c = makeCanvas(TILE, TILE), g = c.getContext('2d');
     g.drawImage(base, 0, 0);
     if (id !== 'standard') {
-      var lut = buildLUT(13, buildStyleFn(id, 0, 0, 50, 'srgb'), 1, null), im = g.getImageData(0, 0, 96, 96);
+      var lut = buildLUT(13, buildStyleFn(id, 0, 0, 50, 'srgb'), 1, null), im = g.getImageData(0, 0, TILE, TILE);
       applyLUT(im.data, lut, 13);
       g.putImageData(im, 0, 0);
     }
@@ -3318,7 +3449,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       return el('div', { class: 'fgroup' },
         el('div', { class: 'fgroup-h', text: grp[0] }),
         el('div', { class: 'ftiles' }, grp[1].map(function (id) {
-          var cv = el('canvas', { width: '96', height: '96', 'aria-hidden': 'true' });
+          var cv = el('canvas', { width: String(TILE), height: String(TILE), 'aria-hidden': 'true' });
           styleTiles.push([id, cv]);
           return el('button', { type: 'button', class: 'ftile', 'aria-pressed': String(S.sty.style === id), onclick: function () { chooseStyle(id); } },
             cv, el('span', { text: STYLES[id].name }));
@@ -3374,7 +3505,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       return el('div', { class: 'fgroup' },
         el('div', { class: 'fgroup-h', text: grp[0] }),
         el('div', { class: 'ftiles' }, grp[1].map(function (id) {
-          var cv = el('canvas', { width: '96', height: '96', 'aria-hidden': 'true' });
+          var cv = el('canvas', { width: String(TILE), height: String(TILE), 'aria-hidden': 'true' });
           thumbTiles.push([id, cv]);
           return el('button', { type: 'button', class: 'ftile', 'aria-pressed': String(S.flt.preset === id), onclick: function () { choosePreset(id); } },
             cv, el('span', { text: PRESETS[id].name }));
@@ -3526,12 +3657,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (!p || !currentPrev || !frameTiles.length || !panel || panel.hidden || frameStyle(S) === 'none') return;
     if (frameThumbSrc.key !== p.id) {
       if (frameThumbSrc.canvas) releaseCanvas(frameThumbSrc.canvas);
-      var d = dims(currentPrev), kk = Math.min(1, 360 / Math.max(d.w, d.h));
-      var c = makeCanvas(Math.max(1, Math.round(d.w * kk)), Math.max(1, Math.round(d.h * kk)));
-      var g = c.getContext('2d');
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(currentPrev, 0, 0, c.width, c.height);
-      frameThumbSrc = { key: p.id, canvas: c };
+      var d = dims(currentPrev), kk = Math.min(1, 520 / Math.max(d.w, d.h));
+      frameThumbSrc = { key: p.id, canvas: scaledCopy(currentPrev, Math.max(1, Math.round(d.w * kk)), Math.max(1, Math.round(d.h * kk)), 'srgb') };
     }
     var job = ++frameThumbJob, vals = valsFor(p), opt = { space: 'srgb', fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 };
     var specs = [];
@@ -3545,8 +3672,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         if (t[1].isConnected) {
           var tmp = makeCanvas(1, 1);
           try {
-            drawFrame(tmp, frameThumbSrc.canvas, frameThumbSrc.canvas, styleVariant(t[0]), 260, vals, opt);
-            var T = t[1].width, g2 = t[1].getContext('2d'), kf = Math.min((T - 16) / tmp.width, (T - 16) / tmp.height);
+            drawFrame(tmp, frameThumbSrc.canvas, frameThumbSrc.canvas, styleVariant(t[0]), 420, vals, opt);
+            var T = t[1].width, M = Math.round(T / 12), g2 = t[1].getContext('2d'), kf = Math.min((T - M) / tmp.width, (T - M) / tmp.height);
             g2.clearRect(0, 0, T, T);
             g2.imageSmoothingQuality = 'high';
             g2.drawImage(tmp, (T - tmp.width * kf) / 2, (T - tmp.height * kf) / 2, tmp.width * kf, tmp.height * kf);
@@ -3570,7 +3697,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     function percent(v) { return v + '%'; }
     frameTiles = [];
     var tiles = el('div', { class: 'fstyles', 'data-path': 'frame.style' }, FRAME_STYLES.map(function (f) {
-      var cv = el('canvas', { width: '192', height: '192', 'aria-hidden': 'true' });
+      var cv = el('canvas', { width: '336', height: '336', 'aria-hidden': 'true' });
       frameTiles.push([f[0], cv]);
       return el('button', { type: 'button', class: 'ftile', 'data-style': f[0], 'aria-pressed': String(S.frame.style === f[0]), onclick: function () { chooseFrame(f[0]); } },
         cv, el('span', { text: f[1] }));
@@ -3582,7 +3709,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         el('p', { class: 'hint', text: '點一下換樣式，細節在下面調整。不想要畫框，就關掉右上角的開關。' })
       ], 'frame.on'),
       showIf(el('section', { class: 'card' }, el('div', { class: 'card-h' }, el('h2', { text: '只輸出照片' })),
-        el('p', { class: 'hint', text: '畫框關閉中：輸出只有照片本身，比例和原圖一樣，也不會放大超過原圖。濾鏡、修復、日期戳記和浮水印照樣會套用。' })),
+        el('p', { class: 'hint', text: '畫框關閉中：輸出只有照片本身，用原圖的大小（太大時縮到瀏覽器能處理的上限）。風格、濾鏡、修復、日期戳記和浮水印照樣會套用。要加畫框，打開右上角的開關。' })),
         function () { return frameStyle(S) === 'none'; }),
       showIf(card('畫面', [
         selectRow('ratio', '比例', RATIOS),
@@ -3647,36 +3774,40 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var rows = [
       segRow('out.long', '長邊', [[2048, '2048'], [3072, '3072'], [4096, '4096']], true),
       segRow('out.format', '格式', [['jpg', 'JPG'], ['png', 'PNG']]),
-      showIf(rangeRow('out.quality', 'JPG 品質', 70, 100, 1, function (v) { return String(v); }), function () { return S.out.format === 'jpg'; })
+      showIf(rangeRow('out.quality', 'JPG 品質', 70, 100, 1, function (v) { return String(v); }), function () { return PREFS.out.format === 'jpg'; })
     ];
     if (P3_OK) rows.push(segRow('out.space', '色彩', [['auto', '自動'], ['p3', 'Display P3'], ['srgb', 'sRGB']]));
     rows.push(el('p', { class: 'hint', id: 'outSize' }));
-    var reset = el('button', { type: 'button', class: 'btn small' }, '重設所有設定');
+    rows.push(el('p', { class: 'hint', text: '長邊用在有畫框的照片；沒有畫框的照片用原圖大小輸出。' }));
+    var label = '重設這張的所有調整';
+    var reset = el('button', { type: 'button', class: 'btn small' }, label);
     var armed = 0;
     reset.addEventListener('click', function () {
       if (!armed) {
         reset.textContent = '再按一次確認重設';
         reset.classList.add('danger');
-        armed = setTimeout(function () { armed = 0; reset.textContent = '重設所有設定'; reset.classList.remove('danger'); }, 4000);
+        armed = setTimeout(function () { armed = 0; reset.textContent = label; reset.classList.remove('danger'); }, 4000);
         return;
       }
       clearTimeout(armed); armed = 0;
-      var snap = clone(S);
-      var aliases = S.aliases;
-      S = clone(DEFAULTS);
-      S.aliases = aliases;
-      saveSoon(); rebuildPanels(); requestRender(); updateReadout();
-      toastUndo('已重設所有設定', function () {
-        S = snap;
-        saveSoon(); rebuildPanels(); requestRender(); updateReadout();
+      var p = currentPhoto();
+      if (!p) return;
+      var snap = p.s, fixSnap = p.fix;
+      p.s = S = startSettings(p.sample);
+      p.fix = null;
+      clearPhotoCache(); clearBlurCache();
+      rebuildPanels(); requestRender(); updateReadout();
+      toastUndo('已重設這張的所有調整', function () {
+        p.s = snap; p.fix = fixSnap;
+        if (p === currentPhoto()) { S = snap; clearPhotoCache(); clearBlurCache(); rebuildPanels(); requestRender(); updateReadout(); }
         toast('已復原');
       });
     });
     panel.replaceChildren(
       card('輸出', rows),
       card('設定', [
-        el('p', { class: 'hint', text: '調整會自動記在這支手機的這個 App 裡，下次打開還在；上傳的 Logo 和浮水印圖片也會記住。自動色彩在 iPhone 上會保留 P3 廣色域。照片只在手機上處理，不會上傳到任何地方。' }),
-        el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。按錯了，馬上按提示裡的「復原」。' }),
+        el('p', { class: 'hint', text: '每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。輸出設定、機型名稱，還有上傳的 Logo 和浮水印圖片會記在這支手機的這個 App 裡，下次打開還在。自動色彩在 iPhone 上會保留 P3 廣色域。照片只在手機上處理，不會上傳到任何地方。' }),
+        el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。下面的按鈕把這張的風格、濾鏡、修復、文字、浮水印和畫框一次還原。按錯了，馬上按提示裡的「復原」。' }),
         el('div', { class: 'btnrow' }, reset)
       ])
     );
@@ -3687,15 +3818,14 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     buildPhotoPanel(); buildFixPanel(); buildStylePanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
     refreshVisibility();
   }
-  // Without a frame the photo is never enlarged past its own size.
-  function outLong(p) { return frameStyle(S) === 'none' ? Math.min(S.out.long, Math.max(p.w, p.h)) : S.out.long; }
+  // Without a frame the photo keeps its own size (outSize still caps it at what the browser can hold).
+  function outLong(p) { return frameStyle(p.s || S) === 'none' ? Math.max(p.w, p.h) : PREFS.out.long; }
   function updateSizeHint() {
     var e = document.getElementById('outSize');
     var p = currentPhoto();
     if (!e || !p) return;
-    var long = outLong(p), O = outSize(frameLayout(p.w, p.h, S), long);
-    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（已依瀏覽器上限自動縮小）' : '') +
-      (long < S.out.long ? '（畫框關閉時保持原圖大小，不放大）' : '') + '。';
+    var none = frameStyle(S) === 'none', O = outSize(frameLayout(p.w, p.h, S), outLong(p));
+    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（已依瀏覽器上限自動縮小）' : none ? '（沒有畫框，跟原圖一樣大）' : '') + '。';
   }
 
   /* ---------- chrome ---------- */
