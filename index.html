@@ -275,6 +275,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 <script src="vendor/exifr.full.umd.js"></script>
 <script src="vendor/stackblur.min.js"></script>
 <script src="vendor/pico.js"></script>
+<script src="vendor/jpeg-decoder.js"></script>
 <script>
 (function () {
   'use strict';
@@ -332,7 +333,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       ccd: { mode: 'shoot', bezel: true, scale: 100 },
       polaroid: { theme: 'cream', border: 5.5, bottom: 24 },
       mat: { theme: 'white', ratio: 'auto', border: 6, bottom: 14 } },
-    out: { long: 0, format: 'jpg', quality: 92, space: 'auto' },
+    out: { long: 0, format: 'jpg', quality: 92, space: 'auto', exif: true, gps: true, hdr: true },
     flt: { preset: 'none', amount: 100, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
       grain: 0, vignette: 0, glow: 0, sharpen: 0, leak: 0, bg: true,
       stamp: false, stampAuto: false, stampColor: '#ff7a1a', stampPos: 'br', stampSize: 3.6 },
@@ -2544,6 +2545,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     else if (st === 'ccd') drawCcd(ctx, s, L, vals, opt, k);
     drawWatermark(ctx, s, L, vals);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    O.photo = { x: x0, y: y0, w: pw, h: ph };
     return O;
   }
 
@@ -2606,11 +2608,518 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
   }
 
+  /* ---------- the photo's own information, carried into the export: EXIF (date, camera, lens, location) and HDR ---------- */
+  // iPhone photos come from the picker as JPEG. Their EXIF block is copied over as it is, so Apple's MakerNote (which
+  // says how far HDR may brighten) comes too; only the orientation is set upright, the size updated, the old thumbnail
+  // dropped and, if asked, the location taken out. An HDR gain map (Apple's, ISO 21496-1 or Adobe/Ultra HDR) is redrawn
+  // to the export's layout, bit-exactly in JS (no browser colour management): the photo area gets the photo's own gain
+  // map turned upright like the photo, a frame gets the value that means "no boost".
+  var ISO_URN = 'urn:iso:std:iso:ts:21496:-1\u0000', XMP_URN = 'http://ns.adobe.com/xap/1.0/\u0000';
+  var TIFF_SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
+  function rd16(b, o, le) { return le ? b[o] | b[o + 1] << 8 : b[o] << 8 | b[o + 1]; }
+  function rd32(b, o, le) { return (le ? b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24 : b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]) >>> 0; }
+  function wr16(b, o, v, le) { b[o + (le ? 0 : 1)] = v & 255; b[o + (le ? 1 : 0)] = v >> 8 & 255; }
+  function wr32(b, o, v, le) { for (var i = 0; i < 4; i++) b[o + (le ? i : 3 - i)] = v >>> (8 * i) & 255; }
+  function hasStr(b, o, s) { if (o < 0 || o + s.length > b.length) return false; for (var i = 0; i < s.length; i++) if (b[o + i] !== s.charCodeAt(i)) return false; return true; }
+  function strBytes(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; }
+  function joinBytes(list) {
+    var n = 0, o = 0, i;
+    for (i = 0; i < list.length; i++) n += list[i].length;
+    var out = new Uint8Array(n);
+    for (i = 0; i < list.length; i++) { out.set(list[i], o); o += list[i].length; }
+    return out;
+  }
+  function fileBytes(file, a, b) { return file.slice(a, b).arrayBuffer().then(function (x) { return new Uint8Array(x); }); }
+  function utf8(b) { try { return new TextDecoder('utf-8').decode(b); } catch (e) { return ''; } }
+  // A JPEG's header segments up to its image data: {m: marker, s: start, d: data start, e: end}.
+  function jpegSegs(b) {
+    if (!b || b[0] !== 0xFF || b[1] !== 0xD8) return null;
+    var out = [], p = 2;
+    while (p + 4 <= b.length) {
+      if (b[p] !== 0xFF) return out;
+      var m = b[p + 1];
+      if (m === 0xFF) { p++; continue; }
+      if (m === 0x01 || (m >= 0xD0 && m <= 0xD8)) { p += 2; continue; }
+      var e = p + 2 + rd16(b, p + 2);
+      out.push({ m: m, s: p, d: p + 4, e: e });
+      if (m === 0xDA || m === 0xD9) { out.sos = true; break; }
+      p = e;
+    }
+    return out;
+  }
+  function isSof(m) { return m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC; }
+  function segBytes(marker, payload) { var n = payload.length + 2; return joinBytes([new Uint8Array([0xFF, marker, n >> 8 & 255, n & 255]), payload]); }
+  // Is the photo turned (EXIF orientation), and does its EXIF hold a location?
+  function tiffFacts(t) {
+    var f = { orient: 1, gps: false, ok: false };
+    if (!t || t.length < 8 || (t[0] !== 0x49 && t[0] !== 0x4D)) return f;
+    var le = t[0] === 0x49, o = rd32(t, 4, le), n = o + 2 <= t.length ? rd16(t, o, le) : 0;
+    if (!n || o + 6 + 12 * n > t.length) return f;
+    for (var i = 0; i < n; i++) {
+      var e = o + 2 + 12 * i, tag = rd16(t, e, le);
+      if (tag === 0x0112) f.orient = Math.min(8, Math.max(1, rd16(t, e + 8, le) || 1));
+      else if (tag === 0x8825) {
+        var g = rd32(t, e + 8, le), gn = g + 2 <= t.length ? rd16(t, g, le) : 0;
+        for (var j = 0; j < gn && g + 14 + 12 * j <= t.length; j++) if (rd16(t, g + 2 + 12 * j, le) === 2) f.gps = true;
+      }
+    }
+    f.ok = true;
+    return f;
+  }
+  function clearIfd(t, at, le) {
+    if (!at || at + 2 > t.length) return;
+    var n = rd16(t, at, le), end = at + 2 + 12 * n + 4;
+    if (end > t.length) return;
+    for (var i = 0; i < n; i++) {
+      var e = at + 2 + 12 * i, size = (TIFF_SIZE[rd16(t, e + 2, le)] || 1) * rd32(t, e + 4, le);
+      if (size > 4) { var off = rd32(t, e + 8, le); if (off + size <= t.length) t.fill(0, off, off + size); }
+    }
+    t.fill(0, at, end);
+  }
+  // A copy of the EXIF block for the export: upright, the export's size, no old thumbnail, location kept or removed.
+  function exifForExport(src, w, h, keepGps) {
+    var t = src.slice(), le = t[0] === 0x49, o = rd32(t, 4, le), n = rd16(t, o, le), exifAt = 0, gpsI = -1, gpsAt = 0, i;
+    if (o + 6 + 12 * n > t.length) return null;
+    for (i = 0; i < n; i++) {
+      var e = o + 2 + 12 * i, tag = rd16(t, e, le);
+      if (tag === 0x0112) { wr16(t, e + 2, 3, le); wr32(t, e + 4, 1, le); wr32(t, e + 8, 0, le); wr16(t, e + 8, 1, le); }
+      else if (tag === 0x8769) exifAt = rd32(t, e + 8, le);
+      else if (tag === 0x8825) { gpsI = i; gpsAt = rd32(t, e + 8, le); }
+    }
+    wr32(t, o + 2 + 12 * n, 0, le);
+    if (exifAt && exifAt + 2 <= t.length) {
+      var m = rd16(t, exifAt, le);
+      for (i = 0; i < m && exifAt + 14 + 12 * i <= t.length; i++) {
+        var x = exifAt + 2 + 12 * i, tg = rd16(t, x, le);
+        if (tg === 0xA002 || tg === 0xA003) { wr16(t, x + 2, 4, le); wr32(t, x + 4, 1, le); wr32(t, x + 8, tg === 0xA002 ? w : h, le); }
+      }
+    }
+    if (!keepGps && gpsI >= 0) {
+      clearIfd(t, gpsAt, le);
+      t.copyWithin(o + 2 + 12 * gpsI, o + 2 + 12 * (gpsI + 1), o + 2 + 12 * n + 4);
+      t.fill(0, o + 2 + 12 * (n - 1) + 4, o + 2 + 12 * n + 4);
+      wr16(t, o, n - 1, le);
+    }
+    return t;
+  }
+  // Where an upright point (u, v), each 0..1, lies in the stored picture for EXIF orientation o.
+  function fromUpright(o, u, v, out) {
+    switch (o) {
+      case 2: out[0] = 1 - u; out[1] = v; break;
+      case 3: out[0] = 1 - u; out[1] = 1 - v; break;
+      case 4: out[0] = u; out[1] = 1 - v; break;
+      case 5: out[0] = v; out[1] = u; break;
+      case 6: out[0] = v; out[1] = 1 - u; break;
+      case 7: out[0] = 1 - v; out[1] = 1 - u; break;
+      case 8: out[0] = 1 - v; out[1] = u; break;
+      default: out[0] = u; out[1] = v;
+    }
+    return out;
+  }
+  function ratOf(b, o, signed) { var n = rd32(b, o, false), d = rd32(b, o + 4, false); if (signed && n > 0x7FFFFFFF) n -= 0x100000000; return d ? n / d : 0; }
+  // The stored value that means "no boost" (a gain whose log is 0), per channel. Apple's maps boost nothing at 0.
+  function neutralOf(kind, iso, xmp) {
+    var mins = [0], maxs = [1], gam = [1], c;
+    if (kind === 'iso' && iso && iso.length >= 61) {
+      var ch = iso[4] & 0x80 ? 3 : 1, p = 21;
+      mins = []; maxs = []; gam = [];
+      for (c = 0; c < ch && p + 40 <= iso.length; c++, p += 40) { mins.push(ratOf(iso, p, true)); maxs.push(ratOf(iso, p + 8, true)); gam.push(ratOf(iso, p + 16, false) || 1); }
+    } else if (kind === 'adobe') {
+      var num = function (name, d) {
+        var m = new RegExp('hdrgm:' + name + '="\\s*([-0-9.eE+]+)').exec(xmp) || new RegExp('<hdrgm:' + name + '>\\s*(?:<rdf:Seq>\\s*<rdf:li>)?\\s*([-0-9.eE+]+)').exec(xmp);
+        return m ? parseFloat(m[1]) : d;
+      };
+      mins = [num('GainMapMin', 0)]; maxs = [num('GainMapMax', 1)]; gam = [num('Gamma', 1)];
+    } else return [0, 0, 0];
+    var out = [];
+    for (c = 0; c < 3; c++) {
+      var j = Math.min(c, mins.length - 1), lo = mins[j], hi = maxs[j];
+      var t = hi > lo ? Math.min(1, Math.max(0, -lo / (hi - lo))) : 0;
+      out.push(Math.round(Math.pow(t, gam[j] > 0 ? gam[j] : 1) * 255));
+    }
+    return out;
+  }
+  // Reads what is worth carrying over, at import; only small parts of the file are read.
+  function readPhotoMeta(file) {
+    if (!file || !file.slice) return Promise.resolve(null);
+    return fileBytes(file, 0, Math.min(file.size, 262144)).then(function (h) {
+      if (h[0] === 0xFF && h[1] === 0xD8) {
+        var segs = jpegSegs(h);
+        if (segs && !segs.sos && file.size > h.length) return fileBytes(file, 0, Math.min(file.size, 4194304)).then(function (h2) { return jpegMeta(file, h2); });
+        return jpegMeta(file, h);
+      }
+      if (hasStr(h, 4, 'ftyp')) return heifMeta(file, h);
+      return null;
+    }).catch(function (e) { console.warn(e); return null; });
+  }
+  function jpegMeta(file, h) {
+    var meta = { exif: null, orient: 1, gps: false, sw: 0, sh: 0, iso: null, gainmaps: [] }, mpf = null;
+    (jpegSegs(h) || []).forEach(function (sg) {
+      if (sg.m === 0xE1 && !meta.exif && hasStr(h, sg.d, 'Exif\u0000\u0000')) meta.exif = h.slice(sg.d + 6, Math.min(sg.e, h.length));
+      else if (sg.m === 0xE2 && !mpf && hasStr(h, sg.d, 'MPF\u0000')) mpf = sg;
+      else if (sg.m === 0xE2 && hasStr(h, sg.d, ISO_URN)) meta.iso = h.slice(sg.d, Math.min(sg.e, h.length));
+      else if (isSof(sg.m) && !meta.sw) { meta.sh = rd16(h, sg.d + 1); meta.sw = rd16(h, sg.d + 3); }
+    });
+    if (meta.exif) {
+      var f = tiffFacts(meta.exif);
+      if (f.ok) { meta.orient = f.orient; meta.gps = f.gps; } else meta.exif = null;
+    }
+    var list = mpf ? mpfList(h, mpf) : [];
+    return Promise.all(list.slice(1).map(function (en) {
+      if (en.abs <= 0 || en.abs + en.size > file.size || en.size < 4) return null;
+      return fileBytes(file, en.abs, Math.min(en.abs + en.size, en.abs + 262144)).then(function (gb) { return gainmapInfo(gb, en); }).catch(function () { return null; });
+    })).then(function (gms) { meta.gainmaps = gms.filter(Boolean); return meta; });
+  }
+  // MPF lists every image in the file; offsets count from the MPF header, the first (0) is this image.
+  function mpfList(h, sg) {
+    var base = sg.d + 4, out = [];
+    if (base + 8 > h.length) return out;
+    var le = h[base] === 0x49, o = base + rd32(h, base + 4, le), n = o + 2 <= h.length ? rd16(h, o, le) : 0;
+    for (var i = 0; i < n && o + 14 + 12 * i <= h.length; i++) {
+      var e = o + 2 + 12 * i;
+      if (rd16(h, e, le) !== 0xB002) continue;
+      var cnt = rd32(h, e + 4, le), at = base + rd32(h, e + 8, le);
+      for (var k = 0; k + 16 <= cnt && at + k + 16 <= h.length; k += 16) {
+        var off = rd32(h, at + k + 8, le);
+        out.push({ size: rd32(h, at + k + 4, le), abs: off ? base + off : 0 });
+      }
+    }
+    return out;
+  }
+  function gainmapInfo(gb, en) {
+    var segs = jpegSegs(gb);
+    if (!segs) return null;
+    var xmp = '', iso = null, keep = [], w = 0, h = 0, comps = 0;
+    segs.forEach(function (sg) {
+      if (sg.e > gb.length) return;
+      if (sg.m === 0xE1 && hasStr(gb, sg.d, XMP_URN)) { xmp += utf8(gb.subarray(sg.d + XMP_URN.length, sg.e)); keep.push(gb.slice(sg.s, sg.e)); }
+      else if (sg.m === 0xE2 && hasStr(gb, sg.d, ISO_URN)) { iso = gb.slice(sg.d + ISO_URN.length, sg.e); keep.push(gb.slice(sg.s, sg.e)); }
+      else if (sg.m === 0xE2 && hasStr(gb, sg.d, 'ICC_PROFILE\u0000')) keep.push(gb.slice(sg.s, sg.e));
+      else if (isSof(sg.m) && !w) { h = rd16(gb, sg.d + 1); w = rd16(gb, sg.d + 3); comps = gb[sg.d + 5]; }
+    });
+    var kind = /urn:com:apple:photo:2020:aux:hdrgainmap/.test(xmp) ? 'apple' : iso && iso.length >= 21 ? 'iso' : /ns\.adobe\.com\/hdr-gain-map\/1\.0/.test(xmp) ? 'adobe' : null;
+    if (!kind || !w || !h || (comps !== 1 && comps !== 3)) return null;
+    return { kind: kind, abs: en.abs, size: en.size, w: w, h: h, comps: comps, keep: keep, neutral: neutralOf(kind, iso, xmp), adobe: /hdrgm:/.test(xmp) };
+  }
+  // HEIC from Files: only its EXIF item is taken; a browser cannot decode the HEVC gain map inside.
+  function heifMeta(file, h) {
+    var meta = { exif: null, orient: 1, gps: false, sw: 0, sh: 0, iso: null, gainmaps: [], heif: true };
+    var box = findBox(h, 0, h.length, 'meta');
+    if (!box) return meta;
+    var iinf = findBox(h, box.d + 4, box.e, 'iinf'), iloc = findBox(h, box.d + 4, box.e, 'iloc');
+    var id = iinf ? exifItemId(h, iinf) : 0, ext = id && iloc ? ilocExtent(h, iloc, id) : null;
+    if (!ext || ext.len < 12) return meta;
+    return fileBytes(file, ext.off, ext.off + ext.len).then(function (b) {
+      var t = b.slice(4 + rd32(b, 0, false));
+      if (hasStr(t, 0, 'Exif\u0000\u0000')) t = t.slice(6);
+      var f = tiffFacts(t);
+      if (f.ok) { meta.exif = t; meta.gps = f.gps; }
+      return meta;
+    }).catch(function () { return meta; });
+  }
+  function boxType(b, p) { return String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]); }
+  function findBox(b, start, end, type) {
+    var p = start;
+    while (p + 8 <= end) {
+      var size = rd32(b, p, false), hdr = 8;
+      if (size === 1) { size = rd32(b, p + 8, false) * 4294967296 + rd32(b, p + 12, false); hdr = 16; }
+      else if (size === 0) size = end - p;
+      if (size < hdr) return null;
+      if (boxType(b, p) === type) return { d: p + hdr, e: Math.min(end, p + size) };
+      p += size;
+    }
+    return null;
+  }
+  function exifItemId(b, box) {
+    var v = b[box.d], p = box.d + 4, n = v === 0 ? rd16(b, p, false) : rd32(b, p, false);
+    p += v === 0 ? 2 : 4;
+    for (var i = 0; i < n && p + 8 <= box.e; i++) {
+      var size = rd32(b, p, false), q = p + 8, iv = b[q];
+      if (size < 8) return 0;
+      if (boxType(b, p) === 'infe' && iv >= 2) {
+        var tp = q + 4 + (iv === 2 ? 2 : 4) + 2;
+        if (String.fromCharCode(b[tp], b[tp + 1], b[tp + 2], b[tp + 3]) === 'Exif') return iv === 2 ? rd16(b, q + 4, false) : rd32(b, q + 4, false);
+      }
+      p += size;
+    }
+    return 0;
+  }
+  function ilocExtent(b, box, id) {
+    var v = b[box.d], p = box.d + 4, os = b[p] >> 4, ls = b[p] & 15, bs = b[p + 1] >> 4, is = v === 1 || v === 2 ? b[p + 1] & 15 : 0;
+    p += 2;
+    function rn(size) { var x = 0; for (var k = 0; k < size; k++) x = x * 256 + b[p + k]; p += size; return x; }
+    var n = rn(v < 2 ? 2 : 4);
+    for (var i = 0; i < n && p < box.e; i++) {
+      var item = rn(v < 2 ? 2 : 4), method = v === 1 || v === 2 ? rn(2) & 15 : 0;
+      rn(2);
+      var base = rn(bs), ec = rn(2), first = null;
+      for (var k = 0; k < ec; k++) { if (is) rn(is); var off = rn(os), len = rn(ls); if (!first) first = { off: base + off, len: len }; }
+      if (item === id) return method === 0 && ec === 1 ? first : null;
+    }
+    return null;
+  }
+  /* A small baseline JPEG encoder for gain maps: one channel (as Apple's are) or three (YCbCr 4:4:4). Standard tables. */
+  var encodeJpeg = (function () {
+    var ZZ = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
+      35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63];
+    var QL = [16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
+      18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99];
+    var QC = [17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99];
+    while (QC.length < 64) QC.push(99);
+    var DC = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    var TABLES = [
+      [0, 0, [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], DC],
+      [1, 0, [0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 125], [1, 2, 3, 0, 4, 17, 5, 18, 33, 49, 65, 6, 19, 81, 97, 7, 34, 113, 20, 50, 129, 145, 161, 8,
+        35, 66, 177, 193, 21, 82, 209, 240, 36, 51, 98, 114, 130, 9, 10, 22, 23, 24, 25, 26, 37, 38, 39, 40, 41, 42, 52, 53, 54, 55, 56, 57, 58, 67, 68,
+        69, 70, 71, 72, 73, 74, 83, 84, 85, 86, 87, 88, 89, 90, 99, 100, 101, 102, 103, 104, 105, 106, 115, 116, 117, 118, 119, 120, 121, 122, 131, 132,
+        133, 134, 135, 136, 137, 138, 146, 147, 148, 149, 150, 151, 152, 153, 154, 162, 163, 164, 165, 166, 167, 168, 169, 170, 178, 179, 180, 181, 182,
+        183, 184, 185, 186, 194, 195, 196, 197, 198, 199, 200, 201, 202, 210, 211, 212, 213, 214, 215, 216, 217, 218, 225, 226, 227, 228, 229, 230, 231,
+        232, 233, 234, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250]],
+      [0, 1, [0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], DC],
+      [1, 1, [0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 119], [0, 1, 2, 3, 17, 4, 5, 33, 49, 6, 18, 65, 81, 7, 97, 113, 19, 34, 50, 129, 8, 20, 66, 145,
+        161, 177, 193, 9, 35, 51, 82, 240, 21, 98, 114, 209, 10, 22, 36, 52, 225, 37, 241, 23, 24, 25, 26, 38, 39, 40, 41, 42, 53, 54, 55, 56, 57, 58, 67,
+        68, 69, 70, 71, 72, 73, 74, 83, 84, 85, 86, 87, 88, 89, 90, 99, 100, 101, 102, 103, 104, 105, 106, 115, 116, 117, 118, 119, 120, 121, 122, 130,
+        131, 132, 133, 134, 135, 136, 137, 138, 146, 147, 148, 149, 150, 151, 152, 153, 154, 162, 163, 164, 165, 166, 167, 168, 169, 170, 178, 179, 180,
+        181, 182, 183, 184, 185, 186, 194, 195, 196, 197, 198, 199, 200, 201, 202, 210, 211, 212, 213, 214, 215, 216, 217, 218, 226, 227, 228, 229, 230,
+        231, 232, 233, 234, 242, 243, 244, 245, 246, 247, 248, 249, 250]]
+    ];
+    var AAN = [1, 1.387039845, 1.306562965, 1.175875602, 1, 0.785694958, 0.5411961, 0.275899379];
+    function codes(t) {
+      var c = new Int32Array(256), l = new Int32Array(256), code = 0, k = 0;
+      for (var len = 1; len <= 16; len++) { for (var i = 0; i < t[2][len - 1]; i++) { c[t[3][k]] = code++; l[t[3][k++]] = len; } code <<= 1; }
+      return { c: c, l: l };
+    }
+    var HUFF = TABLES.map(codes);
+    function qtable(base, q) {
+      var s = q < 50 ? 5000 / q : 200 - 2 * q, t = new Int32Array(64);
+      for (var i = 0; i < 64; i++) t[i] = Math.min(255, Math.max(1, Math.floor((base[i] * s + 50) / 100)));
+      return t;
+    }
+    function divisors(t) { var d = new Float64Array(64); for (var i = 0; i < 64; i++) d[i] = 1 / (t[i] * AAN[i >> 3] * AAN[i & 7] * 8); return d; }
+    function fdct(d) {
+      for (var p = 0; p < 2; p++) {
+        var step = p ? 8 : 1, line = p ? 1 : 8;
+        for (var r = 0; r < 8; r++) {
+          var o = r * line, i0 = o, i1 = o + step, i2 = o + 2 * step, i3 = o + 3 * step, i4 = o + 4 * step, i5 = o + 5 * step, i6 = o + 6 * step, i7 = o + 7 * step;
+          var t0 = d[i0] + d[i7], t7 = d[i0] - d[i7], t1 = d[i1] + d[i6], t6 = d[i1] - d[i6], t2 = d[i2] + d[i5], t5 = d[i2] - d[i5], t3 = d[i3] + d[i4], t4 = d[i3] - d[i4];
+          var t10 = t0 + t3, t13 = t0 - t3, t11 = t1 + t2, t12 = t1 - t2;
+          d[i0] = t10 + t11; d[i4] = t10 - t11;
+          var z1 = (t12 + t13) * 0.707106781;
+          d[i2] = t13 + z1; d[i6] = t13 - z1;
+          t10 = t4 + t5; t11 = t5 + t6; t12 = t6 + t7;
+          var z5 = (t10 - t12) * 0.382683433, z2 = 0.5411961 * t10 + z5, z4 = 1.306562965 * t12 + z5, z3 = t11 * 0.707106781;
+          var z11 = t7 + z3, z13 = t7 - z3;
+          d[i5] = z13 + z2; d[i3] = z13 - z2; d[i1] = z11 + z4; d[i7] = z11 - z4;
+        }
+      }
+    }
+    // data: w × h pixels of C interleaved channels (C = 1, or 3 as RGB).
+    return function (data, w, h, C, quality) {
+      var q = quality || 92, tq = [qtable(QL, q), qtable(QC, q)], dv = [divisors(tq[0]), divisors(tq[1])];
+      var out = [], buf = new Uint8Array(1 << 16), n = 0, acc = 0, bits = 0;
+      function flush() { out.push(buf.slice(0, n)); n = 0; }
+      function byte(v) { if (n === buf.length) flush(); buf[n++] = v; }
+      function put(code, len) {
+        acc = acc << len | code; bits += len;
+        while (bits >= 8) { var v = acc >> (bits - 8) & 255; byte(v); if (v === 255) byte(0); bits -= 8; }
+        acc &= (1 << bits) - 1;
+      }
+      function nbits(v) { var b = 0; while (v) { b++; v >>= 1; } return b; }
+      var hdr = [0xFF, 0xD8];
+      hdr.push(0xFF, 0xDB, 0, 2 + 65 * (C === 1 ? 1 : 2));
+      for (var t = 0; t < (C === 1 ? 1 : 2); t++) { hdr.push(t); for (var k = 0; k < 64; k++) hdr.push(tq[t][ZZ[k]]); }
+      hdr.push(0xFF, 0xC0, 0, 8 + 3 * C, 8, h >> 8, h & 255, w >> 8, w & 255, C);
+      for (var c = 0; c < C; c++) hdr.push(c + 1, 0x11, c ? 1 : 0);
+      var used = C === 1 ? TABLES.slice(0, 2) : TABLES, dlen = 2;
+      used.forEach(function (T) { dlen += 17 + T[3].length; });
+      hdr.push(0xFF, 0xC4, dlen >> 8, dlen & 255);
+      used.forEach(function (T) { hdr.push(T[0] << 4 | T[1]); hdr.push.apply(hdr, T[2]); hdr.push.apply(hdr, T[3]); });
+      hdr.push(0xFF, 0xDA, 0, 6 + 2 * C, C);
+      for (c = 0; c < C; c++) hdr.push(c + 1, c ? 0x11 : 0);
+      hdr.push(0, 63, 0);
+      out.push(new Uint8Array(hdr));
+      var blk = new Float64Array(64), pred = [0, 0, 0], x, y, i, j;
+      for (var by = 0; by < h; by += 8) {
+        for (var bx = 0; bx < w; bx += 8) {
+          for (c = 0; c < C; c++) {
+            for (i = 0; i < 8; i++) {
+              y = Math.min(h - 1, by + i);
+              for (j = 0; j < 8; j++) {
+                x = Math.min(w - 1, bx + j);
+                var p = (y * w + x) * C, v;
+                if (C === 1) v = data[p];
+                else {
+                  var R = data[p], G = data[p + 1], B = data[p + 2];
+                  v = c === 0 ? 0.299 * R + 0.587 * G + 0.114 * B : c === 1 ? -0.168736 * R - 0.331264 * G + 0.5 * B + 128 : 0.5 * R - 0.418688 * G - 0.081312 * B + 128;
+                }
+                blk[i * 8 + j] = v - 128;
+              }
+            }
+            fdct(blk);
+            var d = dv[c ? 1 : 0], hd = HUFF[c ? 2 : 0], ha = HUFF[c ? 3 : 1];
+            var dc = Math.round(blk[0] * d[0]), diff = dc - pred[c], cat = nbits(Math.abs(diff));
+            pred[c] = dc;
+            put(hd.c[cat], hd.l[cat]);
+            if (cat) put(diff < 0 ? diff + (1 << cat) - 1 : diff, cat);
+            var run = 0;
+            for (k = 1; k < 64; k++) {
+              var z = ZZ[k], a = Math.round(blk[z] * d[z]);
+              if (!a) { run++; continue; }
+              while (run > 15) { put(ha.c[0xF0], ha.l[0xF0]); run -= 16; }
+              cat = nbits(Math.abs(a));
+              put(ha.c[run << 4 | cat], ha.l[run << 4 | cat]);
+              put(a < 0 ? a + (1 << cat) - 1 : a, cat);
+              run = 0;
+            }
+            if (run) put(ha.c[0], ha.l[0]);
+          }
+        }
+      }
+      if (bits) put((1 << (8 - bits)) - 1, 8 - bits);
+      byte(0xFF); byte(0xD9);
+      flush();
+      return joinBytes(out);
+    };
+  })();
+  // The photo's gain map drawn into the export's layout, as raw values; outside the photo, "no boost".
+  function remapGainmap(dec, C, o, pl, GW, GH, neutral) {
+    var out = new Uint8Array(GW * GH * C), src = dec.data, sw = dec.width, sh = dec.height, uv = [0, 0], c, i;
+    for (i = 0; i < out.length; i += C) for (c = 0; c < C; c++) out[i + c] = neutral[c];
+    var kx = pl.w / GW, ky = pl.h / GH;
+    for (var y = 0; y < GH; y++) {
+      var Y = (y + 0.5) * ky;
+      if (Y < pl.y || Y >= pl.y + pl.ph) continue;
+      var v = (Y - pl.y) / pl.ph;
+      for (var x = 0; x < GW; x++) {
+        var X = (x + 0.5) * kx;
+        if (X < pl.x || X >= pl.x + pl.pw) continue;
+        fromUpright(o, (X - pl.x) / pl.pw, v, uv);
+        var fx = uv[0] * sw - 0.5, fy = uv[1] * sh - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
+        var xa = Math.min(sw - 1, Math.max(0, x0)), xb = Math.min(sw - 1, Math.max(0, x0 + 1)), ya = Math.min(sh - 1, Math.max(0, y0)), yb = Math.min(sh - 1, Math.max(0, y0 + 1));
+        var p00 = (ya * sw + xa) * 3, p10 = (ya * sw + xb) * 3, p01 = (yb * sw + xa) * 3, p11 = (yb * sw + xb) * 3, qo = (y * GW + x) * C;
+        for (c = 0; c < C; c++) {
+          var top = src[p00 + c] + (src[p10 + c] - src[p00 + c]) * ax, bot = src[p01 + c] + (src[p11 + c] - src[p01 + c]) * ax;
+          out[qo + c] = top + (bot - top) * ay + 0.5;
+        }
+      }
+    }
+    return out;
+  }
+  // The small MPF segment Apple's own gain-map images carry: format version and how many images the file holds.
+  function mpfAttr(n) {
+    var b = new Uint8Array(4 + 8 + 2 + 24 + 4);
+    b.set(strBytes('MPF\u0000MM\u0000*'), 0); wr32(b, 8, 8, false); wr16(b, 12, 2, false);
+    wr16(b, 14, 0xB000, false); wr16(b, 16, 7, false); wr32(b, 18, 4, false); b.set(strBytes('0100'), 22);
+    wr16(b, 26, 0xB001, false); wr16(b, 28, 4, false); wr32(b, 30, 1, false); wr32(b, 34, n, false);
+    return segBytes(0xE2, b);
+  }
+  // One gain map for the export: the original bytes when nothing moved, otherwise redrawn and re-encoded.
+  function gainmapFor(p, g, pl, n) {
+    var m = p.meta;
+    return fileBytes(p.file, g.abs, g.abs + g.size).then(function (src) {
+      if (m.orient === 1 && pl.x === 0 && pl.y === 0 && pl.w === m.sw && pl.h === m.sh && pl.pw === m.sw && pl.ph === m.sh) return { bytes: src, kind: g.kind, adobe: g.adobe };
+      var lib = window['jpeg-js'];
+      if (!lib || !m.sw || !m.sh) return null;
+      var dec = lib.decode(src, { useTArray: true, formatAsRGBA: false, maxResolutionInMP: 200, maxMemoryUsageInMB: 1024 });
+      var turned = m.orient >= 5, sx = g.w / m.sw, sy = g.h / m.sh;
+      var GW = Math.max(1, Math.round(pl.w * (turned ? sy : sx))), GH = Math.max(1, Math.round(pl.h * (turned ? sx : sy)));
+      var enc = encodeJpeg(remapGainmap(dec, g.comps, m.orient, pl, GW, GH, g.neutral), GW, GH, g.comps, 92);
+      return { bytes: joinBytes([enc.subarray(0, 2)].concat(g.keep, [mpfAttr(n), enc.subarray(2)])), kind: g.kind, adobe: g.adobe };
+    }).catch(function (e) { console.warn('gain map', e); return null; });
+  }
+  function mpfSegment(sizes, offs) {
+    var n = sizes.length, b = new Uint8Array(4 + 8 + 2 + 36 + 4 + 16 * n), e = 14, d = 54, i;
+    b.set(strBytes('MPF\u0000MM\u0000*'), 0); wr32(b, 8, 8, false); wr16(b, 12, 3, false);
+    wr16(b, e, 0xB000, false); wr16(b, e + 2, 7, false); wr32(b, e + 4, 4, false); b.set(strBytes('0100'), e + 8);
+    wr16(b, e + 12, 0xB001, false); wr16(b, e + 14, 4, false); wr32(b, e + 16, 1, false); wr32(b, e + 20, n, false);
+    wr16(b, e + 24, 0xB002, false); wr16(b, e + 26, 7, false); wr32(b, e + 28, 16 * n, false); wr32(b, e + 32, 50, false);
+    for (i = 0; i < n; i++, d += 16) { wr32(b, d, i ? 0 : 0x030000, false); wr32(b, d + 4, sizes[i], false); wr32(b, d + 8, offs[i], false); }
+    return segBytes(0xE2, b);
+  }
+  function containerXmp(len) {
+    return '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 5.1.2"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" xmlns:Container="http://ns.google.com/photos/1.0/container/" xmlns:Item="http://ns.google.com/photos/1.0/container/item/"' +
+      ' xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0"><Container:Directory><rdf:Seq>' +
+      '<rdf:li rdf:parseType="Resource"><Container:Item Item:Semantic="Primary" Item:Mime="image/jpeg"/></rdf:li>' +
+      '<rdf:li rdf:parseType="Resource"><Container:Item Item:Semantic="GainMap" Item:Mime="image/jpeg" Item:Length="' + len + '"/></rdf:li>' +
+      '</rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>';
+  }
+  // The canvas's JPEG with the EXIF block, the ISO marker and MPF put in, and the gain maps after it.
+  function assembleJpeg(main, exif, gains, isoPrimary) {
+    // The canvas's own APP segments stay (JFIF, colour profile...), except EXIF/XMP and MPF/ISO markers, which are ours.
+    var segs = jpegSegs(main) || [], head = [], app0 = null, body = 2, i;
+    for (i = 0; i < segs.length; i++) {
+      var sg = segs[i];
+      if (sg.m < 0xE0 || sg.m > 0xEF) { body = sg.s; break; }
+      if (sg.m === 0xE1 || (sg.m === 0xE2 && (hasStr(main, sg.d, 'MPF\u0000') || hasStr(main, sg.d, ISO_URN)))) continue;
+      if (sg.m === 0xE0 && !app0 && !head.length) app0 = main.subarray(sg.s, sg.e);
+      else head.push(main.subarray(sg.s, sg.e));
+    }
+    var parts = [main.subarray(0, 2)];
+    if (app0) parts.push(app0);
+    if (exif && exif.length + 8 <= 65535) parts.push(segBytes(0xE1, joinBytes([strBytes('Exif\u0000\u0000'), exif])));
+    parts = parts.concat(head);
+    var adobe = gains.filter(function (g) { return g.adobe; })[0];
+    if (adobe) parts.push(segBytes(0xE1, joinBytes([strBytes(XMP_URN), new TextEncoder().encode(containerXmp(adobe.bytes.length))])));
+    if (gains.some(function (g) { return g.kind === 'iso'; })) parts.push(segBytes(0xE2, isoPrimary || joinBytes([strBytes(ISO_URN), new Uint8Array(4)])));
+    var rest = main.subarray(body);
+    if (!gains.length) return joinBytes(parts.concat([rest]));
+    var pre = joinBytes(parts), mpfLen = mpfSegment(gains.map(function () { return 0; }).concat([0]), gains.map(function () { return 0; }).concat([0])).length;
+    var header = pre.length + 8, primary = pre.length + mpfLen + rest.length, sizes = [primary], offs = [0], at = primary;
+    gains.forEach(function (g) { sizes.push(g.bytes.length); offs.push(at - header); at += g.bytes.length; });
+    return joinBytes([pre, mpfSegment(sizes, offs), rest].concat(gains.map(function (g) { return g.bytes; })));
+  }
+  var CRC = (function () { var t = new Int32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ c >>> 1 : c >>> 1; t[n] = c; } return t; })();
+  function crc32(b) { var c = -1; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ c >>> 8; return (c ^ -1) >>> 0; }
+  // PNG keeps EXIF in an eXIf chunk, before the image data.
+  function pngWithExif(png, exif) {
+    var p = 8;
+    while (p + 12 <= png.length && boxType(png, p) !== 'IDAT') p += 12 + rd32(png, p, false);
+    if (p + 12 > png.length) return png;
+    var typed = joinBytes([strBytes('eXIf'), exif]), len = new Uint8Array(4), crc = new Uint8Array(4);
+    wr32(len, 0, exif.length, false); wr32(crc, 0, crc32(typed), false);
+    return joinBytes([png.subarray(0, p), len, typed, crc, png.subarray(p)]);
+  }
+  // What can go into this photo's export, for the photo tab and the result sheet.
+  function keepList(p, png) {
+    var m = p.meta, o = PREFS.out, out = [];
+    if (!m) return out;
+    if (o.exif && m.exif) { out.push('拍攝資訊'); if (o.gps && m.gps) out.push('位置'); }
+    if (o.hdr && !png && m.gainmaps.some(function (g) { return g.kind !== 'apple' || (o.exif && m.exif); })) out.push('HDR');
+    return out;
+  }
+  function keepNote(p) {
+    var m = p.meta, o = PREFS.out, png = o.format === 'png', list = keepList(p, png), notes = [];
+    if (!m || (!m.exif && !m.gainmaps.length)) return '這張沒有拍攝資訊或 HDR 可以存進輸出的檔案。';
+    var s = list.length ? '輸出的檔案會帶上：' + list.join('、') + '。' : '輸出的檔案不會帶拍攝資訊（在「輸出」裡關掉了）。';
+    if (o.exif && o.gps && m.exif && !m.gps) notes.push('這張沒有位置：iPhone 挑照片時預設會拿掉位置，要在挑照片畫面上方的「選項」打開「位置」。');
+    if (o.hdr && !m.gainmaps.length) notes.push(m.heif ? '這張是 HEIC 檔，裡面的 HDR 在網頁裡讀不出來。' : '這張沒有 HDR 資訊。');
+    if (o.hdr && png && m.gainmaps.length) notes.push('PNG 存不了 HDR，要保留請用 JPG。');
+    return s + notes.join('');
+  }
+  function withMetadata(blob, p, png, pl) {
+    var m = p.meta, o = PREFS.out;
+    if (!m || !keepList(p, png).length) return Promise.resolve({ blob: blob, kept: [] });
+    return blob.arrayBuffer().then(function (ab) {
+      var main = new Uint8Array(ab), kept = [];
+      var exif = o.exif && m.exif ? exifForExport(m.exif, pl.w, pl.h, o.gps) : null;
+      if (exif) { kept.push('拍攝資訊'); if (o.gps && m.gps) kept.push('位置'); }
+      if (png) return { blob: exif ? new Blob([pngWithExif(main, exif)], { type: 'image/png' }) : blob, kept: kept };
+      var todo = o.hdr ? m.gainmaps.filter(function (g) { return g.kind !== 'apple' || exif; }) : [];
+      return Promise.all(todo.map(function (g) { return gainmapFor(p, g, pl, todo.length + 1); })).then(function (gains) {
+        gains = gains.filter(Boolean);
+        if (gains.length) kept.push('HDR');
+        return { blob: new Blob([assembleJpeg(main, exif, gains, m.iso)], { type: 'image/jpeg' }), kept: kept };
+      });
+    }).catch(function (e) { console.warn('metadata', e); return { blob: blob, kept: [] }; });
+  }
+
   /* ---------- photos ---------- */
   function ingest(file) {
-    var exifRaw = {};
-    return readExif(file).then(function (t) {
-      exifRaw = t;
+    var exifRaw = {}, meta = null;
+    return Promise.all([readExif(file), readPhotoMeta(file)]).then(function (r) {
+      exifRaw = r[0];
+      meta = r[1];
       return decodeBlob(file);
     }).then(function (d) {
       var dd = dims(d.img);
@@ -2626,7 +3135,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
           rawModel: String(exifRaw.Model || '').trim(),
           hasExif: !!(exifRaw.FNumber || exifRaw.ExposureTime || exifRaw.ISO || exifRaw.Model),
           exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb,
-          s: startSettings(false)
+          s: startSettings(false), meta: meta
         };
       });
     });
@@ -2710,15 +3219,19 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       ctx2d(c, space);
       // The decoded original is let go as soon as its pixels are in place, and in any case before encoding.
       var release = function () { if (d) { dropImg(d); d = null; } };
-      drawFrame(c, src, bg, s, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6, releaseSource: release });
+      var O = drawFrame(c, src, bg, s, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6, releaseSource: release });
       release();
       if (bg && bg !== sampleCanvas) { closeBitmap(bg); bg = null; }
       var png = PREFS.out.format === 'png';
       var thumb = makeThumb(c, 160);
       var size = { w: c.width, h: c.height };
+      var place = { w: c.width, h: c.height, x: O.photo.x, y: O.photo.y, pw: O.photo.w, ph: O.photo.h };
       return canvasToBlob(c, png ? 'image/png' : 'image/jpeg', PREFS.out.quality / 100).then(function (blob) {
         releaseCanvas(c);
-        return { blob: blob, name: outName(p), thumb: thumb, size: size, saved: false };
+        // Date, camera, location and HDR from the original go into the file (see withMetadata).
+        return withMetadata(blob, p, png, place).then(function (r) {
+          return { blob: r.blob, name: outName(p), thumb: thumb, size: size, saved: false, kept: r.kept, place: place };
+        });
       }, function (e) { releaseCanvas(c); throw e; });
     }).finally(function () {
       if (d) dropImg(d);
@@ -2874,6 +3387,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (path) afterChange(path);
     saveSoon(); refreshVisibility(); requestRender(); updateSizeHint();
     if (path && /^aliases/.test(path)) updateReadout();
+    if (path && /^out\.(exif|gps|hdr|format)$/.test(path)) buildPhotoPanel();
     if (!$('#panel-layout').hidden) frameThumbsSoon();
   }
   function idOf(path) { return 'c-' + path.replace(/\./g, '-'); }
@@ -3042,7 +3556,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var info = el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '這張的參數' }), undoOv),
       fields, aliasBox,
-      el('p', { class: 'hint', text: '灰色字是照片裡讀到的資料，按欄位右邊的 × 就改回這個資料。機型是代號（例如小米、Sony 常見）時，填上名稱後可以設定以後自動換成這個名字。' })
+      el('p', { class: 'hint', text: '灰色字是照片裡讀到的資料，按欄位右邊的 × 就改回這個資料。機型是代號（例如小米、Sony 常見）時，填上名稱後可以設定以後自動換成這個名字。' }),
+      p.sample ? null : el('p', { class: 'hint keep', text: keepNote(p) })
     );
     var others = p.sample ? [] : photos.filter(function (x) { return !x.sample && x !== p; });
     var multi = others.length ? el('section', { class: 'card' },
@@ -3825,6 +4340,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
     panel.replaceChildren(
       card('輸出', rows),
+      card('拍攝資訊與 HDR', [
+        switchRow('out.exif', '寫入拍攝日期、相機和鏡頭'),
+        showIf(switchRow('out.gps', '寫入位置'), function () { return !!PREFS.out.exif; }),
+        switchRow('out.hdr', '保留 HDR 亮度'),
+        el('p', { class: 'hint', text: '照片本來有的才會寫入，存進相簿後會照拍攝時間排。iPhone 挑照片時預設會把位置拿掉：挑照片時按畫面上方的「選項」，打開「位置」，位置才會帶進來。HDR 只能存在 JPG 裡，iPhone 照片的 HDR 也要拍攝資訊一起寫入才有效。每張照片帶得出什麼，「照片」裡會寫。' })
+      ]),
       card('設定', [
         el('p', { class: 'hint', text: '每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。輸出設定、機型名稱，還有上傳的 Logo 和浮水印圖片會記在這支手機的這個 App 裡，下次打開還在。自動色彩在 iPhone 上會保留 P3 廣色域。照片只在手機上處理，不會上傳到任何地方。' }),
         el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。下面的按鈕把這張的風格、濾鏡、修復、文字、浮水印和畫框一次還原。按錯了，馬上按提示裡的「復原」。' }),
@@ -3957,7 +4478,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var img = $('#resImg');
     img.src = r.url;
     img.alt = r.name;
-    $('#resMeta').textContent = r.name + '  ·  ' + r.size.w + '×' + r.size.h + '  ·  ' + (r.blob.size / 1048576).toFixed(1) + ' MB';
+    $('#resMeta').textContent = r.name + '  ·  ' + r.size.w + '×' + r.size.h + '  ·  ' + (r.blob.size / 1048576).toFixed(1) + ' MB' + (r.kept && r.kept.length ? '  ·  含' + r.kept.join('、') : '');
     $$('#resStrip button').forEach(function (b, j) { b.setAttribute('aria-current', String(j === i)); });
     refreshSheetButtons();
   }
