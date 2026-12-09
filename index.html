@@ -3092,7 +3092,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var m = p.meta, o = PREFS.out, png = o.format === 'png', list = keepList(p, png), notes = [];
     if (!m || (!m.exif && !m.gainmaps.length)) return '這張沒有拍攝資訊或 HDR 可以存進輸出的檔案。';
     var s = list.length ? '輸出的檔案會帶上：' + list.join('、') + '。' : '輸出的檔案不會帶拍攝資訊（在「輸出」裡關掉了）。';
-    if (o.exif && o.gps && m.exif && !m.gps) notes.push('這張沒有位置：iPhone 挑照片時預設會拿掉位置，要在挑照片畫面上方的「選項」打開「位置」。');
+    if (o.exif && o.gps && m.exif && !m.gps) notes.push('這張沒有位置。如果原照片有地點，重新挑一次這張，挑的時候點畫面上的「選項」，確認「位置」是打開的。');
     if (o.hdr && !m.gainmaps.length) notes.push(m.heif ? '這張是 HEIC 檔，裡面的 HDR 在網頁裡讀不出來。' : '這張沒有 HDR 資訊。');
     if (o.hdr && png && m.gainmaps.length) notes.push('PNG 存不了 HDR，要保留請用 JPG。');
     return s + notes.join('');
@@ -4344,7 +4344,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         switchRow('out.exif', '寫入拍攝日期、相機和鏡頭'),
         showIf(switchRow('out.gps', '寫入位置'), function () { return !!PREFS.out.exif; }),
         switchRow('out.hdr', '保留 HDR 亮度'),
-        el('p', { class: 'hint', text: '照片本來有的才會寫入，存進相簿後會照拍攝時間排。iPhone 挑照片時預設會把位置拿掉：挑照片時按畫面上方的「選項」，打開「位置」，位置才會帶進來。HDR 只能存在 JPG 裡，iPhone 照片的 HDR 也要拍攝資訊一起寫入才有效。每張照片帶得出什麼，「照片」裡會寫。' })
+        el('p', { class: 'hint', text: '照片本來有的才會寫入，存進相簿後會照拍攝時間排。挑照片畫面上的「選項」可以拿掉位置，要帶位置就讓「位置」保持打開。HDR 只能存在 JPG 裡，iPhone 照片的 HDR 也要拍攝資訊一起寫入才有效。每張照片帶得出什麼，「照片」裡會寫。' })
       ]),
       card('設定', [
         el('p', { class: 'hint', text: '每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。輸出設定、機型名稱，還有上傳的 Logo 和浮水印圖片會記在這支手機的這個 App 裡，下次打開還在。自動色彩在 iPhone 上會保留 P3 廣色域。照片只在手機上處理，不會上傳到任何地方。' }),
