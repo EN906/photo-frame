@@ -22,6 +22,7 @@
 - 「修復」分頁也能修偏色（白平衡）：點一下照片上原本是白色的地方（或點皮膚），就會校正偏紫、偏藍、偏黃的顏色；遇到聖誕燈、霓虹燈這種混合光，可以只修被色光照到的地方，背景燈光的顏色保留；也有「自動」和色溫、色調滑桿
 - 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，風格、濾鏡、文字、版面也能一次還原整頁，「輸出」裡也能把這張的所有調整一次還原；按錯了可以馬上按「復原」
 - 讀進照片和輸出時都保持清晰：Safari 原本會把大照片先縮小再放大，現在避開了，2400 萬像素的照片也一樣清楚
+- 輸出時照片保持原圖的每個像素：「輸出」的長邊預設是「原圖」，加了畫框也一樣，畫框加在照片外面。4800 萬像素這種特別大的照片會縮到約 4000 萬像素，免得 iPhone 記憶體不夠讓 App 重新載入。想要小一點的檔案，長邊可以改成 2048、3072 或 4096
 
 照片只在手機上處理，不會上傳到任何地方。
 
@@ -87,6 +88,7 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - The 修復 tab also fixes colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
 - Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, the style, filter, text and layout tabs can each be reset as a whole, and the 輸出 (Export) tab can reset all of one photo's adjustments at once. If you reset something by mistake, tap 復原 (Undo) right away
 - Photos stay sharp when they are read in and exported: Safari used to shrink large photos and enlarge them again, which the app now avoids, so 24-megapixel photos stay as sharp as smaller ones
+- Exports keep every pixel of the original photo: the 長邊 (long edge) setting in the 輸出 (Export) tab defaults to 原圖 (original), even with a frame, which is added around the photo. Very large photos, such as 48-megapixel ones, are reduced to about 40 megapixels so the iPhone does not run out of memory and reload the app. For smaller files, set the long edge to 2048, 3072 or 4096
 
 Photos are processed only on your device and are never uploaded.
 

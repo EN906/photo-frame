@@ -283,9 +283,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   var PREV_LONG = 2000;
   var MAX_PHOTOS = 30;
   // Canvases up to SAFE_AREA pixels work everywhere (iOS 17 and earlier stop at 4096 × 4096).
-  // Where bigger ones work, outputs may reach BIG_AREA, enough for a 24 MP photo at full size.
+  // Where bigger ones work (iOS 18 allows 8192 × 8192), outputs may reach BIG_AREA: a 24 MP photo keeps every pixel
+  // even inside a frame, while the page stays well under the memory iOS gives it.
   var SAFE_AREA = 16000000;
-  var BIG_AREA = 25500000;
+  var BIG_AREA = 40000000;
   var LS = { settings: 'pframe.settings.v1', prefs: 'pframe.prefs.v1', logo: 'pframe.logo.v1', wm: 'pframe.wmimg.v1', tab: 'pframe.tab.v1' };
 
   var FONTS = [
@@ -331,7 +332,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       ccd: { mode: 'shoot', bezel: true, scale: 100 },
       polaroid: { theme: 'cream', border: 5.5, bottom: 24 },
       mat: { theme: 'white', ratio: 'auto', border: 6, bottom: 14 } },
-    out: { long: 3072, format: 'jpg', quality: 92, space: 'auto' },
+    out: { long: 0, format: 'jpg', quality: 92, space: 'auto' },
     flt: { preset: 'none', amount: 100, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
       grain: 0, vignette: 0, glow: 0, sharpen: 0, leak: 0, bg: true,
       stamp: false, stampAuto: false, stampColor: '#ff7a1a', stampPos: 'br', stampSize: 3.6 },
@@ -495,9 +496,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       try { old = JSON.parse(lsGet(LS.settings) || 'null'); } catch (e) { old = null; }
       saved = isObj(old) ? { out: old.out, aliases: old.aliases } : {};
     }
-    return { out: merge(clone(DEFAULTS.out), saved.out || {}), aliases: isObj(saved.aliases) ? saved.aliases : {} };
+    var out = merge(clone(DEFAULTS.out), saved.out || {});
+    // 長邊 used to default to 3072, which shrinks big photos; that untouched default becomes 原圖 (0) once.
+    if (!saved.v && out.long === 3072) out.long = 0;
+    return { v: 2, out: out, aliases: isObj(saved.aliases) ? saved.aliases : {} };
   }
   var PREFS = loadPrefs();
+  if (lsGet(LS.prefs) !== JSON.stringify(PREFS)) setTimeout(function () { saveSoon(); }, 0); // keep what was carried over
   // A photo's settings point at the shared PREFS.out and PREFS.aliases instead of holding copies.
   function linkPrefs(s) { s.out = PREFS.out; s.aliases = PREFS.aliases; return s; }
   // The sample photo shows a frame, so the app shows what it does; real photos start without one.
@@ -1878,13 +1883,19 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   // Two preview results are kept, so holding 看原圖 and letting go does not redo the repair.
   var photoCache = [];
   function clearPhotoCache() { photoCache.forEach(function (e) { releaseCanvas(e.canvas); }); photoCache = []; }
-  function filteredPhoto(src, pw, ph, s, vals, opt) {
+  // own: src is a canvas of exactly pw × ph that the caller made for this, so it is processed in place.
+  function filteredPhoto(src, pw, ph, s, vals, opt, own) {
     var key = opt.cacheKey ? opt.cacheKey + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') + '|' + fixSig(opt.fix) : '';
     if (key) for (var j = 0; j < photoCache.length; j++) if (photoCache[j].key === key) return photoCache[j].canvas;
-    var c = makeCanvas(pw, ph), g = ctx2d(c, opt.space);
-    g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(src, 0, 0, pw, ph);
+    var c, g;
+    if (own && !key && src.width === pw && src.height === ph) { c = src; g = ctx2d(c, opt.space); }
+    else {
+      c = makeCanvas(pw, ph); g = ctx2d(c, opt.space);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(src, 0, 0, pw, ph);
+      if (opt.releaseSource && isImgEl(src)) opt.releaseSource();
+    }
     applyFilter(c, g, pw, ph, s, vals, opt.space, opt.cacheKey ? 25 : 33, opt.fix);
     if (key) {
       photoCache.unshift({ key: key, canvas: c });
@@ -2512,14 +2523,19 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     // The photo covers whole output pixels and is drawn 1:1 there, so it is resized once, sharply, and not again.
     var x0 = Math.floor(P.x * k + 1e-6), y0 = Math.floor(P.y * k + 1e-6);
     var pw = Math.max(1, Math.min(O.w, Math.ceil((P.x + P.w) * k - 1e-6)) - x0), ph = Math.max(1, Math.min(O.h, Math.ceil((P.y + P.h) * k - 1e-6)) - y0);
+    // At the photo's own size (原圖), it is copied exactly 1:1, so not one pixel is resampled.
+    if (Math.abs(pw - sd.w) <= 2 && Math.abs(ph - sd.h) <= 2 && x0 + sd.w <= O.w && y0 + sd.h <= O.h) { pw = sd.w; ph = sd.h; }
     var base = isImgEl(src) && (pw < sd.w || ph < sd.h) ? scaledCopy(src, pw, ph, opt.space) : src;
+    // Big exports: the decoded original goes as soon as its pixels are copied (opt.releaseSource, from exportPhoto).
+    if (base !== src && opt.releaseSource) opt.releaseSource();
     var photoImg = base;
-    if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(base, pw, ph, s, vals, opt);
+    if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(base, pw, ph, s, vals, opt, base !== src);
     ctx.save();
     if (rad > 0.01) { pathRound(ctx, P.x, P.y, P.w, P.h, rad); ctx.clip(); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(photoImg, x0, y0, pw, ph);
     ctx.restore();
+    if (opt.releaseSource) opt.releaseSource();
     if (photoImg !== base && !opt.cacheKey) releaseCanvas(photoImg);
     if (base !== src) releaseCanvas(base);
     if (st === 'blur') drawTextBlock(ctx, s, L, vals, k);
@@ -2692,7 +2708,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var src = p.sample ? sampleCanvas : d.img;
       var c = makeCanvas(1, 1);
       ctx2d(c, space);
-      drawFrame(c, src, bg, s, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
+      // The decoded original is let go as soon as its pixels are in place, and in any case before encoding.
+      var release = function () { if (d) { dropImg(d); d = null; } };
+      drawFrame(c, src, bg, s, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6, releaseSource: release });
+      release();
+      if (bg && bg !== sampleCanvas) { closeBitmap(bg); bg = null; }
       var png = PREFS.out.format === 'png';
       var thumb = makeThumb(c, 160);
       var size = { w: c.width, h: c.height };
@@ -3772,13 +3792,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function buildOutPanel() {
     var panel = $('#panel-out');
     var rows = [
-      segRow('out.long', '長邊', [[2048, '2048'], [3072, '3072'], [4096, '4096']], true),
+      segRow('out.long', '長邊', [[0, '原圖'], [2048, '2048'], [3072, '3072'], [4096, '4096']], true),
       segRow('out.format', '格式', [['jpg', 'JPG'], ['png', 'PNG']]),
       showIf(rangeRow('out.quality', 'JPG 品質', 70, 100, 1, function (v) { return String(v); }), function () { return PREFS.out.format === 'jpg'; })
     ];
     if (P3_OK) rows.push(segRow('out.space', '色彩', [['auto', '自動'], ['p3', 'Display P3'], ['srgb', 'sRGB']]));
     rows.push(el('p', { class: 'hint', id: 'outSize' }));
-    rows.push(el('p', { class: 'hint', text: '長邊用在有畫框的照片；沒有畫框的照片用原圖大小輸出。' }));
+    rows.push(el('p', { class: 'hint', text: '長邊選「原圖」時，照片在畫框裡也保持原本的每個像素，畫框加在外面，所以整張圖會比原圖大一些；選數字就是整張圖的長邊，照片會跟著縮放。沒有畫框的照片一律用原圖大小輸出。JPG 品質調到 100 最接近原檔，PNG 完全不壓縮但檔案很大。' }));
     var label = '重設這張的所有調整';
     var reset = el('button', { type: 'button', class: 'btn small' }, label);
     var armed = 0;
@@ -3818,14 +3838,21 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     buildPhotoPanel(); buildFixPanel(); buildStylePanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
     refreshVisibility();
   }
-  // Without a frame the photo keeps its own size (outSize still caps it at what the browser can hold).
-  function outLong(p) { return frameStyle(p.s || S) === 'none' ? Math.max(p.w, p.h) : PREFS.out.long; }
+  // Without a frame, or with 長邊 set to 原圖 (0), the photo keeps its own pixel size and the frame is built around it.
+  // outSize still caps the whole image at what the browser can hold.
+  function nativeOut(p) { return frameStyle(p.s || S) === 'none' || !PREFS.out.long; }
+  function outLong(p) {
+    if (!nativeOut(p)) return PREFS.out.long;
+    var L = frameLayout(p.w, p.h, p.s || S);
+    return Math.max(L.W, L.H) * p.w / L.photo.w;
+  }
   function updateSizeHint() {
     var e = document.getElementById('outSize');
     var p = currentPhoto();
     if (!e || !p) return;
-    var none = frameStyle(S) === 'none', O = outSize(frameLayout(p.w, p.h, S), outLong(p));
-    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（已依瀏覽器上限自動縮小）' : none ? '（沒有畫框，跟原圖一樣大）' : '') + '。';
+    var O = outSize(frameLayout(p.w, p.h, S), outLong(p));
+    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（照片太大，已縮到瀏覽器能處理的上限）'
+      : nativeOut(p) ? (frameStyle(S) === 'none' ? '（沒有畫框，跟原圖一樣大）' : '（照片保持原圖的 ' + p.w + ' × ' + p.h + '）') : '') + '。';
   }
 
   /* ---------- chrome ---------- */
