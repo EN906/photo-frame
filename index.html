@@ -4283,18 +4283,32 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     }
     return 8;
   }
-  // Measured on a 640 × 640 crop from the middle of the original at its full resolution.
+  // Measured where the photo has the most detail, at the original's full resolution: of nine 512 × 512 crops, the
+  // two with the strongest edges, and the softer of those two counts. A flat, dark or noisy patch (wall, night sky)
+  // looks sharp to this test and a blurred background looks soft, so the middle of the photo alone can mislead.
   function zrMeasure(p) {
     var get = p.sample ? Promise.resolve({ img: sampleCanvas }) : decodeBlob(p.file);
     return get.then(function (o) {
-      var dd = dims(o.img), n = Math.min(640, dd.w, dd.h), c = makeCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true });
-      g.drawImage(o.img, Math.floor((dd.w - n) / 2), Math.floor((dd.h - n) / 2), n, n, 0, 0, n, n);
-      var data = g.getImageData(0, 0, n, n).data;
+      var dd = dims(o.img), n = Math.min(512, dd.w, dd.h), c = makeCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), crops = [];
+      for (var gy = 0; gy < 3; gy++) {
+        for (var gx = 0; gx < 3; gx++) {
+          g.clearRect(0, 0, n, n);
+          g.drawImage(o.img, Math.round(gx * (dd.w - n) / 2), Math.round(gy * (dd.h - n) / 2), n, n, 0, 0, n, n);
+          var data = g.getImageData(0, 0, n, n).data, Y = new Float32Array(n * n), e = 0, i, q, x, y;
+          for (i = 0, q = 0; i < Y.length; i++, q += 4) Y[i] = (0.2126 * data[q] + 0.7152 * data[q + 1] + 0.0722 * data[q + 2]) / 255;
+          for (y = 0; y < n; y++) {
+            for (x = 0, i = y * n; x < n; x++, i++) {
+              if (x) e += Math.abs(Y[i] - Y[i - 1]);
+              if (y) e += Math.abs(Y[i] - Y[i - n]);
+            }
+          }
+          crops.push({ Y: Y, e: e });
+        }
+      }
       releaseCanvas(c);
       if (o.url) dropImg(o);
-      var Y = new Float32Array(n * n);
-      for (var i = 0, q = 0; i < Y.length; i++, q += 4) Y[i] = (0.2126 * data[q] + 0.7152 * data[q + 1] + 0.0722 * data[q + 2]) / 255;
-      var soft = zrSoftness(Y, n, n);
+      crops.sort(function (a, b) { return b.e - a.e; });
+      var soft = Math.min(zrSoftness(crops[0].Y, n, n), zrSoftness(crops[1].Y, n, n));
       return { soft: soft, k: Math.min(6, Math.max(1.5, 1.7 * soft)), L: Math.max(p.w, p.h) };
     });
   }
@@ -4439,7 +4453,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     }).then(function (r) {
       if (!r || !r[0] || currentPhoto() !== p) return;
       var a = r[0], z = r[1], gpu = r[2];
-      var zoomed = !!z && gpu && (z.soft >= 1.9 || (p.dzr >= 1.5 && z.soft >= 1.4));
+      var zoomed = !!z && gpu && (z.soft >= 1.8 || (p.dzr >= 1.5 && z.soft >= 1.5));
       var parts = [zoomed ? '修復了放大的畫質' : '加強了細節'];
       if (a.shake) parts.push('修正' + pxDirWord(a.shake.pxa / 10) + '的手震');
       if (a.glare) parts.push('去掉燈旁的霧光');

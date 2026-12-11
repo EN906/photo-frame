@@ -51,7 +51,7 @@ https://en906.github.io/photo-frame/
 
 ### Android App 版
 
-1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.2 版，約 3 MB）。
+1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.2.1 版，約 3 MB）。
 2. 打開下載的檔案。第一次會要你允許瀏覽器（或檔案管理員）「安裝不明應用程式」，允許後按「安裝」。需要 Android 10 以上。
 3. 裝過 1.0 或 1.1 版的話，要先解除安裝舊版再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
 
@@ -139,7 +139,7 @@ After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If y
 
 ### Android app
 
-1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.2, about 3 MB).
+1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.2.1, about 3 MB).
 2. Open the downloaded file. The first time, Android asks you to allow your browser (or file manager) to install unknown apps; allow it, then tap Install. Android 10 or later is required.
 3. If you installed version 1.0 or 1.1, uninstall it first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
 
