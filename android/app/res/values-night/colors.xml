@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nav_bar">#0F1114</color>
+    <color name="window_bg">#0F1114</color>
+    <bool name="light_nav">false</bool>
+</resources>

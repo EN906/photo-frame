@@ -1,0 +1,7 @@
+keys/
+out/
+tools/
+*.apk
+*.p12
+*.pem
+*.der
