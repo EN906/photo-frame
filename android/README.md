@@ -1,0 +1,45 @@
+# 參數邊框 — Android app (APK)
+
+The Android app wraps the web app in this repo (`index.html`, `vendor/`, `fonts/`, `icons/`, `licenses/`) in a
+WebView. Features are the same as on the website, 數位放大修復 included; the build only changes how pictures are
+saved and shared, by exact-match patches in `build_android.py`. If the web app changes in a way a patch no
+longer matches, the build stops instead of producing a broken app.
+
+Download: https://github.com/EN906/photo-frame/releases/latest
+
+## What differs from the website
+- 存到相簿 writes to `Pictures/參數邊框` through MediaStore; 分享 opens the Android share sheet. Both go through
+  the `PFAndroid` bridge (`begin`, `append` base64 chunks, `commit`, `share`). No permissions are needed.
+- The back key closes the tap-to-pick mode or the result sheet first.
+- No offline cache or install manifest: every file is inside the APK, served from
+  `https://appassets.androidplatform.net/www/`.
+
+## Layout
+- `app/AndroidManifest.xml`, `app/res/`, `app/src/.../MainActivity.java` (WebView, asset server, photo picker,
+  bridge), `ShareProvider.java` (read-only share URIs).
+- `build_android.py`: page patches, then aapt2 compile/link, javac, dx and `apkpack.py`.
+- `apkpack.py`: zip with 4-byte aligned stored entries, signed with APK Signature Scheme v2.
+- `tests/run_android.py`: checks the built page in Chromium with a stand-in bridge and an Android user agent.
+
+## Toolchain (no Android SDK download; put these in `tools/`, which is not committed)
+- `aapt2`: `brut.apktool/apktool-lib/src/main/resources/prebuilt/linux/aapt2` from iBotPeaches/Apktool.
+- `android.jar` (API 35): `android-35/android.jar` from Sable/android-platforms.
+- `dx.jar`: compile `dx/src` of aosp-mirror/platform_dalvik, tag `android-11.0.0_r48`, with `javac --release 8`.
+- JDK 17 or later; Python with `cryptography` (signing), and `apksigtool` or `androguard` to check the result.
+
+## Build
+    PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 3 --version-name 1.2
+    python3 android/build_android.py --web-only --version-code 0 --version-name test && python3 android/tests/run_android.py
+
+The key folder holds `key.pem` (PKCS#8, unencrypted) and `cert.der`, exported from the owner's backup
+`photo-frame-signing-key-2026.p12`. Sign every version with the same key, or Android will not install the
+update over the installed app. Keys are never committed.
+
+minSdk 29, targetSdk 34, package `io.github.en906.photoframe`.
+Signing certificate SHA-256: `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
+
+## Versions
+- 1.2 (code 3): 數位放大修復 replaces the Pixel 修復 card: new AI repair for photos taken with digital zoom,
+  plus the detail, shake and glare repairs it had; the same card is now on the website too. New signing key,
+  so 1.0 and 1.1 must be uninstalled first. Android wording for location and saving.
+- 1.1 (code 2), 1.0 (code 1): first sideload builds, signed with the old key.
