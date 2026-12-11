@@ -5,7 +5,7 @@ WebView. Features are the same as on the website, 數位放大修復 included; t
 saved and shared, by exact-match patches in `build_android.py`. If the web app changes in a way a patch no
 longer matches, the build stops instead of producing a broken app.
 
-Download: https://github.com/EN906/photo-frame/releases/latest
+Download: https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk (the built APK is committed at `download/photo-frame-android.apk`).
 
 ## What differs from the website
 - 存到相簿 writes to `Pictures/參數邊框` through MediaStore; 分享 opens the Android share sheet. Both go through
@@ -30,6 +30,9 @@ Download: https://github.com/EN906/photo-frame/releases/latest
 ## Build
     PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 3 --version-name 1.2
     python3 android/build_android.py --web-only --version-code 0 --version-name test && python3 android/tests/run_android.py
+    cp android/out/photo-frame-android-1.2.apk download/photo-frame-android.apk   # the download link points here
+
+Raise `--version-code` by one for every release.
 
 The key folder holds `key.pem` (PKCS#8, unencrypted) and `cert.der`, exported from the owner's backup
 `photo-frame-signing-key-2026.p12`. Sign every version with the same key, or Android will not install the

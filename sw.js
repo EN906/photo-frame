@@ -1,5 +1,5 @@
 // Offline cache for the photo frame app. Bump CACHE when you change any file.
-const CACHE = 'pframe-0b78eef2e7';
+const CACHE = 'pframe-3c0c49ed8b';
 const ASSETS = [
   "./",
   "./index.html",
@@ -46,10 +46,18 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Fresh page when online, cached page when offline.
+    // Fresh page when online, cached page when offline. Only the app's own page becomes the offline copy:
+    // opening another file of the site (the APK, the sitemap, a picture) must not replace it.
+    const path = new URL(req.url).pathname;
+    const isApp = path.endsWith('/') || path.endsWith('/index.html');
     e.respondWith(
       fetch(req)
-        .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; })
+        .then((res) => {
+          if (isApp && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+            const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          }
+          return res;
+        })
         .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
     );
     return;
