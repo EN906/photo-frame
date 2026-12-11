@@ -28,9 +28,9 @@ Download: https://github.com/EN906/photo-frame/raw/main/download/photo-frame-and
 - JDK 17 or later; Python with `cryptography` (signing), and `apksigtool` or `androguard` to check the result.
 
 ## Build
-    PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 3 --version-name 1.2
+    PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 4 --version-name 1.2.1
     python3 android/build_android.py --web-only --version-code 0 --version-name test && python3 android/tests/run_android.py
-    cp android/out/photo-frame-android-1.2.apk download/photo-frame-android.apk   # the download link points here
+    cp android/out/photo-frame-android-1.2.1.apk download/photo-frame-android.apk   # the download link points here
 
 Raise `--version-code` by one for every release.
 
@@ -42,6 +42,8 @@ minSdk 29, targetSdk 34, package `io.github.en906.photoframe`.
 Signing certificate SHA-256: `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
 
 ## Versions
+- 1.2.1 (code 4): 一鍵修復 measures zoom softness on the most detailed parts of the photo instead of
+  only the middle, so zoom shots with a plain middle are caught and night shots are left alone.
 - 1.2 (code 3): 數位放大修復 replaces the Pixel 修復 card: new AI repair for photos taken with digital zoom,
   plus the detail, shake and glare repairs it had; the same card is now on the website too. New signing key,
   so 1.0 and 1.1 must be uninstalled first. Android wording for location and saving.
