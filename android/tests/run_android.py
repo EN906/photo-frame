@@ -13,6 +13,7 @@ import functools
 import http.server
 import io
 import pathlib
+import shutil
 import socketserver
 import sys
 import tempfile
@@ -33,8 +34,10 @@ window.PFAndroid = {
   begin: function (name, mime) { var id = 'j' + (++this._n); this._jobs[id] = { name: name, mime: mime, parts: [] }; __bridgeLog.push(['begin', name, mime]); return id; },
   append: function (id, b64) { var j = this._jobs[id]; if (!j) return false; j.parts.push(b64); return true; },
   commit: function (id, action) { var j = this._jobs[id]; if (!j) return 'error:no job'; j.action = action; __bridgeLog.push(['commit', id, action, j.parts.length]); window.__lastJob = j; return 'ok:' + id; },
-  share: function (ids) { __bridgeLog.push(['share', ids]); return 'ok'; }
+  share: function (ids) { __bridgeLog.push(['share', ids]); return 'ok'; },
+  incoming: function () { __bridgeLog.push(['incoming']); return JSON.stringify(window.__incomingSeed || []); }
 };
+window.__incomingSeed = [{ url: '/www/__incoming-test.jpg', name: 'PXL_20261213_101500000.jpg', type: 'image/jpeg', time: 1797150900000 }];
 '''
 
 results = []
@@ -102,11 +105,25 @@ def main():
         page = ctx.new_page()
         page.on('pageerror', lambda e: errs.append(str(e)))
         page.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+        shutil.copy(photo, WWW / 'www/__incoming-test.jpg')  # stands in for a photo shared from another app
         page.goto(url)
         page.wait_for_timeout(1200)
 
         check('no offline cache or install manifest in the app',
               page.evaluate("() => !document.querySelector('link[rel=manifest]') && !document.documentElement.outerHTML.includes('serviceWorker.register')"))
+        real = "document.querySelectorAll('#strip .thumb:not(.add):not([aria-label=\"範例照片\"])').length"
+        page.wait_for_function(f"() => {real} >= 1 && document.getElementById('busy').hidden", timeout=60000)
+        check('a photo handed over before the page was ready is asked for and added',
+              any(e[0] == 'incoming' for e in page.evaluate("() => window.__bridgeLog")) and page.evaluate(f"() => {real}") == 1
+              and page.evaluate("() => !document.getElementById('btnSave').hidden"))
+        page.evaluate("() => window.__pfIncoming([{ url: '/www/__incoming-test.jpg', name: 'shared-again.jpg', type: 'image/jpeg' }])")
+        page.wait_for_function(f"() => {real} === 2 && document.getElementById('busy').hidden", timeout=60000)
+        check('a photo pushed later by the app is added too', page.evaluate(f"() => {real}") == 2)
+        page.evaluate("() => window.__pfIncoming([{ url: '/www/__missing.jpg', name: 'gone.jpg', type: 'image/jpeg' }])")
+        page.wait_for_function("() => /沒收到/.test(document.getElementById('toast').textContent)", timeout=30000)
+        check('a photo the app could not serve is reported', True)
+        errs[:] = [e for e in errs if 'status of 404' not in e]  # the browser logs that missing file itself
+        page.evaluate("() => { document.getElementById('toast').textContent = ''; }")
 
         page.set_input_files('#fileInput', [photo])
         page.wait_for_function("() => !document.getElementById('btnSave').hidden", timeout=60000)
@@ -155,6 +172,7 @@ def main():
         check('no page errors', not errs, errs[:5])
         b.close()
     httpd.shutdown()
+    (WWW / 'www/__incoming-test.jpg').unlink(missing_ok=True)
     bad = [n for n, ok in results if not ok]
     print(f'\n{len(results) - len(bad)}/{len(results)} passed' + (' — failed: ' + ', '.join(bad) if bad else ''))
     sys.exit(1 if bad else 0)

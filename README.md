@@ -51,11 +51,13 @@ https://en906.github.io/photo-frame/
 
 ### Android App 版
 
-1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.2.1 版，約 3 MB）。
+1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.3 版，約 3 MB）。
 2. 打開下載的檔案。第一次會要你允許瀏覽器（或檔案管理員）「安裝不明應用程式」，允許後按「安裝」。需要 Android 10 以上。
 3. 裝過 1.0 或 1.1 版的話，要先解除安裝舊版再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
 
 App 版和網頁版的功能一樣，差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+
+照片也可以從別的 App 傳進來（1.3 版起）：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
 
 要確認 APK 是本人發布的：簽署憑證的 SHA-256 指紋是
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`。
@@ -72,7 +74,7 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 - 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你手機上的這個 App 裡；照片和每張照片的調整不會被記下來，關掉 App 就沒了。
 - 輸出的檔案預設會寫入原圖的位置。要公開分享又不想透露地點，到「輸出」把「寫入位置」關掉。
 - 數位放大修復的 AI 模型放在網站裡，修復也是在你的裝置上算的，照片一樣不會上傳。
-- Android App 版不需要任何權限：照片從系統的挑選畫面進來，存檔用 Android 的相簿介面，不會讀你其他的照片。
+- Android App 版平常不需要任何權限：照片從系統的挑選畫面或你按「分享」傳進來，存檔用 Android 的相簿介面，不會讀你其他的照片。只有收到相機接力傳來的照片時，才會問一次能不能發通知（用來提醒你有新照片可以加框）。
 
 ### 授權
 
@@ -139,11 +141,13 @@ After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If y
 
 ### Android app
 
-1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.2.1, about 3 MB).
+1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.3, about 3 MB).
 2. Open the downloaded file. The first time, Android asks you to allow your browser (or file manager) to install unknown apps; allow it, then tap Install. Android 10 or later is required.
 3. If you installed version 1.0 or 1.1, uninstall it first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
 
 The app does everything the website does. The differences: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+
+Photos can also come in from other apps (from 1.3 on): in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
 
 To check that the APK is the one I published, the SHA-256 fingerprint of its signing certificate is
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
@@ -160,7 +164,7 @@ The Android app is built from the same web page; see [`android/README.md`](andro
 - Your export settings, model names, logo and watermark image are stored only in the app on your own phone. Your photos and each photo's adjustments are not kept, and are gone when you close the app.
 - By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off 寫入位置 (Write location) in the 輸出 (Export) tab.
 - The AI model for 數位放大修復 (Digital Zoom Repair) is part of the website, and the repair also runs on your device, so photos are still never uploaded.
-- The Android app asks for no permissions: photos come in through the system picker, and saving goes through Android's gallery interface, so it never reads your other photos.
+- The Android app normally asks for no permissions: photos come in through the system picker or when you share them to it, and saving goes through Android's gallery interface, so it never reads your other photos. Only after a photo arrives from the camera hand-off does it ask, once, whether it may show notifications (to tell you a new photo is ready for a frame).
 
 ### License
 

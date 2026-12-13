@@ -1,5 +1,5 @@
 // Offline cache for the photo frame app. Bump CACHE when you change any file.
-const CACHE = 'pframe-8e183c1b2a';
+const CACHE = 'pframe-c979780960';
 const ASSETS = [
   "./",
   "./index.html",
@@ -34,17 +34,43 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 
+// Photos shared into the installed app (share_target in manifest.webmanifest) wait here until the page,
+// opened at ./?shared=<id>, reads and removes them. The name must match SHARE_BOX in index.html.
+const SHARE_BOX = 'pframe-share';
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_BOX).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+async function takeShare(req) {
+  const open = (query) => Response.redirect(new URL('./' + query, self.location).href, 303);
+  try {
+    const form = await req.formData();
+    const files = form.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 30);
+    if (!files.length) return open('?shared=failed');
+    const id = Date.now().toString(36);
+    const box = await caches.open(SHARE_BOX);
+    await Promise.all(files.map((f, i) => box.put(new URL('./shared/' + id + '/' + i, self.location).href, new Response(f, {
+      headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(f.name || ''), 'X-Time': String(f.lastModified || 0) },
+    }))));
+    return open('?shared=' + id);
+  } catch (err) {
+    return open('?shared=failed');
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/share-target')) {
+    e.respondWith(takeShare(req));
+    return;
+  }
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     // Fresh page when online, cached page when offline. Only the app's own page becomes the offline copy:
     // opening another file of the site (the APK, the sitemap, a picture) must not replace it.

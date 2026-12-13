@@ -9,14 +9,23 @@ Download: https://github.com/EN906/photo-frame/raw/main/download/photo-frame-and
 
 ## What differs from the website
 - 存到相簿 writes to `Pictures/參數邊框` through MediaStore; 分享 opens the Android share sheet. Both go through
-  the `PFAndroid` bridge (`begin`, `append` base64 chunks, `commit`, `share`). No permissions are needed.
+  the `PFAndroid` bridge (`begin`, `append` base64 chunks, `commit`, `share`). No permissions are needed for these.
+- Photos come in from other apps too: the share sheet (`SEND`, `SEND_MULTIPLE`, `image/*`) and galleries' 編輯
+  (`EDIT`). `MainActivity` serves each one to the page at `/incoming/<token>` (content:// only) and the page adds
+  it with `addIncoming()`: the ones that arrive before the page is ready are taken with `PFAndroid.incoming()`, later
+  ones are pushed to `window.__pfIncoming`.
+- Camera hand-off: `BridgeReceiver` takes `io.github.en906.photoframe.action.NEW_PHOTO` broadcasts from a patched
+  camera app, which grants read access to that one MediaStore photo first. Waiting photos (up to 30) get one
+  notification that opens them all. `POST_NOTIFICATIONS` is declared but asked for only after the first such
+  photo arrives, so the app asks for nothing unless the hand-off is used.
 - The back key closes the tap-to-pick mode or the result sheet first.
 - No offline cache or install manifest: every file is inside the APK, served from
   `https://appassets.androidplatform.net/www/`.
 
 ## Layout
 - `app/AndroidManifest.xml`, `app/res/`, `app/src/.../MainActivity.java` (WebView, asset server, photo picker,
-  bridge), `ShareProvider.java` (read-only share URIs).
+  incoming photos, bridge), `ShareProvider.java` (read-only share URIs), `BridgeReceiver.java` (camera hand-off
+  and its notification).
 - `build_android.py`: page patches, then aapt2 compile/link, javac, dx and `apkpack.py`.
 - `apkpack.py`: zip with 4-byte aligned stored entries, signed with APK Signature Scheme v2.
 - `tests/run_android.py`: checks the built page in Chromium with a stand-in bridge and an Android user agent.
@@ -28,9 +37,9 @@ Download: https://github.com/EN906/photo-frame/raw/main/download/photo-frame-and
 - JDK 17 or later; Python with `cryptography` (signing), and `apksigtool` or `androguard` to check the result.
 
 ## Build
-    PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 4 --version-name 1.2.1
+    PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 5 --version-name 1.3
     python3 android/build_android.py --web-only --version-code 0 --version-name test && python3 android/tests/run_android.py
-    cp android/out/photo-frame-android-1.2.1.apk download/photo-frame-android.apk   # the download link points here
+    cp android/out/photo-frame-android-1.3.apk download/photo-frame-android.apk   # the download link points here
 
 Raise `--version-code` by one for every release.
 
@@ -42,6 +51,8 @@ minSdk 29, targetSdk 34, package `io.github.en906.photoframe`.
 Signing certificate SHA-256: `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
 
 ## Versions
+- 1.3 (code 5): photos can come in from other apps (share sheet, 編輯) and from the camera hand-off, with a
+  notification for the hand-off; the website's installed app gets the same share target.
 - 1.2.1 (code 4): 一鍵修復 measures zoom softness on the most detailed parts of the photo instead of
   only the middle, so zoom shots with a plain middle are caught and night shots are left alone.
 - 1.2 (code 3): 數位放大修復 replaces the old repair card: new AI repair for photos taken with digital zoom,

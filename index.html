@@ -3230,6 +3230,59 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       if (failed) toast(failed + ' 張照片開不起來，可能是這個瀏覽器不支援它的格式');
     });
   }
+  // Photos handed over by another app: the Android app's share sheet, 編輯 and camera hand-off.
+  // items: [{ url, name, type, time }], fetched one at a time, then added like picked photos.
+  function addIncoming(items) {
+    items = Array.prototype.slice.call(items || []).filter(function (it) { return it && it.url; });
+    if (!items.length) return Promise.resolve();
+    var files = [], missing = 0, chain = Promise.resolve();
+    items.forEach(function (it, i) {
+      chain = chain.then(function () {
+        showBusy('接收 ' + (i + 1) + ' / ' + items.length);
+        return fetch(it.url).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.blob();
+        }).then(function (b) {
+          files.push(new File([b], it.name || ('photo-' + (i + 1) + '.jpg'), { type: it.type || b.type || 'image/jpeg', lastModified: +it.time || Date.now() }));
+        }).catch(function (e) { console.warn('incoming photo', e); missing++; });
+      });
+    });
+    return chain.then(function () {
+      hideBusy();
+      if (missing) toast(missing + ' 張照片沒收到，可以改用「選照片」加入');
+      return addFiles(files);
+    });
+  }
+  // Installed web app: photos shared from other apps come in through the share target. sw.js keeps them in
+  // the SHARE_BOX cache and opens ./?shared=<id>; they are read from there once and removed.
+  var SHARE_BOX = 'pframe-share';
+  function takeShared() {
+    var m = /[?&]shared=([\w-]+)/.exec(location.search);
+    if (!m) return Promise.resolve();
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* keep the address */ }
+    if (m[1] === 'failed' || !window.caches) { toast('分享進來的照片沒收到，可以改用「選照片」加入'); return Promise.resolve(); }
+    var mark = '/shared/' + m[1] + '/';
+    return caches.open(SHARE_BOX).then(function (box) {
+      return box.keys().then(function (reqs) {
+        var mine = reqs.filter(function (r) { return r.url.indexOf(mark) >= 0; });
+        mine.sort(function (a, b) { return +a.url.split('/').pop() - +b.url.split('/').pop(); });
+        return Promise.all(mine.map(function (r) {
+          return box.match(r).then(function (res) {
+            return res.blob().then(function (b) {
+              var name = '';
+              try { name = decodeURIComponent(res.headers.get('X-Name') || ''); } catch (e) { /* odd name */ }
+              return new File([b], name || 'shared.jpg', { type: b.type || 'image/jpeg', lastModified: +res.headers.get('X-Time') || Date.now() });
+            });
+          });
+        })).then(function (files) {
+          // Clear this share and anything left over from earlier ones.
+          reqs.forEach(function (r) { box.delete(r); });
+          if (!files.length) { toast('分享進來的照片沒收到，可以改用「選照片」加入'); return; }
+          return addFiles(files);
+        });
+      });
+    }).catch(function (e) { console.warn('shared photos', e); });
+  }
   function removePhoto(id) {
     var i = -1;
     photos.forEach(function (p, j) { if (p.id === id) i = j; });
@@ -5353,6 +5406,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     requestRender();
     loadStoredImages().then(function () { rebuildPanels(); requestRender(); });
     initDownloads();
+    takeShared();
     setTimeout(loadFaceCascade, 1500);
   }
   init();

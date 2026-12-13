@@ -1,17 +1,23 @@
 package io.github.en906.photoframe;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
@@ -24,6 +30,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -32,22 +42,52 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Hosts the photo frame web app. The page and its files ship inside the APK and are served from an https
  * address, so nothing is downloaded and every browser feature that needs a secure page keeps working.
- * Photos come in through the system picker; finished pictures go to the gallery or the share sheet
- * through the small PFAndroid bridge.
+ * Photos come in through the system picker, or from other apps (share sheet, 編輯, the camera hand-off);
+ * finished pictures go to the gallery or the share sheet through the small PFAndroid bridge.
  */
 public class MainActivity extends Activity {
     static final String TAG = "PhotoFrame";
     static final String HOST = "appassets.androidplatform.net";
     static final String START = "https://" + HOST + "/www/index.html";
+    static final String INCOMING = "/incoming/";
     static final int PICK = 41;
+    static final int ASK_NOTIFY = 42;
 
     WebView web;
     ValueCallback<Uri[]> pending;
+
+    /** A photo handed over by another app, served to the page at /incoming/<token>. */
+    static final class Incoming {
+        final Uri uri;
+        final String name, type;
+        final long time;
+
+        Incoming(Uri uri, String name, String type, long time) {
+            this.uri = uri;
+            this.name = name;
+            this.type = type;
+            this.time = time;
+        }
+    }
+
+    final Object inLock = new Object();
+    final Map<String, Incoming> served = new LinkedHashMap<String, Incoming>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Incoming> e) {
+            return size() > 200;
+        }
+    };
+    /** Photos the page has not picked up yet; the page asks once it is ready (PFAndroid.incoming). */
+    final List<JSONObject> forPage = new ArrayList<>();
+    boolean pageListening;
+    int inSeq;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -71,7 +111,16 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (!HOST.equals(u.getHost())) return null;
-                return asset(u.getPath());
+                String path = u.getPath();
+                if (path != null && path.startsWith(INCOMING)) return incomingFile(path.substring(INCOMING.length()));
+                return asset(path);
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, Bitmap icon) {
+                synchronized (inLock) {
+                    pageListening = false;
+                }
             }
 
             @Override
@@ -108,6 +157,175 @@ public class MainActivity extends Activity {
         });
         if (state != null) web.restoreState(state);
         if (web.getUrl() == null) web.loadUrl(START);
+        // A restored activity already handed its photos to the page before it was put away.
+        if (state == null) takeIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        setIntent(in);
+        takeIntent(in);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        askToNotify();
+    }
+
+    /**
+     * The camera patch has sent a photo, but this app may not show notifications yet: ask once, so the next
+     * photo can be opened from a notification. Nothing is asked for if the camera patch is never used.
+     */
+    void askToNotify() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        SharedPreferences p = BridgeReceiver.prefs(this);
+        if (!p.getBoolean("seen", false) || p.getBoolean("asked", false)) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        p.edit().putBoolean("asked", true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFY);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == ASK_NOTIFY && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    BridgeReceiver.notifyPhotos(getApplicationContext());
+                }
+            }, "pf-notify").start();
+        }
+    }
+
+    /** Photos from the share sheet, 編輯 in a gallery, or the camera hand-off notification. */
+    void takeIntent(Intent in) {
+        if (in == null || in.getAction() == null) return;
+        // Reopened from 最近使用的應用程式: those photos were handed over already.
+        if ((in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String act = in.getAction();
+        boolean fromCamera = BridgeReceiver.ACTION_OPEN_PHOTOS.equals(act);
+        final ArrayList<Uri> uris = new ArrayList<>();
+        ClipData clip = in.getClipData();
+        if (Intent.ACTION_SEND.equals(act)) {
+            Uri u = in.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (u != null) uris.add(u);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(act)) {
+            ArrayList<Uri> list = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (list != null) uris.addAll(list);
+        } else if (Intent.ACTION_EDIT.equals(act) || fromCamera) {
+            // The notification lists every waiting photo in its clip, oldest first.
+            if (in.getData() != null && !(fromCamera && clip != null)) uris.add(in.getData());
+        } else {
+            return;
+        }
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri u = clip.getItemAt(i).getUri();
+                if (u != null && !uris.contains(u)) uris.add(u);
+            }
+        }
+        if (fromCamera) BridgeReceiver.clear(this, true);
+        // Only content:// addresses: a file:// one could point into this app's own storage.
+        for (int i = uris.size() - 1; i >= 0; i--) {
+            if (!ContentResolver.SCHEME_CONTENT.equals(uris.get(i).getScheme())) uris.remove(i);
+        }
+        if (uris.isEmpty()) return;
+        final String hinted = in.getType();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final JSONArray items = new JSONArray();
+                for (Uri u : uris) {
+                    JSONObject o = describe(u, hinted);
+                    if (o != null) items.put(o);
+                    if (items.length() >= 30) break; // the editor takes 30 photos at a time
+                }
+                if (items.length() == 0) return;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        deliver(items);
+                    }
+                });
+            }
+        }, "pf-incoming").start();
+    }
+
+    /** Name and type of one incoming photo, registered under a fresh token; null if it is not a picture. */
+    JSONObject describe(Uri u, String hinted) {
+        String name = null, type = null;
+        long time = 0;
+        ContentResolver cr = getContentResolver();
+        try {
+            type = cr.getType(u);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "type of " + u, e);
+        }
+        try (Cursor c = cr.query(u, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (n >= 0 && !c.isNull(n)) name = c.getString(n);
+                int t = c.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED);
+                if (t >= 0 && !c.isNull(t)) time = c.getLong(t) * 1000L;
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "details of " + u, e);
+        }
+        if (type == null && hinted != null && hinted.startsWith("image/") && !"image/*".equals(hinted)) type = hinted;
+        if (type == null) type = "image/jpeg";
+        if (!type.startsWith("image/")) return null;
+        if (name == null || name.isEmpty()) name = u.getLastPathSegment();
+        try {
+            JSONObject o = new JSONObject();
+            String token;
+            synchronized (inLock) {
+                token = "p" + (++inSeq) + "-" + Long.toString(System.currentTimeMillis(), 36);
+                served.put(token, new Incoming(u, name, type, time));
+            }
+            o.put("url", "https://" + HOST + INCOMING + token);
+            o.put("name", name == null ? "" : name);
+            o.put("type", type);
+            if (time > 0) o.put("time", time);
+            return o;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** Straight to the page if it is listening, otherwise kept until it asks. */
+    void deliver(JSONArray items) {
+        boolean push;
+        synchronized (inLock) {
+            push = pageListening;
+            if (!push) for (int i = 0; i < items.length(); i++) forPage.add(items.optJSONObject(i));
+        }
+        if (push && web != null) {
+            String js = items.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+            web.evaluateJavascript("window.__pfIncoming && window.__pfIncoming(" + js + ")", null);
+        }
+    }
+
+    WebResourceResponse incomingFile(String token) {
+        Incoming it;
+        synchronized (inLock) {
+            it = served.get(token);
+        }
+        if (it == null) return notFound();
+        try {
+            InputStream in = getContentResolver().openInputStream(it.uri);
+            if (in == null) return notFound();
+            WebResourceResponse r = new WebResourceResponse(it.type, null, in);
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-store");
+            h.put("Access-Control-Allow-Origin", "https://" + HOST);
+            r.setResponseHeaders(h);
+            return r;
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "incoming " + it.uri, e);
+            return notFound();
+        }
     }
 
     /** Photos: the system photo picker (multi-select). Logos and other files: the regular file chooser. */
@@ -253,6 +471,18 @@ public class MainActivity extends Activity {
     class Bridge {
         final Map<String, String[]> jobs = new HashMap<>();
         int seq = 0;
+
+        /** The page is ready: photos handed over before now, as [{url, name, type, time}]. Later ones are pushed. */
+        @JavascriptInterface
+        public String incoming() {
+            JSONArray a = new JSONArray();
+            synchronized (inLock) {
+                for (JSONObject o : forPage) a.put(o);
+                forPage.clear();
+                pageListening = true;
+            }
+            return a.toString();
+        }
 
         @JavascriptInterface
         public String begin(String name, String mime) {

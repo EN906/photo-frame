@@ -4,9 +4,9 @@
 
 The page is the repo's index.html with a few Android-only changes applied by exact-match patches (each must
 match exactly once, so a change in the web app makes the build stop instead of silently doing the wrong
-thing): saving and sharing go through the PFAndroid bridge, the back key closes sheets first, and the offline
-cache and install manifest are left out because everything ships inside the APK. Every feature, including
-數位放大修復, is the same as on the website.
+thing): saving and sharing go through the PFAndroid bridge, the back key closes sheets first, photos handed
+over by other apps are taken from the bridge, and the offline cache and install manifest are left out because
+everything ships inside the APK. Every feature, including 數位放大修復, is the same as on the website.
 
 Tools (not committed; see README.md): tools/aapt2, tools/android.jar, tools/dx.jar, or set PF_ANDROID_TOOLS.
 Signing key (never committed): keys/key.pem and keys/cert.der, or set PF_ANDROID_KEYS.
@@ -120,7 +120,13 @@ BACK = r'''  // Android back key: close the tap-to-pick mode or the result sheet
     if (sheetOpen) { closeSheet(); return true; }
     return false;
   };
+  // Photos handed over by other apps (share sheet, 編輯, the camera hand-off): the app serves them at
+  // /incoming/… and pushes later ones here; the ones that came before the page was ready are asked for below.
+  window.__pfIncoming = function (list) { addIncoming(list); };
   init();
+  if (BRIDGE && BRIDGE.incoming) {
+    try { addIncoming(JSON.parse(String(BRIDGE.incoming() || '[]'))); } catch (e) { console.warn('incoming photos', e); }
+  }
 })();'''
 
 
