@@ -375,6 +375,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   };
 
   /* ---------- filter presets (approximate looks tuned by eye, not the makers' own processing) ---------- */
+  // 徠卡風 is tuned for iPhone photos, in the Display P3 values Safari works in. 生動 is the base; 經典, M10-R, M9 and M3
+  // are each fitted to reference photos of one scene and applied on top of it. The references had no skin or sky,
+  // so those follow what each look is known for.
+  var LEICA_BASE = { exposure: 0.03, contrast: 12, hi: -6, sh: -4, sat: 10, vib: 12, hsl: { orange: { s: 3 }, green: { s: 6 }, blue: { s: 10, l: -4 } } };
   var PRESETS = {
     none: { name: '原色' },
     cine: { name: '電影暖橙', color: { temp: 12, tint: 2, contrast: 14, hi: -20, sh: 10, sat: -22, vib: -5, fade: 6,
@@ -387,10 +391,17 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     route66: { name: '公路旅行', color: { temp: 18, tint: 4, contrast: 6, hi: -18, sh: 8, sat: -12, vib: 6,
       hsl: { red: { h: 8, s: -5 }, orange: { s: 8, l: 4 }, yellow: { h: -6, s: 5 }, green: { h: -20, s: -40, l: -5 }, aqua: { h: -10, s: -25 }, blue: { h: -10, s: -20, l: -8 } },
       lift: [0.05, 0.04, 0.03], gain: [1, 0.98, 0.92], split: { s: '#2e6a73', sa: 0.12, h: '#ffc277', ha: 0.10 } }, fx: { grain: 16, grainSize: 1.2, vignette: 18, glow: 6 } },
-    leica: { name: '徠卡經典風', color: { temp: -55, gamma: 1.06, hi: 20, sh: 28, sat: -26, gain: [1.05, 1.05, 1.05],
-      hsl: { red: { s: 8 }, green: { h: 14, s: 45, l: -2 }, blue: { s: 6, l: -4 } }, split: { s: '#6f8faa', sa: 0.06 } }, fx: { vignette: 22 } },
-    leicav: { name: '徠卡鮮豔風', color: { exposure: 0.05, temp: 3, contrast: 16, hi: -5, sh: 6, sat: 16, vib: 10,
-      hsl: { orange: { s: 4 }, green: { s: 8 }, blue: { s: 10, l: -4 } } }, fx: { vignette: 22 } },
+    leica: { name: '經典', color: [LEICA_BASE, { contrast: -4, hi: -28, sh: -2, gamma: 0.918, tint: -4, sat: -22, vib: 52,
+      hsl: { red: { h: 2, l: -3 }, yellow: { s: 27, l: -18 }, green: { h: -2, s: -3, l: 2 } } }], fx: { vignette: 18 } },
+    leicav: { name: '生動', color: LEICA_BASE, fx: { vignette: 15 } },
+    m10r: { name: 'M10-R', color: [LEICA_BASE, { exposure: 0.04, contrast: -10, sh: -34, gamma: 0.75, temp: -2, tint: -14, sat: -11, vib: 49,
+      hsl: { red: { h: 2, s: -8 }, orange: { s: 3, l: -6 }, yellow: { l: -11 }, green: { h: 12, s: 17, l: -11 }, aqua: { h: -2, s: 21 }, blue: { h: 5, s: -9, l: 13 } } }],
+      fx: { vignette: 22 } },
+    m9: { name: 'M9', color: [LEICA_BASE, { exposure: 0.19, contrast: 2, hi: -28, sh: -50, gamma: 0.75, sat: -24, vib: 125,
+      hsl: { red: { h: 11, s: 31, l: 18 }, orange: { h: 2, s: 47, l: -5 }, yellow: { h: 5, s: 42 }, green: { h: 11, s: -9, l: 23 }, aqua: { h: 12, s: 39, l: -34 }, blue: { h: 6, s: 4, l: 21 } } }],
+      fx: { vignette: 24 } },
+    m3: { name: 'M3', color: [LEICA_BASE, { exposure: 0.26, contrast: -7, hi: -50, sh: -48, gamma: 1.021, bw: true, mix: [0.418, 0.462, 0.12] }],
+      fx: { vignette: 60, grain: 18, grainSize: 1.2 } },
     grpos: { name: 'GR 正片風', color: { temp: 6, contrast: 30, hi: -6, sh: -8, sat: 18,
       hsl: { red: { s: 12 }, orange: { s: 6 }, yellow: { h: -4, s: 8 }, green: { h: -6, s: 4, l: -8 }, blue: { h: -4, s: 8, l: -10 } },
       split: { h: '#ffcf8a', ha: 0.05 } }, fx: { vignette: 15 } },
@@ -424,7 +435,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   };
   var PRESET_GROUPS = [
     ['原色・我的風格', ['none', 'cine', 'jfilm', 'bwwarm', 'route66']],
-    ['相機風格', ['leica', 'leicav', 'grpos', 'grneg', 'chrome', 'cneg']],
+    ['徠卡風・iPhone 調校', ['leica', 'leicav', 'm10r', 'm9', 'm3']],
+    ['相機風格', ['grpos', 'grneg', 'chrome', 'cneg']],
     ['底片', ['portra', 'gold', 'cinestill', 'expired', 'trix']],
     ['數位 CCD', ['ccd', 'ccdflash']]
   ];
@@ -775,6 +787,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return x;
   }
   function buildColorFn(P) {
+    // A list of settings is applied in order: a look built on top of another one.
+    if (Array.isArray(P)) {
+      var fns = P.map(buildColorFn);
+      return function (c) { for (var j = 0; j < fns.length; j++) fns[j](c); return c; };
+    }
     var temp = (P.temp || 0) / 100, tint = (P.tint || 0) / 100, ev = P.exposure || 0, expK = Math.pow(2, ev);
     var con = (P.contrast || 0) / 100, hi = (P.hi || 0) / 100, sh = (P.sh || 0) / 100;
     var sat = (P.sat || 0) / 100, vib = (P.vib || 0) / 100, fade = (P.fade || 0) / 100, gam = P.gamma || 1;
@@ -4845,7 +4862,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       card('濾鏡', [
         groups,
         showIf(rangeRow('flt.amount', '強度', 0, 100, 1, function (v) { return v + '%'; }), function () { return S.flt.preset !== 'none'; }),
-        el('p', { class: 'hint', text: '相機和底片濾鏡是照各家色調特徵調出來的近似風格，不是原廠演算法。換濾鏡時，顆粒、暗角這些質感會換成該濾鏡的預設值。' })
+        el('p', { class: 'hint', text: '相機和底片濾鏡是照各家色調特徵調出來的近似風格，不是原廠演算法；徠卡風是專為 iPhone 照片調的，用 iPhone 拍的照片效果最準。換濾鏡時，顆粒、暗角這些質感會換成該濾鏡的預設值。' })
       ]),
       card('微調', [
         rangeRow('flt.exposure', '曝光', -100, 100, 1, function (v) { return (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV'; }),

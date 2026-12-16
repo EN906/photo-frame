@@ -18,7 +18,8 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
-- 內建 18 種濾鏡（電影暖橙、日系灰霧、徠卡風、底片、CCD 等），可微調顆粒、暗角、光暈，也能加日期戳記
+- 內建 21 種濾鏡（電影暖橙、日系灰霧、徠卡風、底片、CCD 等），可微調顆粒、暗角、光暈，也能加日期戳記
+- 「徠卡風」有 5 種：經典、生動、M10-R、M9、M3（黑白），是專為 iPhone 照片調的徠卡色調，用 iPhone 拍的照片效果最準。這些是近似效果，不是徠卡的演算法；目前只有網頁版有
 - 「風格」分頁有 iPhone 16 起的 15 種攝影風格：6 種膚色底調（標準、琥珀色、金色、玫瑰金色、中性、玫瑰冷色）和 9 種氛圍風格（鮮豔、自然、夢幻光芒、戲劇、寧靜、溫馨、空靈、黑白柔和、黑白鮮明）。可以像 iPhone 一樣在調色盤上拖曳，調整色調（亮暗）和顏色（濃淡），也能調強度
 - 「風格」分頁也有 iPhone 18 Pro 的質感：柔膚（自然的美顏，會先找出照片裡的人臉，只柔化皮膚）、光暈、底片，以及顆粒。攝影風格和質感都是照 Apple 的說明做的近似效果，不是 Apple 的演算法
 - 「版面」有 6 種畫框：模糊背景、徠卡風資訊條、35mm 底片條、CCD 相機螢幕、拍立得、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
@@ -55,7 +56,7 @@ https://en906.github.io/photo-frame/
 2. 打開下載的檔案。第一次會要你允許瀏覽器（或檔案管理員）「安裝不明應用程式」，允許後按「安裝」。需要 Android 10 以上。
 3. 裝過 1.0 或 1.1 版的話，要先解除安裝舊版再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
 
-App 版和網頁版的功能一樣，差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+App 版目前停在 1.3 版、暫停更新，之後的新功能（例如「徠卡風」的 5 種濾鏡）先只加在網頁版；1.3 版照常能用。App 版和網頁版的差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
 
 照片也可以從別的 App 傳進來（1.3 版起）：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
 
@@ -66,7 +67,7 @@ App 版和網頁版的功能一樣，差別是「存到相簿」會直接存進�
 
 改了任何檔案，把 `sw.js` 第二行的 CACHE 名稱也改掉（例如在後面加 `-2`），再推到 `gh-pages` 分支（`main` 也一起更新）。手機上把 App 完全關掉、再打開，就會換成新版。
 
-Android App 版是用同一份網頁打包的，打包方式在 [`android/README.md`](android/README.md)；網頁版更新後重新打包，兩邊的功能就會一樣。
+Android App 版是用同一份網頁打包的，打包方式在 [`android/README.md`](android/README.md)。App 版目前暫停更新，網頁版的新功能要等重新打包後才會出現在 App 裡。
 
 ### 隱私
 
@@ -106,7 +107,8 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - It opens full screen, like an app
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
-- It includes 18 filters (warm cinematic, faded Japanese style, Leica style, film, CCD and more), with adjustable grain, vignette and glow, plus an optional date stamp
+- It includes 21 filters (warm cinematic, faded Japanese style, Leica style, film, CCD and more), with adjustable grain, vignette and glow, plus an optional date stamp
+- The 徠卡風 (Leica style) group has 5 Leica-style looks tuned for iPhone photos: 經典 (Classic), 生動 (Vivid), M10-R, M9 and M3 (black and white). They work best on photos taken with an iPhone. They are approximations, not Leica's own processing. For now they are on the website only
 - The 風格 (Style) tab has the 15 Photographic Styles from iPhone 16 onward: 6 skin undertones (Standard, Amber, Gold, Rose Gold, Neutral, Cool Rose) and 9 moods (Vibrant, Natural, Luminous, Dramatic, Quiet, Cozy, Ethereal, Muted B&W, Stark B&W). As on iPhone, drag on the pad to adjust tone (lighter or darker) and color (paler or richer), and set the strength
 - The 風格 tab also has the iPhone 18 Pro textures: Soft Skin (a natural beauty effect that first finds the faces in the photo and smooths only skin), Glow and Film, plus grain. The styles and textures are approximations based on Apple's descriptions, not Apple's own processing
 - The 版面 (Layout) tab offers 6 frame styles: blurred background, a Leica-style info bar, a 35mm film strip, a CCD camera screen, an instant photo and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
@@ -145,7 +147,7 @@ After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If y
 2. Open the downloaded file. The first time, Android asks you to allow your browser (or file manager) to install unknown apps; allow it, then tap Install. Android 10 or later is required.
 3. If you installed version 1.0 or 1.1, uninstall it first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
 
-The app does everything the website does. The differences: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+The app is staying at version 1.3 for now: updates to it are paused, and new features, such as the five 徠卡風 (Leica style) filters, come to the website only. Version 1.3 keeps working as before. How the app differs from the website: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
 
 Photos can also come in from other apps (from 1.3 on): in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
 
@@ -156,7 +158,7 @@ To check that the APK is the one I published, the SHA-256 fingerprint of its sig
 
 Whenever you change any file, also change the CACHE name on line 2 of `sw.js` (for example, add `-2` to the end). Then push to the `gh-pages` branch and update `main` as well. On the phone, fully close the app and open it again to load the new version.
 
-The Android app is built from the same web page; see [`android/README.md`](android/README.md). Rebuild it after updating the website and both stay the same.
+The Android app is built from the same web page; see [`android/README.md`](android/README.md). Updates to the app are paused for now, so new website features reach the app only when it is rebuilt.
 
 ### Privacy
 
