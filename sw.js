@@ -1,5 +1,5 @@
 // Offline cache for the photo frame app. Bump CACHE when you change any file.
-const CACHE = 'pframe-b2472ac663';
+const CACHE = 'pframe-studio-c053256f18-r2';
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,7 +9,7 @@ const ASSETS = [
   "./vendor/stackblur.min.js",
   "./vendor/pico.js",
   "./vendor/jpeg-decoder.js",
-  "./vendor/zoomsr.js",
+  "./vendor/zoomsr.js?v=2",
   "./vendor/zoomsr-x4.bin",
   "./vendor/facefinder",
   "./icons/apple-touch-icon.png",
@@ -31,7 +31,10 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // A previously cached index.html can outlive the worker that installed it.
+  // Fetch a consistent shell for this version before taking over existing tabs.
+  const assets = ASSETS.map((path) => new Request(new URL(path, self.location.href), { cache: 'reload' }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(assets)).then(() => self.skipWaiting()));
 });
 
 // Photos shared into the installed app (share_target in manifest.webmanifest) wait here until the page,
@@ -41,7 +44,7 @@ const SHARE_BOX = 'pframe-share';
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_BOX).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('pframe-') && k !== CACHE && k !== SHARE_BOX).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -77,19 +80,19 @@ self.addEventListener('fetch', (e) => {
     const path = new URL(req.url).pathname;
     const isApp = path.endsWith('/') || path.endsWith('/index.html');
     e.respondWith(
-      fetch(req)
+      fetch(req, isApp ? { cache: 'no-cache' } : {})
         .then((res) => {
           if (isApp && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
             const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy));
           }
           return res;
         })
-        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+        .catch(() => caches.open(CACHE).then(c=>c.match('./index.html').then(r=>r||c.match('./'))))
     );
     return;
   }
   e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+    caches.open(CACHE).then(c=>c.match(req)).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }))

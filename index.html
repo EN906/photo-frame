@@ -240,6 +240,33 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 </style>
 <style>/* standalone: keep the print stage dark so the status bar text stays readable */
 :root{--stage:#14171B;--stage-fg:#B8BEC6}</style>
+<style>
+.studio-group{display:flex;gap:5px;flex-wrap:wrap}
+.studio-group .btn{flex:1;min-height:42px;white-space:nowrap;padding:9px 7px}
+.studio-group [aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#zoneMask{pointer-events:none;position:absolute;opacity:.37}
+.drawing #preview{cursor:crosshair;touch-action:none}
+#zoneSummary{font-size:.8rem;color:var(--muted);margin-right:auto}
+#zoneBar{z-index:3}
+#zoneBar button,#pickBar button{padding:4px 2px;white-space:nowrap}
+#viewRaw,#zoomStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
+#viewRaw{right:10px;cursor:pointer;min-height:38px}
+#zoomStatus{left:10px;pointer-events:none}
+#viewRaw:active{background:#080a0c}
+.stage-inner.drawing #viewRaw,.stage-inner.picking #viewRaw,.stage-inner.drawing #sampleBadge,.stage-inner.picking #sampleBadge{display:none}
+#detailStack{touch-action:none;cursor:ew-resize;display:grid;position:relative;justify-self:center;max-width:100%;background:#121416}
+#detailStack canvas{display:block;grid-area:1/1;width:100%;height:auto}
+#detailLine{position:absolute;top:0;bottom:0;width:1px;background:white;box-shadow:0 0 4px #000}
+.detailControl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+#inspect .sheet-card{max-width:530px}
+#zoomActions{display:flex;gap:8px;flex-wrap:wrap}
+#zoomActions button{min-height:40px;flex:1;white-space:nowrap}
+#inspectMsg{font-variant-numeric:tabular-nums}
+#resProgress{white-space:normal}
+#panel-fix .card{scroll-margin-top:49vh}
+@media(max-width:530px){.stage-inner{height:min(39svh,410px)}.tabs{gap:0;padding:2px}.tab{min-height:42px}.top p{font-size:.8rem}.readout:empty{display:none}.row{gap:6px;grid-template-columns:6.4em minmax(0,1fr) 3.55em}.row.wide{grid-template-columns:6.4em minmax(0,1fr)}.card{padding:12px}.actions .btn{padding-inline:11px}}
+@media(max-width:370px){.tab{font-size:11px}.studio-group .btn{font-size:12px}.actions .btn{font-size:14px;padding-inline:6px}}
+</style>
 </head>
 <body>
 
@@ -247,7 +274,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   <header class="top">
     <div>
       <h1>照片參數邊框</h1>
-      <p>模糊背景、機型與拍攝參數，文字、Logo、浮水印都能調。</p>
+      <p>調色、望遠修復與局部反光處理，照片留在裝置上。</p>
     </div>
     <div class="readout" id="readout" aria-live="polite"></div>
   </header>
@@ -255,8 +282,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   <section class="stage" aria-label="預覽">
     <div class="stage-inner" id="stageInner">
       <canvas id="preview" role="img" aria-label="邊框預覽" width="10" height="10"></canvas>
+      <canvas id="zoneMask" hidden aria-hidden="true"></canvas>
+      <div class="pickbar" id="zoneBar" hidden><span id="zoneText"></span><button id="zoneDone" class="linkbtn" type="button">完成</button></div>
+      <button type="button" class="hold" id="viewRaw">按住看原圖</button>
+      <span class="badge right" id="rawBadge" hidden>原圖</span>
+      <span id="zoomStatus" hidden role="status"></span>
       <span class="badge" id="sampleBadge">範例照片</span>
-      <span class="badge right" id="origBadge" hidden>原圖</span>
+      <span class="badge right" id="origBadge" hidden>修復前</span>
       <div class="busy" id="busy" hidden><span id="busyText">讀取中</span></div>
     </div>
   </section>
@@ -292,6 +324,16 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 </div>
 <input type="file" id="fileInput" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
 
+<div class="sheet" id="inspect" hidden role="dialog" aria-modal="true" aria-label="原尺寸細節比較">
+  <div class="sheet-card">
+    <div class="sheet-h"><h2>原尺寸細節</h2><button class="btn small" id="inspectClose">關閉</button></div>
+    <p class="hint" id="inspectMsg" role="status"></p>
+    <div id="detailStack"><canvas id="detailBefore"></canvas><canvas id="detailAfter"></canvas><span id="detailLine"></span></div>
+    <div class="detailControl"><span>原圖</span><input type="range" id="detailMix" min="0" max="100" value="50" aria-label="左右拖曳比較原圖及修復效果"><span>修復</span></div>
+    <button type="button" class="btn" id="limitAI">只在這個主體周圍套用 AI</button>
+    <p class="hint">此處只預覽望遠修復，不含調色與畫框。局部裁切邊緣可能和整張照片略有差異。</p>
+  </div>
+</div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="sheet-card">
     <div class="sheet-h"><h2 id="sheetTitle">輸出完成</h2><button class="btn small" id="sheetClose" type="button">關閉</button></div>
@@ -308,7 +350,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 <script src="vendor/stackblur.min.js"></script>
 <script src="vendor/pico.js"></script>
 <script src="vendor/jpeg-decoder.js"></script>
-<script src="vendor/zoomsr.js"></script>
+<script src="vendor/zoomsr.js?v=2"></script>
 <script>
 (function () {
   'use strict';
@@ -366,8 +408,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       ccd: { mode: 'shoot', bezel: true, scale: 100 },
       polaroid: { theme: 'cream', border: 5.5, bottom: 24 },
       mat: { theme: 'white', ratio: 'auto', border: 6, bottom: 14 } },
-    out: { long: 0, format: 'jpg', quality: 92, space: 'auto', exif: true, gps: true, hdr: true },
-    flt: { preset: 'none', amount: 100, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
+    out: { long: 0, format: 'jpg', quality: 92, space: 'auto', exif: true, gps: true, hdr: true, editedHDR:false },
+    flt: { preset: 'none', amount: 100, adapt: 65, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
       grain: 0, vignette: 0, glow: 0, sharpen: 0, leak: 0, bg: true,
       stamp: false, stampAuto: false, stampColor: '#ff7a1a', stampPos: 'br', stampSize: 3.6 },
     sty: { style: 'standard', tone: 0, color: 0, palette: 50, tex: 'none', texAmt: 50, grain: false, grainAmt: 35, grainAuto: false, bg: true },
@@ -433,11 +475,27 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ccdflash: { name: 'CCD 夜閃', color: { exposure: 0.2, temp: -12, contrast: 34, hi: 12, sh: -20, sat: 10 },
       fx: { glow: 30, sharpen: 40, vignette: 45, grain: 22, grainSize: 1, chroma: true, stamp: true } }
   };
+  // Experimental alternatives. Leave the original M9 and CineStill recipes available for comparison.
+  PRESETS.m9soft = clone(PRESETS.m9);
+  PRESETS.m9soft.name = 'M9 柔和';
+  (function (p) {
+    var c = p.color[1];
+    c.vib = 45; c.gamma = 0.91; c.exposure = 0.08;
+    c.hsl.orange.s = 12; c.hsl.red.s = 10; c.hsl.red.h = 4;
+    c.hsl.red.l = 4; c.hsl.green.l = 8;
+    p.fx.vignette = 12;
+  })(PRESETS.m9soft);
+  PRESETS.nighthalo = clone(PRESETS.cinestill);
+  PRESETS.nighthalo.name = '夜燈柔暈';
+  PRESETS.nighthalo.fx.glowType = 'edgeRed';
+  PRESETS.nighthalo.fx.grain = 15;
+  PRESETS.nighthalo.fx.glow = 22;
+
   var PRESET_GROUPS = [
     ['原色・我的風格', ['none', 'cine', 'jfilm', 'bwwarm', 'route66']],
-    ['徠卡風・iPhone 調校', ['leica', 'leicav', 'm10r', 'm9', 'm3']],
+    ['徠卡風・iPhone 調校', ['leica', 'leicav', 'm10r', 'm9', 'm9soft', 'm3']],
     ['相機風格', ['grpos', 'grneg', 'chrome', 'cneg']],
-    ['底片', ['portra', 'gold', 'cinestill', 'expired', 'trix']],
+    ['底片', ['portra', 'gold', 'cinestill', 'nighthalo', 'expired', 'trix']],
     ['數位 CCD', ['ccd', 'ccdflash']]
   ];
 
@@ -565,7 +623,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     try {
       var c = document.createElement('canvas');
       var g = c.getContext('2d', { colorSpace: 'display-p3' });
-      return !!(g && g.getContextAttributes && g.getContextAttributes().colorSpace === 'display-p3');
+      return !!g && ((g.getContextAttributes && g.getContextAttributes().colorSpace === 'display-p3') || g.getImageData(0,0,1,1).colorSpace === 'display-p3');
     } catch (e) { return false; }
   })();
   var UA = navigator.userAgent;
@@ -786,6 +844,17 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (sh && x < 0.5) x += sh * 0.25 * Math.pow((0.5 - x) / 0.5, 1.5) * x * 3.2;
     return x;
   }
+  // Manual controls must approach identity at zero. Keep existing recipes unchanged.
+  function adjustedChannel(v, gain, manual) {
+    var x = toLin(v);
+    if (!manual) return toGam(shoulder(x * gain));
+    var knee = 0.32;
+    if (gain <= 1 || x <= knee) return toGam(x * gain);
+    // A continuous, monotonic shoulder through (knee, gain*knee) and (1, 1).
+    var slope = gain * (1 - knee) / (1 - knee * gain);
+    var q = (x - knee) / (1 - knee);
+    return toGam(gain * knee + (1 - gain * knee) * slope * q / (1 + (slope - 1) * q));
+  }
   function buildColorFn(P) {
     // A list of settings is applied in order: a look built on top of another one.
     if (Array.isArray(P)) {
@@ -810,9 +879,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return function (c) {
       var r = c[0], g = c[1], b = c[2], H = 0, S = 0;
       if (useWB) {
-        r = toGam(shoulder(toLin(r) * expK * (1 + temp * 0.10)));
-        g = toGam(shoulder(toLin(g) * expK * (1 - tint * 0.08)));
-        b = toGam(shoulder(toLin(b) * expK * (1 - temp * 0.14)));
+        r = adjustedChannel(r, expK * (1 + temp * 0.10), P.manual);
+        g = adjustedChannel(g, expK * (1 - tint * 0.08), P.manual);
+        b = adjustedChannel(b, expK * (1 - temp * 0.14), P.manual);
       }
       if (needHSL) {
         rgb2hsl(r, g, b, hsl); H = hsl[0]; S = hsl[1];
@@ -902,7 +971,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       d[i + 2] = w0 * lut[c0 + 2] + w1 * lut[c1 + 2] + w2 * lut[c2 + 2] + w3 * lut[c3 + 2];
     }
   }
-  function colorSig(s) { var f = s.flt; return [f.preset, f.amount, f.exposure, f.contrast, f.saturation, f.temp, f.tint, f.fade].join(','); }
+  function colorSig(s) { var f = s.flt; return [f.preset, f.amount, f.adapt, sceneKey(s), f.exposure, f.contrast, f.saturation, f.temp, f.tint, f.fade].join(','); }
   function filterSig(s) {
     var f = s.flt;
     return [colorSig(s), f.grain, f.vignette, f.glow, f.sharpen, f.leak, f.stamp ? f.stampColor + f.stampPos + f.stampSize : 0, styleSig(s)].join(',');
@@ -912,19 +981,19 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return (f.preset !== 'none' && f.amount > 0 && !!(PRESETS[f.preset] || {}).color) || !!(f.exposure || f.contrast || f.saturation || f.temp || f.tint || f.fade);
   }
   function filterActive(s) {
-    var f = s.flt;
+    var f = lookEffects(s);
     return colorActive(s) || !!(f.grain || f.vignette || f.glow || f.sharpen || f.leak || f.stamp) || styleActive(s) || grainOn(s);
   }
   var lutCache = new Map();
-  function getLUT(s, N) {
+  function getLUT(s, N, space) {
     if (!colorActive(s)) return null;
-    var key = colorSig(s) + '|' + N;
+    var key = colorSig(s) + '|' + N + '|' + (space||'srgb');
     if (lutCache.has(key)) return lutCache.get(key);
     var f = s.flt, pr = PRESETS[f.preset] || PRESETS.none;
-    var pf = pr.color && f.amount > 0 ? buildColorFn(pr.color) : null;
-    var man = { exposure: f.exposure / 100, contrast: f.contrast, sat: f.saturation, temp: f.temp, tint: f.tint, fade: f.fade };
+    var pf = pr.color && f.amount > 0 ? profileFn(pr,s,space) : null;
+    var man = { manual: true, exposure: f.exposure / 100, contrast: f.contrast, sat: f.saturation, temp: f.temp, tint: f.tint, fade: f.fade };
     var mf = (man.exposure || man.contrast || man.sat || man.temp || man.tint || man.fade) ? buildColorFn(man) : null;
-    var lut = buildLUT(N, pf, f.amount / 100, mf);
+    var lut = buildLUT(N, pf, f.amount / 100, gamutFn(mf,space));
     if (lutCache.size > 5) lutCache.delete(lutCache.keys().next().value);
     lutCache.set(key, lut);
     return lut;
@@ -1044,13 +1113,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   // White balance: wbr/wbg/wbb are natural-log gains for linear R, G, B from 自動 or a picked spot,
   // wbs their strength in %, wbl 1 = only where the cast light falls, wbm how it was set (1 自動, 2 白色, 3 皮膚).
   var WB_KEYS = ['wbr', 'wbg', 'wbb', 'wbs', 'wbl', 'wbm', 'temp', 'tint'];
-  var FIX_DEF = { dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
+  var FIX_DEF = { pxn:0, specular:0, ripples:0, glass:0, mirror:0, zone:null, roi:null, dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
   var FIX_ZERO = { hl: 0, sh: 0, clarity: 0, vib: 0 };
   function toneActive(f) { return !!f && FIX_KEYS.some(function (k) { return !!f[k]; }); }
   function wbPicked(f) { return !!f && !!f.wbs && (!!f.wbr || !!f.wbg || !!f.wbb); }
   function wbActive(f) { return !!f && (wbPicked(f) || !!f.temp || !!f.tint); }
-  function fixActive(f) { return toneActive(f) || wbActive(f) || pxActive(f); }
-  function fixSig(f) { return fixActive(f) ? FIX_KEYS.concat(WB_KEYS, PX_KEYS).map(function (k) { return f[k] || 0; }).join(',') + (zrOn(f) ? ',' + zrGen : '') : ''; }
+  function fixActive(f) { return toneActive(f) || wbActive(f) || pxActive(f) || localOn(f); }
+  function fixSig(f) { return fixActive(f) ? FIX_KEYS.concat(WB_KEYS, PX_KEYS,LOCAL_KEYS).map(function(k){return typeof f[k]==='object'?JSON.stringify(f[k]):f[k]||0;}).join(',') + (zrOn(f) ? ',' + zrGen : '') : ''; }
   function smooth(e0, e1, x) { var u = (x - e0) / (e1 - e0); u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
   function boxMean(src, w, h, r) {
     var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, acc, cnt, add, sub, row;
@@ -1192,10 +1261,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     for (i = 0; i < 1024; i++) { acc += hist[i]; if (acc >= need) return i / 1023; }
     return 1;
   }
-  function fixData(d, w, h, f, space, bg) {
+  function fixData(d, w, h, f, space, bg, scope) {
     if (!fixActive(f)) return;
-    if (!bg && pxActive(f)) pxData(d, w, h, f);
+    if (!bg && pxActive(f)) pxData(d, w, h, f, scope);
     if (wbActive(f)) wbData(d, w, h, f, space);
+    if(!bg && localOn(f))localRepair(d,w,h,f,space);
     if (!toneActive(f)) return;
     var g = fixGrid(d, w, h), sw = g.w, sh = g.h, n = g.n, i, c = [0, 0, 0];
     var M = null, hm = null, lum = new Float32Array(n);
@@ -1260,6 +1330,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     releaseCanvas(cv);
     var g = fixGrid(data, cw, ch), hm = hazeModel(g);
     var med = lumPercentile(hm.dn, 0.5), p98 = lumPercentile(g.Y, 0.98);
+    // A nearly uniform image gives no evidence for the veil estimate.
+    if (p98 - lumPercentile(g.Y, 0.02) < 0.025)
+      return { dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, uncertain: true };
     var dehaze = Math.round(Math.min(70, Math.max(0, (med - 0.06) / 0.4 * 75)));
     if (dehaze < 8) dehaze = 0;
     return { dehaze: dehaze, hl: p98 > 0.9 ? -25 : -15, sh: 0, clarity: 20, vib: dehaze ? 25 : 15 };
@@ -1564,15 +1637,34 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       }
     }
   }
+  // Build a glow field from bright local peaks, keeping a broad, bright sky neutral.
+  function localRedHalo(d, w, h, space) {
+    var lum = new Float32Array(w * h), i, p;
+    var p3 = space === 'display-p3';
+    var r = p3 ? 0.228975 : 0.2126, g = p3 ? 0.691739 : 0.7152;
+    for (i = 0, p = 0; i < lum.length; i++, p += 4)
+      lum[i] = r * LIN8[d[p]] + g * LIN8[d[p + 1]] + (1 - r - g) * LIN8[d[p + 2]];
+    var scale = Math.max(w, h), avg = blur3(lum, w, h, Math.max(2, Math.round(scale * 0.025)));
+    var mask = new Float32Array(lum.length);
+    for (i = 0; i < mask.length; i++)
+      mask[i] = smooth(0.44, 0.88, lum[i]) * smooth(0.06, 0.35, lum[i] - avg[i]);
+    var rim = blur3(mask, w, h, Math.max(1, Math.round(scale * 0.004)));
+    var halo = blur3(mask, w, h, Math.max(2, Math.round(scale * 0.015)));
+    for (i = 0, p = 0; i < lum.length; i++, p += 4) {
+      var v = clamp01(1.9 * rim[i] + 0.85 * halo[i]) * (1 - smooth(0.2, 0.90, lum[i]));
+      d[p] = 255 * v; d[p + 1] = 67 * v; d[p + 2] = 26 * v;
+    }
+  }
   function drawGlow(g, c, w, h, amount, type, space) {
     var f = Math.max(1, Math.max(w, h) / 420);
     var sw = Math.max(8, Math.round(w / f)), sh = Math.max(8, Math.round(h / f));
-    var t = makeCanvas(sw, sh), tg = ctx2d(t, space), red = type === 'red';
+    var t = makeCanvas(sw, sh), tg = ctx2d(t, space), local = type === 'edgeRed', red = local || type === 'red';
     tg.imageSmoothingEnabled = true;
     tg.imageSmoothingQuality = 'high';
     tg.drawImage(c, 0, 0, sw, sh);
-    var id = tg.getImageData(0, 0, sw, sh), d = id.data;
-    for (var i = 0; i < d.length; i += 4) {
+    var id = tg.getImageData(0,0,sw,sh,{colorSpace:space||'srgb'}), d = id.data;
+    if (local) localRedHalo(d, sw, sh, space);
+    else for (var i = 0; i < d.length; i += 4) {
       var L = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
       var k = (L - 0.6) / 0.35;
       k = k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
@@ -1580,9 +1672,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       else { d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; }
     }
     var rad = Math.max(2, Math.round(Math.min(sw, sh) * (red ? 0.018 : 0.035)));
-    if (window.StackBlur && window.StackBlur.imageDataRGB) window.StackBlur.imageDataRGB(id, 0, 0, sw, sh, rad);
+    if (!local && window.StackBlur && window.StackBlur.imageDataRGB) window.StackBlur.imageDataRGB(id, 0, 0, sw, sh, rad);
     tg.putImageData(id, 0, 0);
-    if (!(window.StackBlur && window.StackBlur.imageDataRGB)) softBlurFallback(t, tg);
+    if (!local && !(window.StackBlur && window.StackBlur.imageDataRGB)) softBlurFallback(t, tg);
     g.save();
     g.globalCompositeOperation = 'screen';
     g.globalAlpha = Math.min(1, amount / 100 * (red ? 1.1 : 0.85));
@@ -1617,36 +1709,119 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     g.fillRect(0, 0, w, h);
     g.restore();
   }
-  var noiseTiles = {};
-  function noiseTile(chroma) {
-    var key = chroma ? 'c' : 'm';
-    if (noiseTiles[key]) return noiseTiles[key];
-    var n = 192, c = makeCanvas(n, n), g = c.getContext('2d'), id = g.createImageData(n, n), d = id.data;
-    for (var i = 0; i < d.length; i += 4) {
-      var l = (Math.random() + Math.random() + Math.random() - 1.5) * 90;
-      if (chroma) {
-        d[i] = 128 + l * 0.6 + (Math.random() - 0.5) * 120;
-        d[i + 1] = 128 + l * 0.6 + (Math.random() - 0.5) * 120;
-        d[i + 2] = 128 + l * 0.6 + (Math.random() - 0.5) * 120;
-      } else {
-        d[i] = d[i + 1] = d[i + 2] = 128 + l;
-      }
-      d[i + 3] = 255;
+  // Scene statistics are measured once per photo, before any look or frame.
+  function readScene(src){
+    var c=scaledCopy(src,96,72,'srgb'), d=c.getContext('2d').getImageData(0,0,96,72).data;
+    releaseCanvas(c);
+    var sum=0,lights=0,shadows=0,hot=0,sat=0;
+    for(var i=0;i<d.length;i+=4){
+      var r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,y=.2126*r+.7152*g+.0722*b;
+      sum+=y;lights+=smooth(.73,.95,y);shadows+=1-smooth(.07,.25,y);
+      hot+=Math.max(r,g,b)>.97?1:0;sat+=Math.max(r,g,b)-Math.min(r,g,b);
     }
-    g.putImageData(id, 0, 0);
-    noiseTiles[key] = c;
-    return c;
+    var n=d.length/4;
+    return {y:sum/n,bright:lights/n,dark:shadows/n,sat:sat/n,hot:hot/n};
   }
-  function drawGrain(g, w, h, amount, size, chroma) {
-    var cell = Math.max(0.5, size * Math.max(w, h) / 2600);
-    g.save();
-    g.globalCompositeOperation = 'overlay';
-    g.globalAlpha = Math.min(1, amount / 100 * 0.6);
-    g.imageSmoothingEnabled = cell > 1.2;
-    g.scale(cell, cell);
-    g.fillStyle = g.createPattern(noiseTile(chroma), 'repeat');
-    g.fillRect(0, 0, w / cell + 1, h / cell + 1);
-    g.restore();
+  function sceneName(m){
+    if(!m)return '';
+    if(m.dark>.23&&m.bright>.12)return '高反差';
+    if(m.y<.32)return '低光';
+    if(m.bright>.24)return '明亮';
+    if(m.sat>.28)return '高彩度';
+    return '一般光線';
+  }
+  function sceneKey(s) {
+    return s.scene ? Object.values(s.scene).map(function(v){return Math.round(v*10000);}).join('.') : '';
+  }
+  function gamutFn(fn,space){
+    if(!fn||space!=='display-p3')return fn;
+    // Keep out-of-sRGB residuals instead of clipping P3 into an sRGB canvas.
+    return function(c){
+      var v=mul3(P3_TO_SRGB,[toLin(c[0]),toLin(c[1]),toLin(c[2])]);
+      var scene=[toGam(clamp01(v[0])),toGam(clamp01(v[1])),toGam(clamp01(v[2]))];
+      fn(scene);
+      for(var m=0;m<3;m++)scene[m]=toLin(scene[m])+v[m]-clamp01(v[m]);
+      var converted=mul3(SRGB_TO_P3,scene);
+      for(m=0;m<3;m++)c[m]=clamp01(toGam(converted[m]));
+      return c;
+    };
+  }
+  function profileFn(p,s,space) {
+    var f=s.flt,fn=buildColorFn(p.color),m=s.scene,strength=(f.adapt||0)/100;
+    // Artistic toe and shoulder settings for individual looks, not measured sensitometry.
+    var stock=({portra:[.023,.35,.67],gold:[.014,.26,.56],cinestill:[.018,.45,.48],
+      nighthalo:[.025,.40,.61],cneg:[.010,.25,.43],grneg:[.021,.29,.42],
+      trix:[.005,.22,.32],expired:[.032,.33,.52],jfilm:[.027,.34,.50]})[f.preset];
+    var mono=['trix','m3','bwwarm'].indexOf(f.preset)>=0;
+    if(!m||!strength)return mono?fn:gamutFn(fn,space);
+    var night=smooth(.35,.68,1-m.y), highlights=smooth(.04,.38,m.bright+m.hot*.65);
+    var rich=smooth(.12,.33,m.sat), film=['gold','portra','cinestill','nighthalo','cneg','grneg'].includes(f.preset);
+    return gamutFn(function(c) {
+      var r=c[0],g=c[1],b=c[2], y=.2126*r+.7152*g+.0722*b;
+      if(stock){
+        var lr=toLin(r),lg=toLin(g),lb=toLin(b),Y=.2126*lr+.7152*lg+.0722*lb;
+        var shoulder=stock[1],roll=Math.max(0,Y-shoulder);
+        var mapped=Y-roll+roll/(1+stock[2]*roll/(1-shoulder));
+        var mult=Y>1e-6?1+strength*(mapped/Y-1):1;
+        var toe=stock[0]*strength*(1-smooth(.01,.18,Y));
+        c[0]=clamp01(toGam(lr*mult)+toe);
+        c[1]=clamp01(toGam(lg*mult)+toe);
+        c[2]=clamp01(toGam(lb*mult)+toe);
+      }
+      fn(c);
+      var skin=skinWeight(r,g,b),blue=smooth(.025,.23,b-r)*smooth(-.03,.16,b-g);
+      var green=smooth(.02,.17,g-Math.max(r,b)),peak=Math.max(c[0],c[1],c[2]);
+      var limit=smooth(.86,1,peak)*(.35+.25*highlights);
+      var protect=mono?0:strength*Math.min(.78,skin*.52+blue*.27+green*.20+limit+.14*rich);
+      var l=.2126*c[0]+.7152*c[1]+.0722*c[2];
+      var shift=strength*(night*.075*smooth(.025,.19,y)*(1-smooth(.25,.65,y))
+        -highlights*.06*smooth(.54,.91,l)*(1-smooth(.91,1,l)));
+      var chroma=1-strength*(.18*rich+.13*highlights*smooth(.65,1,l)+.18*night*(1-smooth(.02,.32,l)));
+      if(film)chroma*=1-.12*strength*smooth(.72,1,l);
+      for(var i=0;i<3;i++){
+        var orig=i===0?r:i===1?g:b;
+        var v=l+(c[i]-l)*chroma+shift;
+        c[i]=clamp01(v+(orig-v)*protect);
+      }
+      return c;
+    },mono?'srgb':space);
+  }
+  function lookEffects(s) {
+    var f=s.flt, k=f.preset==='none'?1:f.amount/100;
+    if(k===1)return f;
+    var fx=Object.assign({},f);
+    FX_KEYS.forEach(function(key){fx[key]*=k;});
+    if(fx.stampAuto && k===0)fx.stamp=false;
+    return fx;
+  }
+  // Coordinate-based noise, identical on repeated exports, without a tiled texture.
+  function grainHash(x,y) {
+    var v=Math.imul(x+517,0x1f123bb5)^Math.imul(y+223,0x5f356495);
+    v=Math.imul(v^(v>>>16),0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f3b);
+    return (v^(v>>>16))>>>0;
+  }
+  function drawGrain(g,w,h,amount,size,chroma,space){
+    var unit=Math.max(1,size*Math.max(w,h)/2950), amp=amount*.68;
+    var xx=new Int32Array(w),xf=new Float32Array(w);
+    for(var x=0;x<w;x++){xx[x]=Math.floor(x/unit);xf[x]=x/unit-xx[x];}
+    var wrow=xx[w-1]+2, rows=[new Float32Array(wrow),new Float32Array(wrow)],last=-2;
+    function fill(a,y){for(var x=0;x<wrow;x++){var n=grainHash(x,y);a[x]=((n&255)+(n>>>8&255)+(n>>>16&255)-382.5)/255;}}
+    for(var y0=0;y0<h;y0+=160){
+      var rh=Math.min(160,h-y0),id=g.getImageData(0,y0,w,rh,{colorSpace:space||'srgb'}),d=id.data;
+      for(var y=y0,j=0;y<y0+rh;y++){
+        var yy=Math.floor(y/unit),fy=y/unit-yy;
+        if(yy!==last){var a=rows[0];rows[0]=rows[1];rows[1]=a;if(last!==yy-1)fill(rows[0],yy);fill(rows[1],yy+1);last=yy;}
+        for(x=0;x<w;x++,j+=4){
+          var i=xx[x],t=xf[x],v0=rows[0][i]+(rows[0][i+1]-rows[0][i])*t,v1=rows[1][i]+(rows[1][i+1]-rows[1][i])*t;
+          var l=(d[j]*.213+d[j+1]*.715+d[j+2]*.072)/255;
+          var scale=amp*(.18+3.28*l*(1-l)),m=(v0+(v1-v0)*fy)*scale;
+          var c=chroma?grainHash(i+998,yy):0;
+          d[j]+=m+(chroma?((c&255)/255-.5)*scale:0);
+          d[j+1]+=m;d[j+2]+=m+(chroma?((c>>>8&255)/255-.5)*scale:0);
+        }
+      }
+      g.putImageData(id,0,y0);
+    }
   }
   var SEG7 = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg' };
   function stampText(vals) {
@@ -1885,18 +2060,20 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     for (i = 0; i < m; i++) H0[i] = smooth(0.72, 0.97, gr.Y[i]) * smooth(0.05, 0.25, gr.Y[i] - Ym[i]);
     var H1 = blur3(H0, sw, sh, Math.max(1, Math.round(L * 0.006))), H2 = blur3(H0, sw, sh, Math.max(2, Math.round(L * 0.02))), H = new Float32Array(m);
     for (i = 0; i < m; i++) H[i] = Math.min(1, 2.5 * H1[i] + 1.8 * H2[i]);
-    var src = new Uint8ClampedArray(d), row = w * 4, gw = gridRows([H], sw, sh, w, h), ux = gw.ux, rH = gw.rows[0];
+    var row = w * 4, prev=new Uint8ClampedArray(row),cur=new Uint8ClampedArray(row), gw = gridRows([H], sw, sh, w, h), ux = gw.ux, rH = gw.rows[0];
     var ks = a * 0.3, kh = a * 0.85, lift = a * 0.012, c3 = [0, 0, 0];
     for (y = 0; y < h; y++) {
       gw.at(y);
-      var up = y > 0 ? -row : 0, dn = y < h - 1 ? row : 0;
+      var swap=prev;prev=cur;cur=swap;cur.set(d.subarray(y*row,(y+1)*row));
+      if(!y)prev.set(cur);
+      var dn=y+1<h?d.subarray((y+1)*row,(y+2)*row):cur;
       for (x = 0, i = y * row; x < w; x++, i += 4) {
         var lf = x > 0 ? -4 : 0, rt = x < w - 1 ? 4 : 0;
         for (var ch = 0; ch < 3; ch++) {
-          var j = i + ch;
-          c3[ch] = (src[j + up + lf] + src[j + up] + src[j + up + rt] + src[j + lf] + src[j] + src[j + rt] + src[j + dn + lf] + src[j + dn] + src[j + dn + rt]) / 2295;
+          var j=x*4+ch;
+          c3[ch]=(prev[j+lf]+prev[j]+prev[j+rt]+cur[j+lf]+cur[j]+cur[j+rt]+dn[j+lf]+dn[j]+dn[j+rt])/2295;
         }
-        var r = src[i] / 255, g = src[i + 1] / 255, b = src[i + 2] / 255;
+        var r=d[i]/255, g=d[i+1]/255, b=d[i+2]/255;
         r += (c3[0] - r) * ks; g += (c3[1] - g) * ks; b += (c3[2] - b) * ks;
         var yv = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         if (yv > 0.7) { var kq = (yv - a * 0.22 * smooth(0.7, 1, yv) * (yv - 0.7)) / yv; r *= kq; g *= kq; b *= kq; }
@@ -1915,30 +2092,31 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (tex === 'glow') glowData(d, w, h, a, space);
     else if (tex === 'film') filmData(d, w, h, a, space);
   }
-  function applyFilter(c, g, w, h, s, vals, space, N, fix) {
-    var f = s.flt, fx = (PRESETS[f.preset] || PRESETS.none).fx || {};
-    var lut = getLUT(s, N), doFix = fixActive(fix), doStyle = styleActive(s);
+  function applyFilter(c, g, w, h, s, vals, space, N, fix, scope) {
+    var f = lookEffects(s), fx = (PRESETS[f.preset] || PRESETS.none).fx || {};
+    var lut = getLUT(s, N, space), doFix = fixActive(fix), doStyle = styleActive(s);
     if (lut || f.sharpen > 0 || doFix || doStyle) {
-      var id = g.getImageData(0, 0, w, h);
-      if (doFix) fixData(id.data, w, h, fix, space);
+      var id = g.getImageData(0,0,w,h,{colorSpace:space||'srgb'});
+      if (doFix) fixData(id.data, w, h, fix, space, false, scope);
       if (doStyle) styleData(id.data, w, h, s, space, N);
       if (lut) applyLUT(id.data, lut, N);
       if (f.sharpen > 0) sharpenData(id.data, w, h, f.sharpen / 100 * 0.6);
       g.putImageData(id, 0, 0);
     }
-    if (f.glow > 0) drawGlow(g, c, w, h, f.glow, fx.glowType || 'white', space);
+    var overlap=textureActive(s)&&(s.sty.tex==='film'||s.sty.tex==='glow')?s.sty.texAmt/100:0;
+    if(f.glow>0)drawGlow(g,c,w,h,f.glow*(1-.78*overlap),fx.glowType||'white',space);
     if (f.leak > 0) drawLeak(g, w, h, f.leak);
     if (f.vignette > 0) drawVignette(g, w, h, f.vignette);
     if (f.stamp) drawStamp(g, w, h, s, vals);
-    if (f.grain > 0) drawGrain(g, w, h, f.grain, fx.grainSize || 1.2, !!fx.chroma);
-    if (grainOn(s)) drawGrain(g, w, h, s.sty.grainAmt, 1, false);
+    var grain = Math.max(f.grain || 0, grainOn(s) ? s.sty.grainAmt : 0);
+    if (grain) drawGrain(g,w,h,grain,f.grain ? fx.grainSize || 1.2 : 1,!!(f.grain && fx.chroma),space);
   }
   // Two preview results are kept, so holding 看原圖 and letting go does not redo the repair.
   var photoCache = [];
   function clearPhotoCache() { photoCache.forEach(function (e) { releaseCanvas(e.canvas); }); photoCache = []; }
   // own: src is a canvas of exactly pw × ph that the caller made for this, so it is processed in place.
   function filteredPhoto(src, pw, ph, s, vals, opt, own) {
-    var key = opt.cacheKey ? opt.cacheKey + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') + '|' + fixSig(opt.fix) : '';
+    var key = opt.cacheKey ? opt.cacheKey + '|' + opt.space + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') + '|' + fixSig(opt.fix) : '';
     if (key) for (var j = 0; j < photoCache.length; j++) if (photoCache[j].key === key) return photoCache[j].canvas;
     var c, g;
     if (own && !key && src.width === pw && src.height === ph) { c = src; g = ctx2d(c, opt.space); }
@@ -1949,7 +2127,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       g.drawImage(src, 0, 0, pw, ph);
       if (opt.releaseSource && isImgEl(src)) opt.releaseSource();
     }
-    applyFilter(c, g, pw, ph, s, vals, opt.space, opt.cacheKey ? 25 : 33, opt.fix);
+    applyFilter(c, g, pw, ph, s, vals, opt.space, 33, opt.fix, opt.cacheKey ? opt.cacheKey + '|' + opt.space : '');
     if (key) {
       photoCache.unshift({ key: key, canvas: c });
       while (photoCache.length > 2) releaseCanvas(photoCache.pop().canvas);
@@ -2007,7 +2185,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     photos = [{
       id: ++uid, name: '', sample: true, file: null, w: 1600, h: 1200, rawModel: '', hasExif: true, ov: {},
       exif: { make: 'Apple', model: 'iPhone 15 Pro Max', f: 'F1.78', iso: 'ISO 80', ss: '1/120s', fl: '24mm', lens: 'iPhone 15 Pro Max back triple camera 6.765mm f/1.78', date: '2026.11.21', time: '17:42' },
-      thumb: makeThumb(sampleCanvas, 180), s: startSettings(true)
+      thumb: makeThumb(sampleCanvas, 180), scene:readScene(sampleCanvas), s: startSettings(true)
     }];
     currentId = photos[0].id;
     currentPrev = sampleCanvas;
@@ -2071,7 +2249,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function drawBlurBg(ctx, bgSrc, fullSrc, w, h, s, opt) {
     var R = s.blur / 100 * 0.07 * Math.min(w, h);
-    var bgLut = s.flt && s.flt.bg ? getLUT(s, 17) : null, bgFix = fixActive(opt.fix);
+    var bgLut = s.flt && s.flt.bg ? getLUT(s, 17, opt.space) : null, bgFix = fixActive(opt.fix);
     var styLut = s.sty && s.sty.bg ? getStyleLUT(s, 17, opt.space) : null;
     var src = R < 1 ? fullSrc : bgSrc;
     var d0 = dims(src);
@@ -2083,7 +2261,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (R < 1 && !bgLut && !bgFix && !styLut) { ctx.drawImage(src, dx, dy, dw, dh); if (sharp) releaseCanvas(sharp); return; }
     var f = Math.max(1, R / 10);
     var sw = Math.max(4, Math.round(w / f)), sh = Math.max(4, Math.round(h / f));
-    var key = opt.cacheKey ? opt.cacheKey + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + (styLut ? styleColorSig(s) : '') + '|' + fixSig(opt.fix) : '';
+    var key = opt.cacheKey ? opt.cacheKey + '|' + opt.space + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + (styLut ? styleColorSig(s) : '') + '|' + fixSig(opt.fix) : '';
     var small = key ? blurCache.get(key) : null;
     if (!small) {
       small = makeCanvas(sw, sh);
@@ -2095,7 +2273,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var r = Math.max(1, Math.min(200, Math.round(R / f)));
       var canBlur = !!(window.StackBlur && window.StackBlur.imageDataRGB);
       if (bgLut || bgFix || styLut || (canBlur && R >= 1)) {
-        var id = g.getImageData(0, 0, sw, sh);
+        var id = g.getImageData(0,0,sw,sh,{colorSpace:opt.space||'srgb'});
         if (bgFix) fixData(id.data, sw, sh, opt.fix, opt.space, true);
         if (styLut) applyLUT(id.data, styLut, 17);
         if (bgLut) applyLUT(id.data, bgLut, 17);
@@ -2513,11 +2691,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function drawFrame(canvas, src, bgSrc, s, long, vals, opt) {
     opt = opt || {};
     var sd = dims(src);
+    if(opt.scene)s=Object.assign({},s,{scene:opt.scene});
     var L = frameLayout(sd.w, sd.h, s), st = L.style;
     var O = outSize(L, long);
     canvas.width = O.w;
     canvas.height = O.h;
     var ctx = ctx2d(canvas, opt.space);
+    if(!ctx||(!opt.cacheKey && O.w*O.h>SAFE_AREA && !canvasWorks(ctx,O.w,O.h)))throw new Error('Canvas memory');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -2573,14 +2753,21 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       pathRound(ctx, P.x - 8, P.y - 8, P.w + 16, P.h + 16, 9);
       ctx.fill();
     }
-    // The photo covers whole output pixels and is drawn 1:1 there, so it is resized once, sharply, and not again.
-    var x0 = Math.floor(P.x * k + 1e-6), y0 = Math.floor(P.y * k + 1e-6);
-    var pw = Math.max(1, Math.min(O.w, Math.ceil((P.x + P.w) * k - 1e-6)) - x0), ph = Math.max(1, Math.min(O.h, Math.ceil((P.y + P.h) * k - 1e-6)) - y0);
-    // At the photo's own size (原圖), it is copied exactly 1:1, so not one pixel is resampled.
-    if (Math.abs(pw - sd.w) <= 2 && Math.abs(ph - sd.h) <= 2 && x0 + sd.w <= O.w && y0 + sd.h <= O.h) { pw = sd.w; ph = sd.h; }
+    var rect=photoRect(sd,L,O),x0=rect.x,y0=rect.y,pw=rect.w,ph=rect.h;
     var base = isImgEl(src) && (pw < sd.w || ph < sd.h) ? scaledCopy(src, pw, ph, opt.space) : src;
     // Big exports: the decoded original goes as soon as its pixels are copied (opt.releaseSource, from exportPhoto).
     if (base !== src && opt.releaseSource) opt.releaseSource();
+    // With no frame the output itself is the working surface, saving a second large canvas.
+    if(st==='none'&&!opt.cacheKey){
+      ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0,O.w,O.h);
+      if(opt.releaseSource)opt.releaseSource();
+      if(base!==src)releaseCanvas(base);
+      if(filterActive(s)||fixActive(opt.fix))applyFilter(canvas,ctx,O.w,O.h,s,vals,opt.space,33,opt.fix,'');
+      ctx.setTransform(k,0,0,k,0,0);drawWatermark(ctx,s,L,vals);
+      ctx.setTransform(1,0,0,1,0,0);
+      O.photo={x:0,y:0,w:O.w,h:O.h};
+      return O;
+    }
     var photoImg = base;
     if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(base, pw, ph, s, vals, opt, base !== src);
     ctx.save();
@@ -2627,7 +2814,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
 
   /* ---------- preview rendering ---------- */
-  var rq = false, gen = 0, compareOrig = false;
+  var rq = false, gen = 0, compareOrig = false, rawView = false;
   function requestRender() {
     if (rq) return;
     rq = true;
@@ -2650,12 +2837,19 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var p = currentPhoto();
     if (!p || !currentPrev) return Promise.resolve();
     return ensureFonts(S).then(function () {
-      if (my !== gen) return;
+      if (my !== gen || p!==currentPhoto()) return;
       try {
-        var sd = dims(currentPrev), fit = previewFit(frameLayout(sd.w, sd.h, S));
-        drawFrame(previewCanvas, currentPrev, currentPrev, S, fit ? fit.long : 1200, valsFor(p), { space: WORK_SPACE, cacheKey: 'p' + p.id, fix: compareOrig ? null : p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 });
+        var sd=dims(currentPrev), settings=rawView?startSettings(false):S;
+        var fit=previewFit(frameLayout(sd.w,sd.h,settings)),long=fit?fit.long:1200;
+        var fix=previewFix(p,currentPrev,long),space=outSpace();
+        var target=space===WORK_SPACE?previewCanvas:makeCanvas(1,1);
+        try {
+          drawFrame(target,currentPrev,currentPrev,settings,long,valsFor(p),{space:space,cacheKey:'p'+p.id,scene:p.scene,fix:rawView||compareOrig?null:fix,index:photos.indexOf(p),mp:p.w*p.h/1e6});
+          if(target!==previewCanvas){previewCanvas.width=target.width;previewCanvas.height=target.height;ctx2d(previewCanvas,WORK_SPACE).drawImage(target,0,0);}
+        } finally {if(target!==previewCanvas)releaseCanvas(target);}
         previewCanvas.style.width = fit ? fit.w + 'px' : '';
         previewCanvas.style.height = fit ? fit.h + 'px' : '';
+        if(tool)renderMask();
       } catch (e) { console.error(e); }
     });
   }
@@ -2728,6 +2922,24 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     }
     t.fill(0, at, end);
   }
+  // Erase standard IFD1 JPEG payloads before unlinking the old thumbnail.
+  // Keep EXIF offsets stable for vendor-specific MakerNotes. This is not a metadata scrubber.
+  function eraseIfd1Jpeg(t, at, le) {
+    if (!at || at + 2 > t.length) return;
+    var n = rd16(t, at, le), end = at + 2 + n * 12 + 4;
+    if (end > t.length) return;
+    var off = 0, len = 0;
+    for (var i = 0; i < n; i++) {
+      var e = at + 2 + 12 * i, tag = rd16(t, e, le);
+      if (rd16(t, e + 2, le) !== 4 || rd32(t, e + 4, le) !== 1) continue;
+      if (tag === 0x0201) off = rd32(t, e + 8, le);
+      if (tag === 0x0202) len = rd32(t, e + 8, le);
+    }
+    if (off >= 8 && len >= 4 && off + len <= t.length && (off >= end || off + len <= at)
+        && t[off] === 0xff && t[off + 1] === 0xd8 && t[off + len - 2] === 0xff && t[off + len - 1] === 0xd9) {
+      t.fill(0, off, off + len);
+    }
+  }
   // A copy of the EXIF block for the export: upright, the export's size, no old thumbnail, location kept or removed.
   function exifForExport(src, w, h, keepGps) {
     var t = src.slice(), le = t[0] === 0x49, o = rd32(t, 4, le), n = rd16(t, o, le), exifAt = 0, gpsI = -1, gpsAt = 0, i;
@@ -2738,6 +2950,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       else if (tag === 0x8769) exifAt = rd32(t, e + 8, le);
       else if (tag === 0x8825) { gpsI = i; gpsAt = rd32(t, e + 8, le); }
     }
+    eraseIfd1Jpeg(t, rd32(t, o + 2 + 12 * n, le), le);
     wr32(t, o + 2 + 12 * n, 0, le);
     if (exifAt && exifAt + 2 <= t.length) {
       var m = rd16(t, exifAt, le);
@@ -2801,6 +3014,17 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         return jpegMeta(file, h);
       }
       if (hasStr(h, 4, 'ftyp')) return heifMeta(file, h);
+      if (h[0]===137 && hasStr(h,1,'PNG')) {
+        for(var at=8;at+12<=h.length;){
+          var size=rd32(h,at,false);
+          if(at+12+size>h.length)break;
+          if(hasStr(h,at+4,'eXIf')){
+            var t=h.slice(at+8,at+8+size),facts=tiffFacts(t);
+            if(facts.ok)return {exif:t,orient:facts.orient,gps:facts.gps,sw:0,sh:0,iso:null,gainmaps:[]};
+          }
+          at+=12+size;
+        }
+      }
       return null;
     }).catch(function (e) { console.warn(e); return null; });
   }
@@ -3133,21 +3357,30 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return joinBytes([png.subarray(0, p), len, typed, crc, png.subarray(p)]);
   }
   // What can go into this photo's export, for the photo tab and the result sheet.
+  function hdrAllowed(p) {
+    var s=p.s || S,o=PREFS.out;
+    if(!o.hdr)return false;
+    if(o.editedHDR)return true;
+    return !(filterActive(s)||fixActive(p.fix)||s.wm.on||frameStyle(s)==='ccd');
+  }
   function keepList(p, png) {
     var m = p.meta, o = PREFS.out, out = [];
     if (!m) return out;
     if (o.exif && m.exif) { out.push('拍攝資訊'); if (o.gps && m.gps) out.push('位置'); }
-    if (o.hdr && !png && m.gainmaps.some(function (g) { return g.kind !== 'apple' || (o.exif && m.exif); })) out.push('HDR');
+    if (hdrAllowed(p) && !png && m.gainmaps.some(function (g) { return g.kind !== 'apple' || (o.exif && m.exif); })) out.push('HDR');
     return out;
   }
   function keepNote(p) {
+    if(!p)return '';
     var m = p.meta, o = PREFS.out, png = o.format === 'png', list = keepList(p, png), notes = [];
+    if(m&&m.heif&&!m.exif)return '這張是 HEIC，無可用拍攝資訊，網頁版會輸出 SDR。';
     if (!m || (!m.exif && !m.gainmaps.length)) return '這張沒有拍攝資訊或 HDR 可以存進輸出的檔案。';
     var s = list.length ? '輸出的檔案會帶上：' + list.join('、') + '。' : '輸出的檔案不會帶拍攝資訊（在「輸出」裡關掉了）。';
     if (o.exif && o.gps && m.exif && !m.gps) notes.push(IS_ANDROID
       ? '這張沒有位置。Android 挑照片時，系統通常會先把位置拿掉，所以這裡帶不出位置。'
       : '這張沒有位置。如果原照片有地點，重新挑一次這張，挑的時候點畫面上的「選項」，確認「位置」是打開的。');
     if (o.hdr && !m.gainmaps.length) notes.push(m.heif ? '這張是 HEIC 檔，裡面的 HDR 在網頁裡讀不出來。' : '這張沒有 HDR 資訊。');
+    if(o.hdr&&!png&&m.gainmaps.length&&!hdrAllowed(p))notes.push('修圖後會輸出 SDR，避免舊的 HDR 增益圖改變亮度。');
     if (o.hdr && png && m.gainmaps.length) notes.push('PNG 存不了 HDR，要保留請用 JPG。');
     return s + notes.join('');
   }
@@ -3157,9 +3390,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return blob.arrayBuffer().then(function (ab) {
       var main = new Uint8Array(ab), kept = [];
       var exif = o.exif && m.exif ? exifForExport(m.exif, pl.w, pl.h, o.gps) : null;
+      if(!png && exif && exif.length+8>65535)exif=null;
       if (exif) { kept.push('拍攝資訊'); if (o.gps && m.gps) kept.push('位置'); }
       if (png) return { blob: exif ? new Blob([pngWithExif(main, exif)], { type: 'image/png' }) : blob, kept: kept };
-      var todo = o.hdr ? m.gainmaps.filter(function (g) { return g.kind !== 'apple' || exif; }) : [];
+      var todo = hdrAllowed(p) ? m.gainmaps.filter(function (g) { return g.kind !== 'apple' || exif; }) : [];
       return Promise.all(todo.map(function (g) { return gainmapFor(p, g, pl, todo.length + 1); })).then(function (gains) {
         gains = gains.filter(Boolean);
         if (gains.length) kept.push('HDR');
@@ -3181,14 +3415,14 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var k = Math.min(1, PREV_LONG / Math.max(dd.w, dd.h));
       var c = scaledCopy(d.img, Math.max(1, Math.round(dd.w * k)), Math.max(1, Math.round(dd.h * k)), WORK_SPACE);
       dropImg(d);
-      var thumb = makeThumb(c, 180);
+      var thumb = makeThumb(c, 180), scene=readScene(c);
       return canvasToBlob(c, 'image/jpeg', 0.95).then(function (blob) {
         releaseCanvas(c);
         return {
           id: ++uid, name: file.name || '', file: file, sample: false, w: dd.w, h: dd.h,
           rawModel: String(exifRaw.Model || '').trim(),
           hasExif: !!(exifRaw.FNumber || exifRaw.ExposureTime || exifRaw.ISO || exifRaw.Model),
-          exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb, dzr: Number(exifRaw.DigitalZoomRatio) || 0,
+          exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb, scene:scene, dzr: Number(exifRaw.DigitalZoomRatio) || 0,
           s: startSettings(false), meta: meta
         };
       });
@@ -3201,7 +3435,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     photos.forEach(function (x) { if (x.id === id) p = x; });
     if (!p) return Promise.resolve();
     setWbPick(null);
-    pendingId = id;
+    setTool('');stopZoomPreview();pendingId = id;
     var getPrev = p.sample ? Promise.resolve(sampleCanvas) : bitmapFromBlob(p.previewBlob);
     return getPrev.then(function (prev) {
       if (pendingId !== id || photos.indexOf(p) < 0) { if (prev !== sampleCanvas) closeBitmap(prev); return; }
@@ -3292,8 +3526,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
             });
           });
         })).then(function (files) {
-          // Clear this share and anything left over from earlier ones.
-          reqs.forEach(function (r) { box.delete(r); });
+          // Preserve other recently queued shares, even across open tabs.
+          var now=Date.now();
+          reqs.forEach(function(r) {
+            var m=/\/shared\/([a-z0-9]+)\//.exec(r.url);
+            if(r.url.indexOf(mark)>=0 || (m && now-parseInt(m[1],36)>86400000))box.delete(r);
+          });
           if (!files.length) { toast('分享進來的照片沒收到，可以改用「選照片」加入'); return; }
           return addFiles(files);
         });
@@ -3310,7 +3548,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     setCurrent(next.id);
   }
   // Each photo is drawn with its own settings, straight from the original file.
-  function exportPhoto(p) {
+  function exportPhoto(p,task) {
     var space = outSpace(), s = p.s || S;
     var d = null, bg = null;
     var getSrc = p.sample ? Promise.resolve(null) : decodeBlob(p.file);
@@ -3318,19 +3556,30 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       d = dd;
       return zrOn(p.fix) ? zrReady() : null;
     }).then(function () {
-      return p.sample ? sampleCanvas : bitmapFromBlob(p.previewBlob);
+      return frameStyle(s)==='blur' && s.bg!=='solid' ? (p.sample ? sampleCanvas : bitmapFromBlob(p.previewBlob)) : null;
     }).then(function (b) {
       bg = b;
       return ensureFonts(s);
-    }).then(function () {
+    }).then(async function () {
       var src = p.sample ? sampleCanvas : d.img;
       var c = makeCanvas(1, 1);
       ctx2d(c, space);
       // The decoded original is let go as soon as its pixels are in place, and in any case before encoding.
       var release = function () { if (d) { dropImg(d); d = null; } };
       var O;
-      zrNow = true;
-      try { O = drawFrame(c, src, bg, s, outLong(p), valsFor(p), { space: space, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6, releaseSource: release }); } finally { zrNow = false; }
+      var fix=p.fix, long=outLong(p), cancelled=function(){return !!task&&!sheetOpen;};
+      try {
+        if(cancelled())throw new DOMException('Stopped','AbortError');
+        if(zrOn(fix)){
+          var r=outputRect(src,s,long);
+          var plane=await detailPlane(src,r.w,r.h,repairScale(fix,r.w,r.h),cancelled,function(i,n){
+            if(task && sheetOpen)$('#resProgress').textContent=task+' · AI 分塊 '+i+' / '+n;
+          },fix.roi);
+          fix=Object.assign({},fix,{_sr:plane});
+        }
+        if(cancelled())throw new DOMException('Stopped','AbortError');
+        O=drawFrame(c,src,bg,s,long,valsFor(p),{space:space,fix:fix,scene:p.scene,index:photos.indexOf(p),mp:p.w*p.h/1e6,releaseSource:release});
+      }catch(e){releaseCanvas(c);throw e;}
       release();
       if (bg && bg !== sampleCanvas) { closeBitmap(bg); bg = null; }
       var png = PREFS.out.format === 'png';
@@ -3496,9 +3745,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function changed(path) {
     if (path) afterChange(path);
+    if(path==='flt.adapt'){clearTimeout(thumbsSoon);thumbsSoon=setTimeout(refreshFilterThumbs,220);}
     saveSoon(); refreshVisibility(); requestRender(); updateSizeHint();
     if (path && /^aliases/.test(path)) updateReadout();
-    if (path && /^out\.(exif|gps|hdr|format)$/.test(path)) buildPhotoPanel();
+    if (path && /^out\.(exif|gps|hdr|editedHDR|format)$/.test(path)) buildPhotoPanel();
     if (!$('#panel-layout').hidden) frameThumbsSoon();
   }
   function idOf(path) { return 'c-' + path.replace(/\./g, '-'); }
@@ -3673,7 +3923,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var others = p.sample ? [] : photos.filter(function (x) { return !x.sample && x !== p; });
     var multi = others.length ? el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '多張照片' })),
-      el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、文字、浮水印和畫框都會照這張，拍攝參數還是各自的。' }),
+      el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、文字、浮水印和畫框都會照這張，各自保留拍攝參數、放大修復、手震、眩光及反光選區。' }),
       el('div', { class: 'btnrow' }, el('button', { type: 'button', class: 'btn small', onclick: applyToOthers }, '把這張的調整套用到其他 ' + others.length + ' 張'))) : null;
     panel.replaceChildren.apply(panel, [head, info, multi].filter(Boolean));
   }
@@ -3684,7 +3934,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var others = photos.filter(function (x) { return !x.sample && x !== p; });
     if (!others.length) return;
     var snap = others.map(function (x) { return [x, x.s, x.fix]; });
-    others.forEach(function (x) { x.s = linkPrefs(clone(p.s)); x.fix = p.fix ? clone(p.fix) : null; });
+    others.forEach(function (x) { x.s = linkPrefs(clone(p.s)); copySharedFix(p, x); });
     toastUndo('已把這張的調整套用到其他 ' + others.length + ' 張', function () {
       snap.forEach(function (e) { e[0].s = e[1]; e[0].fix = e[2]; });
       var cp = currentPhoto();
@@ -3696,11 +3946,14 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   /* ---------- 修復: repair settings belong to each photo ---------- */
   function fixOf(p) { return (p && p.fix) || FIX_DEF; }
   // A picked white balance is kept even at 0% strength, so the slider can bring it back.
-  function setFix(p, f) { p.fix = fixActive(f) || f.wbr || f.wbg || f.wbb ? f : null; }
+  function setFix(p, f) { p.fix = fixActive(f) || f.zone || f.wbr || f.wbg || f.wbb ? f : null; }
   function curFixActive() { return fixActive(fixOf(currentPhoto())); }
   var thumbsSoon = 0;
   function fixChanged() {
-    refreshVisibility(); requestRender();
+    refreshVisibility(); requestRender();renderMask();
+    var note=$('#pxNote'), current=currentPhoto();
+    if(note&&current){note.textContent=pxNote(current,fixOf(current));note.hidden=!note.textContent;}
+    var ratio=$('#fx-zrk');if(ratio)ratio.parentNode.hidden=!zrOn(fixOf(current));
     clearTimeout(thumbsSoon);
     thumbsSoon = setTimeout(refreshFilterThumbs, 300);
   }
@@ -3751,7 +4004,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function setCompare(on) {
     if (compareOrig === on) return;
     compareOrig = on;
-    $('#origBadge').hidden = !on;
+    $('#origBadge').hidden = !on;renderMask();
     requestRender();
   }
   // Shows the photo without the repair while it is held down (finger, mouse, or Space/Enter).
@@ -3772,6 +4025,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var p = currentPhoto();
     if (!p || !currentPrev) return;
     var sug = autoFixFor(currentPrev);
+    if (sug.uncertain) { toast('亮度變化太少，無法判斷霧氣，已保留目前調整'); return; }
     commitFix(sug.dehaze ? '已自動修復這張，可以再微調' : '這張沒什麼霧氣，只稍微加強了對比和色彩', function (f) {
       FIX_KEYS.forEach(function (k) { f[k] = sug[k]; });
     });
@@ -3782,9 +4036,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var others = photos.filter(function (x) { return !x.sample && x !== p; });
     if (!others.length) return;
     var snap = others.map(function (x) { return [x, x.fix ? clone(x.fix) : null]; });
-    others.forEach(function (x) { if (p.fix) setFix(x, pxStrip(clone(p.fix))); else x.fix = null; });
-    toastUndo('已把這張的修復套用到全部 ' + (others.length + 1) + ' 張' + (p.fix && (p.fix.zr || p.fix.pxl || p.fix.pxk) ? '；放大、手震和霧光每張不同，要各自按「一鍵修復」' : ''), function () {
+    others.forEach(function (x) { copySharedFix(p, x); });
+    toastUndo('已套用共通修復，保留各張的選區和望遠偵測結果', function () {
       snap.forEach(function (e) { e[0].fix = e[1]; });
+      buildFixPanel();fixChanged();
       toast('已復原');
     });
   }
@@ -3792,6 +4047,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   var wbPick = null, pickDotTimer = 0;
   function wbHas(f) { return !!f && !!(f.wbr || f.wbg || f.wbb); }
   function setWbPick(kind) {
+    if(kind)setTool('');
     if (kind && !currentPhoto()) kind = null;
     if (wbPick === kind) return;
     wbPick = kind;
@@ -3914,6 +4170,197 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
     document.addEventListener('keydown', function (e) { if (wbPick && e.key === 'Escape') setWbPick(null); });
   }
+  // A mask lives in image coordinates. The global frame, text and watermark never enter it.
+  var LOCAL_KEYS=['specular','ripples','glass','mirror','zone'];
+  var tool='', brush=10, stroke=null, overlayTick=0;
+  function localOn(f){return !!(f&&(f.specular||f.ripples||f.glass||f.mirror));}
+  function zoneCanvas(w,h,zone,extra) {
+    var cv=makeCanvas(w,h),g=cv.getContext('2d'),base=zone?zone.line:0;
+    g.fillStyle=g.strokeStyle='#4ce5cc';g.lineCap=g.lineJoin='round';
+    g.fillRect(0,base*h,w,(1-base)*h);
+    function paint(mark) {
+      g.globalCompositeOperation=mark.erase?'destination-out':'source-over';
+      var pts=mark.points, r=Math.max(.5,mark.size*Math.min(w,h)/200);
+      if(pts.length===2){g.beginPath();g.arc(pts[0]*w,pts[1]*h,r,0,Math.PI*2);g.fill();}
+      else {
+        g.lineWidth=2*r;g.beginPath();g.moveTo(pts[0]*w,pts[1]*h);
+        for(var i=2;i<pts.length;i+=2)g.lineTo(pts[i]*w,pts[i+1]*h);
+        g.stroke();
+      }
+    }
+    if(zone)zone.strokes.forEach(paint);
+    if(extra)paint(extra);
+    return cv;
+  }
+  // Horizontal smoothing preserves the vertical arrangement of the reflection.
+  function waterBlur(src,w,h,r) {
+    var out=new Float32Array(w*h);
+    for(var y=0;y<h;y++){
+      var start=y*w,sum=0;
+      for(var j=0;j<Math.min(w,r);j++)sum+=src[start+j];
+      for(var x=0;x<w;x++){
+        if(x+r<w) sum+=src[start+x+r];
+        if(x>r) sum-=src[start+x-r-1];
+        out[start+x]=sum/(Math.min(w-1,x+r)-Math.max(0,x-r)+1);
+      }
+    }
+    return out;
+  }
+  function localRepair(d,w,h,f,space){
+    var grid=gridAt(d,w,h,900), W=grid.w,H=grid.h,L=Math.max(W,H),n=W*H;
+    var mask=zoneCanvas(W,H,f.zone),alpha=mask.getContext('2d').getImageData(0,0,W,H).data;
+    releaseCanvas(mask);
+    var a=new Float32Array(n),dark=new Float32Array(n), i;
+    for(i=0;i<n;i++){a[i]=alpha[4*i+3]/255;dark[i]=Math.min(grid.R[i],grid.G[i],grid.B[i]);}
+    var r=Math.max(1,Math.round(L*.004));
+    var maps=[blur3(a,W,H,r),blur3(grid.Y,W,H,Math.max(2,Math.round(.023*L)))];
+    if(f.glass) maps.push(blur3(minFilter(dark,W,H,Math.max(1,Math.round(L*.012))),W,H,3*r));
+    var offset=maps.length;
+    if(f.mirror)[grid.R,grid.G,grid.B].forEach(function(m){
+      var radius=Math.max(2,Math.round(W*(.004+.023*f.mirror/100)));
+      maps.push(waterBlur(waterBlur(m,W,H,radius),W,H,radius));
+    });
+    var sampler=gridRows(maps,W,H,w,h), ux=sampler.ux, rows=sampler.rows;
+    var gloss=f.specular/100, ripple=f.ripples/100, mist=f.glass/100, silk=f.mirror/100;
+    var wr=space==='display-p3'?.228975:.2126,wg=space==='display-p3'?.691739:.7152;
+    function at(row,l,q,t){return row[l]+(row[q]-row[l])*t;}
+    for(var y=0;y<h;y++){
+      sampler.at(y);
+      for(var x=0,j=y*w*4;x<w;x++,j+=4){
+        var l=ux.i0[x],q=ux.i1[x],t=ux.f[x], weight=at(rows[0],l,q,t);
+        if(weight<.0005 || !d[j+3])continue;
+        var R=d[j]/255,G=d[j+1]/255,B=d[j+2]/255;
+        var Y=wr*R+wg*G+(1-wr-wg)*B,avg=at(rows[1],l,q,t), diff=Y-avg;
+        var spec=smooth(.55,.98,Y)*(.16+.84*smooth(.018,.29,diff));
+        var reduce=gloss*spec*(.17+.42*Math.max(0,diff));
+        var detail=ripple*Math.min(.1,Math.max(-.1,diff))*.56*(1-spec)*smooth(.02,.22,Y);
+        var veil=mist?mist*.65*Math.min(.52,at(rows[2],l,q,t))*smooth(.01,.28,Y):0;
+        var gain=Y>.0001?Math.max(0,Y+detail-reduce)/Y:1;
+        for(var k=0;k<3;k++){
+          var c=d[j+k]/255, v=c;
+          if(silk)v+=(at(rows[offset+k],l,q,t)-v)*silk*(1-.35*spec);
+          v=(v-veil*.92)/(1-veil);
+          d[j+k]=255*(c+(clamp01(v*gain)-c)*weight);
+        }
+      }
+    }
+  }
+  function renderMask() {
+    var overlay=$('#zoneMask');
+    if(!tool || tool==='inspect' || rawView || compareOrig || !currentPrev || !currentPhoto()) {overlay.hidden=true;return;}
+    var r=previewCanvas.getBoundingClientRect(),origin=stageInner.getBoundingClientRect();
+    var sd=dims(currentPrev),L=frameLayout(sd.w,sd.h,S),P=L.photo;
+    var W=r.width*P.w/L.W,H=r.height*P.h/L.H;
+    Object.assign(overlay.style,{left:(r.left-origin.left+r.width*P.x/L.W)+'px',top:(r.top-origin.top+r.height*P.y/L.H)+'px',width:W+'px',height:H+'px'});
+    var z=fixOf(currentPhoto()).zone;
+    var m=zoneCanvas(Math.max(1,Math.round(W*2)),Math.max(1,Math.round(H*2)),z,stroke);
+    overlay.width=m.width;overlay.height=m.height;
+    overlay.getContext('2d').drawImage(m,0,0);releaseCanvas(m);overlay.hidden=false;
+  }
+  function setTool(kind){
+    stroke=null;
+    if(kind)setWbPick(null);
+    tool=kind;
+    stageInner.classList.toggle('drawing',!!tool);
+    $('#zoneBar').hidden=!kind;
+    $('#zoneText').textContent=({line:'點選水岸線，下方會套用效果',paint:'塗抹要修復的區域',erase:'擦去不需修復的區域',inspect:'點一下主體，查看原始尺寸'})[kind]||'';
+    $('#zoneDone').textContent=kind==='inspect'?'取消':'完成';
+    $$('[data-zone]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.zone===kind));});
+    renderMask();
+  }
+  function editZone(z) {
+    var p=currentPhoto(), f=Object.assign({},FIX_DEF,p.fix||{});
+    f.zone=z;setFix(p,f);fixChanged();renderMask();
+    var undo=$('#zoneUndo');if(undo)undo.disabled=!z||!z.strokes.length;
+    var label=$('#zoneSummary');if(label)label.textContent=zoneSummary(z);
+  }
+  function zoneSummary(z) {
+    if(!z)return '全圖';
+    var name=z.line===0?'全圖':z.line===1?'手繪範圍':'下方 '+Math.round(100-z.line*100)+'%';
+    return name+(z.strokes.length?' · '+z.strokes.length+' 筆':'');
+  }
+  function initStudio(){
+    var finger=-1;
+    $('#zoneDone').onclick=function(){setTool('');};
+    $('#inspectClose').onclick=closeInspect;
+    $('#detailMix').oninput=function(){$('#detailAfter').style.clipPath='inset(0 0 0 '+this.value+'%)';$('#detailLine').style.left=this.value+'%';};
+    var stack=$('#detailStack'),mix=$('#detailMix');
+    function slide(e){
+      var r=stack.getBoundingClientRect();
+      if(r.width){mix.value=Math.round(100*clamp01((e.clientX-r.left)/r.width));mix.oninput();}
+    }
+    stack.addEventListener('pointerdown',function(e){try{stack.setPointerCapture(e.pointerId);}catch(ignore){}slide(e);});
+    stack.addEventListener('pointermove',function(e){if(stack.hasPointerCapture(e.pointerId))slide(e);});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('#inspect').hidden)closeInspect();else setTool('');}});
+    previewCanvas.addEventListener('pointerdown',function(e){
+      if(!tool || !e.isPrimary)return;
+      var pt=previewPoint(e.clientX,e.clientY);if(!pt){toast('請在照片內選取');return;}
+      e.preventDefault();finger=e.pointerId;
+      try {previewCanvas.setPointerCapture(finger);}catch(ignore){}
+      if(tool==='inspect'){inspectAt(pt);return;}
+      if(tool==='line'){editZone({line:pt.ny,strokes:[]});return;}
+      if(tool==='paint'||tool==='erase'){
+        stroke={erase:tool==='erase',size:brush,points:[pt.nx,pt.ny]};renderMask();
+      }
+    });
+    previewCanvas.addEventListener('pointermove',function(e){
+      if(!stroke || e.pointerId!==finger)return;
+      var pt=previewPoint(e.clientX,e.clientY);if(!pt)return;
+      var a=stroke.points;if(Math.abs(pt.nx-a[a.length-2])+Math.abs(pt.ny-a[a.length-1])<.002)return;
+      a.push(pt.nx,pt.ny);
+      if(!overlayTick)overlayTick=requestAnimationFrame(function(){overlayTick=0;renderMask();});
+    });
+    previewCanvas.addEventListener('pointerup',function(e){
+      if(!stroke || e.pointerId!==finger)return;
+      var z=fixOf(currentPhoto()).zone || {line:stroke.erase?0:1,strokes:[]};
+      var marks=z.strokes.concat([stroke]);stroke=null;
+      editZone({line:z.line,strokes:marks});
+    });
+    previewCanvas.addEventListener('pointercancel',function(){stroke=null;renderMask();});
+    var orig=$('#viewRaw');
+    function raw(on){
+      if(on===rawView)return;rawView=on;
+      $('#rawBadge').hidden=!on;renderMask();requestRender();
+    }
+    orig.onpointerdown=function(e){e.preventDefault();try{orig.setPointerCapture(e.pointerId);}catch(ignore){}raw(true);};
+    ['pointerup','lostpointercapture','pointercancel','blur'].forEach(function(k){orig.addEventListener(k,function(){raw(false);});});
+    orig.onkeydown=function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();raw(true);}};
+    orig.onkeyup=function(){raw(false);};orig.oncontextmenu=function(e){e.preventDefault();};
+    window.addEventListener('blur',function(){raw(false);setCompare(false);});
+  }
+  function localCard(){
+    var f=fixOf(currentPhoto()),z=f.zone;
+    function b(label,fn,attr){return el('button',Object.assign({type:'button',class:'btn small',onclick:fn},attr||{}),label);}
+    function mode(label,name){return b(label,function(){
+      if(name==='paint'&&!fixOf(currentPhoto()).zone)editZone({line:1,strokes:[]});
+      setTool(tool===name?'':name);
+    },{'data-zone':name,'aria-pressed':String(tool===name)});}
+    function preset(id) {
+      setTool('');
+      commitFix('已套用'+id+'，可再調整範圍',function(v){
+        v.specular=id==='水面'?55:id==='玻璃'?20:15;
+        v.ripples=id==='水面'?30:0;v.glass=id==='玻璃'?36:0;v.mirror=id==='鏡面'?60:0;
+        if(!v.zone && id!=='玻璃')v.zone={line:.5,strokes:[]};
+      });
+      if(id!=='玻璃')setTool('line');
+    }
+    var width=el('input',{type:'range',min:2,max:35,value:brush,'aria-label':'筆刷大小'});
+    var value=el('output',{class:'val',text:brush+'%'});
+    width.oninput=function(){brush=+width.value;value.textContent=brush+'%';};
+    return fixCard('局部反光與倒影',[
+      el('div',{class:'studio-group'},['水面','玻璃','鏡面'].map(function(name){return b(name,function(){preset(name);},{'data-effect':name});})),
+      el('p',{class:'hint',text:'水面保留波紋，玻璃減輕白霧，鏡面柔化水波。青色顯示作用範圍，完成後會隱藏。'}),
+      el('div',{class:'btnrow'},el('b',{id:'zoneSummary',text:zoneSummary(z)}),b('全圖',function(){editZone(null);setTool('');}),b('清空範圍',function(){editZone({line:1,strokes:[]});setTool('paint');})),
+      el('div',{class:'studio-group'},mode('水岸線','line'),mode('塗抹','paint'),mode('擦除','erase'),b('退一筆',function(){
+        var z=fixOf(currentPhoto()).zone;if(z&&z.strokes.length)editZone({line:z.line,strokes:z.strokes.slice(0,-1)});
+      },{id:'zoneUndo',disabled:!z||!z.strokes.length})),
+      el('div',{class:'row'},el('span',{class:'lbl',text:'筆刷大小'}),width,value),
+      fixRow('specular','反光抑制',0,100,String),fixRow('ripples','倒影細節',0,100,String),
+      fixRow('glass','玻璃去霧',0,100,String),fixRow('mirror','水面平滑',0,100,String),
+      el('p',{class:'hint',text:'每張照片獨立選區。無法還原完全過曝或被遮住的景物，玻璃重影仍可能保留。'})
+    ],LOCAL_KEYS);
+  }
+
   /* ---------- 數位放大修復 ---------- */
   // Repairs for photos taken zoomed in past the lens, applied before white balance and tone:
   //  放大修復  a digitally zoomed photo is an enlarged crop, smeared further by the camera's noise reduction. It is
@@ -3931,11 +4378,11 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   // zr 放大修復 %, zrk shrink factor ×10 at the original size, zrl the original's long side (px);
   // pxd 細節 %, pxs 去手震 %, pxa angle ×10 (degrees from →, toward ↓), pxl shake length per long side ×1e5,
   // pxg 去眩光 %, pxk veil scale ×100. zrk/zrl, pxa/pxl and pxk are measured per photo and stay with it.
-  var PX_KEYS = ['zr', 'zrk', 'zrl', 'pxd', 'pxs', 'pxa', 'pxl', 'pxg', 'pxk'];
+  var PX_KEYS = ['pxn','roi','zr', 'zrk', 'zrl', 'pxd', 'pxs', 'pxa', 'pxl', 'pxg', 'pxk'];
   var PX_GLARE = [[0.035, 0.081], [0.05, 0.156], [0.12, 0.417], [0.18, 0.346]];
-  var ZR_URL = 'vendor/zoomsr-x4.bin', ZR_MAX_OUT = 24e6;
+  var ZR_URL = 'vendor/zoomsr-x4.bin';
   function zrOn(f) { return !!f && f.zr > 0 && f.zrk > 0; }
-  function pxActive(f) { return !!f && (zrOn(f) || f.pxd > 0 || (f.pxs > 0 && f.pxl > 0) || (f.pxg > 0 && f.pxk > 0)); }
+  function pxActive(f) { return !!f && (zrOn(f) || f.pxn > 0 || f.pxd > 0 || (f.pxs > 0 && f.pxl > 0) || (f.pxg > 0 && f.pxk > 0)); }
 
   // Separable blurs. pxGauss mirrors at the edges; pxBoxZero treats outside the frame as black (no light there).
   function pxGauss(src, w, h, sigma, out, tmp) {
@@ -4098,8 +4545,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     return taps;
   }
   // Run a 1-D filter along direction theta: step whole rows (or columns) and shift sideways by the slope.
-  function pxDirFilter(Y, w, h, theta, taps) {
-    var t = theta * Math.PI / 180, out = new Float32Array(w * h), n = (taps.length - 1) / 2, k, x, y;
+  function pxDirFilter(Y, w, h, theta, taps, buffer) {
+    var t = theta * Math.PI / 180, out = buffer || new Float32Array(w * h), n = (taps.length - 1) / 2, k, x, y;
     var vert = Math.abs(Math.sin(t)) >= Math.abs(Math.cos(t));
     for (k = -n; k <= n; k++) {
       var c = taps[k + n];
@@ -4108,7 +4555,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         var off = k * Math.cos(t) / Math.sin(t), io = Math.floor(off), fr = off - io, f0 = 1 - fr;
         for (y = 0; y < h; y++) {
           var yy = y + k; if (yy < 0) yy = -yy - 1; if (yy >= h) yy = 2 * h - yy - 1; if (yy < 0) yy = 0; if (yy >= h) yy = h - 1;
-          var rs = yy * w, ro = y * w, lo = Math.max(0, -io), hi = Math.min(w, w - 1 - io);
+          var rs = yy * w, ro = y * w, lo = Math.min(w, Math.max(0, -io)), hi = Math.min(w, w - 1 - io);
           for (x = 0; x < lo; x++) out[ro + x] += c * Y[rs];
           for (x = lo; x < hi; x++) out[ro + x] += c * (Y[rs + x + io] * f0 + Y[rs + x + io + 1] * fr);
           for (x = Math.max(lo, hi); x < w; x++) out[ro + x] += c * Y[rs + w - 1];
@@ -4252,12 +4699,16 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
 
   /* 細節還原 */
-  function pxDetail(Y, w, h, amt) {
-    var n = w * h, i, L = Math.max(w, h), sig = Math.max(0.6, L / 4080);
-    var tmp = new Float32Array(n), B = pxGauss(Y, w, h, sig, null, tmp), A = new Float32Array(n), hist = new Uint32Array(4096);
-    for (i = 0; i < n; i++) { var a = Math.abs(Y[i] - B[i]); A[i] = a; hist[Math.min(4095, Math.floor(a * 81920))]++; }
-    var need = n / 2, acc = 0, med = 0;
-    for (i = 0; i < 4096; i++) { acc += hist[i]; if (acc >= need) { med = (i + 0.5) / 81920; break; } }
+  function pxDetail(Y, w, h, amt, band) {
+    var n=w*h,i,sig=band?band.sig:Math.max(.6,Math.max(w,h)/4080);
+    var tmp=band?band.tmp:new Float32Array(n),B=band?band.B:pxGauss(Y,w,h,sig,null,tmp);
+    var A=band?band.A:new Float32Array(n),med=band?band.med:0;
+    for(i=0;i<n;i++)A[i]=Math.abs(Y[i]-B[i]);
+    if(!band){
+      var hist=new Uint32Array(4096);
+      for(i=0;i<n;i++)hist[Math.min(4095,Math.floor(A[i]*81920))]++;
+      for(var acc=0,k=0;k<4096;k++){acc+=hist[k];if(acc>=n/2){med=(k+.5)/81920;break;}}
+    }
     var noise = 1.4826 * med + 1e-4, act = pxGauss(A, w, h, 2 * sig, A, tmp), e0 = 1.2 * noise, e1 = 3.5 * noise;
     // Range of each pixel's 3×3 neighbourhood: min/max across each row (three rows kept), then down.
     var rmn = new Float32Array(w * 3), rmx = new Float32Array(w * 3), out = tmp;
@@ -4343,7 +4794,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       for (var j = 0; j < Y.length; j++) s += Math.abs(Y[j] - U[j]);
       e.push(s / Y.length);
     });
-    var top = e[e.length - 1] || 1;
+    var top = e[e.length - 1];
+    if (!(top >= 0.4 / 255)) return 0; // insufficient structure for a zoom estimate
     for (i = 0; i < ks.length; i++) {
       var r = e[i] / top;
       if (r < 0.15) continue;
@@ -4379,6 +4831,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       if (o.url) dropImg(o);
       crops.sort(function (a, b) { return b.e - a.e; });
       var soft = Math.min(zrSoftness(crops[0].Y, n, n), zrSoftness(crops[1].Y, n, n));
+      if (!soft) return null;
       return { soft: soft, k: Math.min(6, Math.max(1.5, 1.7 * soft)), L: Math.max(p.w, p.h) };
     });
   }
@@ -4387,64 +4840,175 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (!window.ZoomSR || !window.ZoomSR.available()) return Promise.resolve(false);
     return window.ZoomSR.load(ZR_URL).then(function () { return true; }, function (e) { console.error(e); return false; });
   }
-  // The result for the preview is kept (one size); a first draw that needs the GPU shows a busy note and draws
-  // again (zrDefer), so the screen is not frozen without a word. Exports run it at once (zrNow).
-  var zrCache = { key: '', data: null }, zrNow = false, zrWait = false, zrGen = 0, zrBroken = false;
-  function zrSig(d, w, h) {
-    var s = 0, step = Math.max(4, Math.floor(d.length / 8192 / 4) * 4);
-    for (var i = 0; i < d.length; i += step) s = (s * 31 + d[i] + 7 * d[i + 1] + 13 * d[i + 2]) % 1000000007;
-    return w + 'x' + h + ':' + s;
-  }
-  function zrDefer() {
-    if (zrWait) return;
-    zrWait = true;
-    showBusy('放大修復中…');
-    setTimeout(function () {
-      zrGen++;
-      zrNow = true;
-      Promise.resolve(renderPreview()).catch(function (e) { console.error(e); }).then(function () {
-        zrNow = false; zrWait = false; hideBusy();
-      });
-    }, 60);
-  }
-  // Returns false when the repair was put off to the next draw.
-  function zrApply(d, w, h, f) {
-    if (!zrOn(f) || zrBroken || Math.max(w, h) < 560 || !window.ZoomSR || !window.ZoomSR.ready() || !window.ZoomSR.available()) return true;
-    var k = Math.min(6, Math.max(1.5, f.zrk / 10 * Math.max(w, h) / (f.zrl || Math.max(w, h))));
-    // The ×4 result is held whole before it is scaled back, so a very large export is shrunk a little more
-    // first: the enlarged copy stays under ZR_MAX_OUT pixels (about 100 MB), which phones can hold.
-    k = Math.max(k, 4 * Math.sqrt(w * h / ZR_MAX_OUT));
-    var sw = Math.max(16, Math.round(w / k)), sh = Math.max(16, Math.round(h / k));
-    var key = zrSig(d, w, h) + '|' + sw + 'x' + sh, sr = null;
-    if (zrCache.key === key) sr = zrCache.data;
-    else {
-      if (!zrNow) { zrDefer(); return false; }
-      try {
-        var src = makeCanvas(w, h);
-        src.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0);
-        var small = scaledCopy(src, sw, sh, 'srgb');
-        releaseCanvas(src);
-        var sd = small.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
-        releaseCanvas(small);
-        var S = window.ZoomSR.scale, uc = makeCanvas(sw * S, sh * S);
-        uc.getContext('2d').putImageData(new ImageData(window.ZoomSR.run(sd, sw, sh), sw * S, sh * S), 0, 0);
-        var back = scaledCopy(uc, w, h, 'srgb');
-        releaseCanvas(uc);
-        sr = back.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-        releaseCanvas(back);
-      } catch (e) {
-        console.error(e);
-        zrBroken = true;
-        toast('放大修復在這台裝置上沒有成功，其他修復照常');
-        return true;
-      }
-      if (w * h <= 8e6) zrCache = { key: key, data: sr };
+  // Full-resolution SR writes a single signed detail plane. No full x4 RGBA intermediate.
+  var zrGen = 0, zoomTask = null, detailJob = 0;
+  function photoRect(sd, L, O) {
+    var k = O.scale, P = L.photo;
+    var x = Math.floor(P.x*k + 1e-6), y = Math.floor(P.y*k + 1e-6);
+    var w = Math.max(1, Math.min(O.w, Math.ceil((P.x+P.w)*k - 1e-6)) - x);
+    var h = Math.max(1, Math.min(O.h, Math.ceil((P.y+P.h)*k - 1e-6)) - y);
+    if (Math.abs(w-sd.w)<=2 && Math.abs(h-sd.h)<=2 && x+sd.w<=O.w && y+sd.h<=O.h) {
+      w = sd.w; h = sd.h;
     }
-    var a = f.zr / 100;
-    for (var i = 0; i < d.length; i += 4) {
-      d[i] += (sr[i] - d[i]) * a; d[i + 1] += (sr[i + 1] - d[i + 1]) * a; d[i + 2] += (sr[i + 2] - d[i + 2]) * a;
+    return {x:x, y:y, w:w, h:h};
+  }
+  function outputRect(src, s, long) {
+    var sd = dims(src), L = frameLayout(sd.w,sd.h,s);
+    return photoRect(sd,L,outSize(L,long));
+  }
+  function bilinearY(p,w,h,x,y) {
+    x = Math.min(w-1,Math.max(0,x)); y = Math.min(h-1,Math.max(0,y));
+    var x0 = x|0, y0 = y|0, i = (y0*w+x0)*4, j = i+(x0<w-1?4:0), row = y0<h-1?w*4:0;
+    x -= x0; y -= y0;
+    var a = p[i]*54+p[i+1]*183+p[i+2]*19, b = p[j]*54+p[j+1]*183+p[j+2]*19;
+    i+=row; j+=row;
+    var c = p[i]*54+p[i+1]*183+p[i+2]*19, d = p[j]*54+p[j+1]*183+p[j+2]*19;
+    return ((a+(b-a)*x)*(1-y)+(c+(d-c)*x)*y)/256;
+  }
+  async function detailPlane(src,w,h,k,cancel,progress,roi) {
+    if (!await zrReady() || !ZoomSR.stream) throw new Error('SR unavailable');
+    if (cancel()) throw new DOMException('Stopped','AbortError');
+    var sw=Math.max(1,Math.round(w/k)), sh=Math.max(1,Math.round(h/k));
+    var small=scaledCopy(src,sw,sh,'srgb'), input;
+    try { input=small.getContext('2d').getImageData(0,0,sw,sh).data; }
+    finally { releaseCanvas(small); }
+    var out=new Int8Array(w*h),bounds=null;
+    if(roi){
+      var rad=.37*Math.min(w,h);
+      bounds={left:(roi.x-rad/w)*sw,top:(roi.y-rad/h)*sh,right:(roi.x+rad/w)*sw,bottom:(roi.y+rad/h)*sh};
+    }
+    await ZoomSR.stream(input,sw,sh,function (rgba,t) {
+      var left=Math.round(t.x*w/sw), top=Math.round(t.y*h/sh);
+      var right=Math.round(t.x2*w/sw), bottom=Math.round(t.y2*h/sh);
+      for(var y=top;y<bottom;y++) {
+        var v=(y+0.5)*sh/h;
+        for(var x=left,i=y*w+x;x<right;x++,i++) {
+          var u=(x+0.5)*sw/w;
+          var hi=bilinearY(rgba,t.w,t.h,(u-t.left)*4-0.5,(v-t.top)*4-0.5);
+          var lo=bilinearY(input,sw,sh,u-0.5,v-0.5);
+          out[i]=Math.round(Math.max(-75,Math.min(75,hi-lo)));
+        }
+      }
+      if (progress) progress(t.done,t.count);
+    },cancel,bounds);
+    return out;
+  }
+  function repairScale(f,w,h) {
+    var L=Math.max(w,h);
+    return Math.max(1.5,Math.min(6,f.zrk/10*L/(f.zrl||L)));
+  }
+  function stopZoomPreview() {
+    if (zoomTask) { zoomTask=null; zrGen++; }
+    $('#zoomStatus').hidden=true;
+  }
+  function previewFix(p,src,long) {
+    var f=p.fix;
+    if(!zrOn(f)) {stopZoomPreview();return f;}
+    if(compareOrig || rawView)return f;
+    var r=outputRect(src,S,long), k=repairScale(f,r.w,r.h);
+    var key=[p.id,r.w,r.h,k,f.zrk,JSON.stringify(f.roi)].join('/');
+    if(zoomTask && key===zoomTask.key) return zoomTask.plane ? Object.assign({},f,{_sr:zoomTask.plane}) : f;
+    if(exporting || sheetOpen || !$('#inspect').hidden) return f;
+    var job=zoomTask={key:key}, status=$('#zoomStatus');
+    var cancel=function(){return zoomTask!==job || p!==currentPhoto();};
+    status.hidden=false;status.textContent='AI 預覽準備中';
+    setTimeout(async function(){
+      if(cancel())return;
+      try {
+        var plane=await detailPlane(src,r.w,r.h,k,cancel,function(i,n){
+          if(!cancel()) status.textContent='AI 預覽 '+i+' / '+n;
+        },f.roi);
+        if(!cancel()) {job.plane=plane;zrGen++;requestRender();}
+      } catch(e) {
+        if(!cancel()) toast('AI 預覽無法完成，可切換到保真模式');
+      } finally {if(!cancel()) status.hidden=true;}
+    },180);
+    return f;
+  }
+  function zrApply(d,w,h,f) {
+    var plane=f._sr;
+    if(!zrOn(f) || !plane || plane.length!==w*h) return !zrOn(f);
+    var strength=f.zr/100, roi=f.roi, row=w*4;
+    for(var y=0,i=0;y<h;y++) for(var x=0;x<w;x++,i+=4) {
+      var delta=plane[i>>2];
+      if(!delta || !d[i+3]) continue;
+      var edge=Math.abs(d[i+1]-d[(x?i-4:i)+1])+Math.abs(d[i+1]-d[(y?i-row:i)+1]);
+      var skin=skinWeight(d[i]/255,d[i+1]/255,d[i+2]/255);
+      var weight=(1-0.7*smooth(30,110,edge))*(1-0.56*skin);
+      if(roi){
+        var rx=((x+0.5)/w-roi.x)*w/Math.min(w,h),ry=((y+0.5)/h-roi.y)*h/Math.min(w,h);
+        weight*=1-smooth(0.16,0.36,Math.sqrt(rx*rx+ry*ry)*(f._roiScale||1));
+      }
+      var a=delta*strength*weight;
+      d[i]+=a;d[i+1]+=a;d[i+2]+=a;
     }
     return true;
+  }
+  async function inspectAt(pt) {
+    var p=currentPhoto();if(!p)return;
+    setTool('');stopZoomPreview();
+    clearTimeout(toastTimer);$('#toast').hidden=true;
+    var ticket=++detailJob, dialog=$('#inspect'),before=$('#detailBefore'),after=$('#detailAfter');
+    var cancel=function(){return ticket!==detailJob || p!==currentPhoto();};
+    var text=$('#inspectMsg');dialog.hidden=false;
+    document.body.classList.add('noscroll');$('#inspectClose').focus();
+    text.textContent='讀取原始像素…';
+    $('#detailStack').hidden=true;$('#limitAI').hidden=true;$('#limitAI').disabled=true;
+    $('#limitAI').textContent='只在這個主體周圍套用 AI';
+    $('#detailMix').value=50;after.style.clipPath='inset(0 0 0 50%)';$('#detailLine').style.left='50%';
+    var o;
+    try {
+      o=p.sample?{img:sampleCanvas}:await decodeBlob(p.file);
+      if(cancel())return;
+      var n=Math.max(1,Math.min(768,p.w,p.h,Math.floor(Math.min(innerWidth-70,innerHeight*.47)*(window.devicePixelRatio||1)))),x=Math.max(0,Math.min(p.w-n,Math.round(pt.nx*p.w-n/2)));
+      var y=Math.max(0,Math.min(p.h-n,Math.round(pt.ny*p.h-n/2)));
+      var size=Math.min(n/(window.devicePixelRatio||1),innerWidth-70,innerHeight*0.47);
+      $('#detailStack').style.width=size+'px';$('#detailStack').hidden=false;
+      before.width=after.width=n;before.height=after.height=n;
+      var a=ctx2d(before,WORK_SPACE), b=ctx2d(after,WORK_SPACE);
+      a.drawImage(o.img,x,y,n,n,0,0,n,n);b.drawImage(before,0,0);
+      var f=Object.assign({},FIX_DEF,p.fix||{}), L=Math.max(p.w,p.h);
+      if(!pxActive(f)) f.pxd=25;
+      f.pxl=Math.round(f.pxl*L/n);
+      if(f.roi) {
+        f.roi={x:(f.roi.x*p.w-x)/n,y:(f.roi.y*p.h-y)/n};
+        f._roiScale=n/Math.min(p.w,p.h);
+      }
+      if(zrOn(f))f._sr=await detailPlane(before,n,n,f.zrk/10,cancel,function(i,m){text.textContent='AI 細節 '+i+' / '+m;});
+      if(cancel())return;
+      var id=b.getImageData(0,0,n,n,{colorSpace:WORK_SPACE});pxData(id.data,n,n,f,'');b.putImageData(id,0,0);
+      var limit=$('#limitAI');
+      if(zrOn(fixOf(p))){
+        limit.disabled=false;limit.hidden=false;
+        limit.onclick=function(){closeInspect();commitFix('只在選取的主體周圍補強 AI 細節',function(nf){nf.roi={x:pt.nx,y:pt.ny};});};
+      }else if(window.ZoomSR&&ZoomSR.available()){
+        var span=Math.min(n,320),cx=Math.max(0,Math.min(n-span,Math.round(pt.nx*p.w-x-span/2)));
+        var cy=Math.max(0,Math.min(n-span,Math.round(pt.ny*p.h-y-span/2)));
+        var region=a.getImageData(cx,cy,span,span,{colorSpace:'srgb'}).data,Y=new Float32Array(span*span);
+        for(var index=0;index<Y.length;index++)Y[index]=(54*region[4*index]+183*region[4*index+1]+19*region[4*index+2])/65280;
+        var softness=span>=32?zrSoftness(Y,span,span):0;
+        if(softness){
+          var proposed=Math.min(60,Math.max(15,Math.round(17*softness)));
+          limit.disabled=false;limit.hidden=false;
+          limit.textContent='套用主體 AI 30% · '+(proposed/10).toFixed(1)+'×';
+          limit.onclick=async function(){
+            if(cancel())return;
+            limit.disabled=true;text.textContent='準備主體修復…';
+            var ok=await zrReady();if(cancel())return;
+            if(!ok){limit.disabled=false;text.textContent='無法啟用 AI，已保留原設定。';return;}
+            closeInspect();
+            commitFix('已套用主體 AI，可再點選檢查',function(nf){nf.zr=30;nf.zrk=proposed;nf.zrl=L;nf.roi={x:pt.nx,y:pt.ny};});
+          };
+        }
+      }
+      text.textContent=(pxActive(fixOf(p))?'望遠修復預覽':'試看細節還原 25，尚未套用')+' · '+n+' px · '+Math.round(size*(window.devicePixelRatio||1)/n*100)+'%';
+    }catch(e){if(!cancel())text.textContent='無法產生局部預覽，請換成保真模式再試。';}
+    finally {if(o&&o.url)dropImg(o);}
+  }
+  function closeInspect(){
+    ++detailJob;$('#inspect').hidden=true;
+    releaseCanvas($('#detailBefore'));releaseCanvas($('#detailAfter'));
+    $('#limitAI').onclick=null;document.body.classList.remove('noscroll');requestRender();
   }
 
   /* the repairs, run inside fixData before white balance and tone (not on the blurred background) */
@@ -4452,7 +5016,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function pxSig(d, w, h, f) {
     var s = 0, step = Math.max(4, Math.floor(d.length / 4096 / 4) * 4);
     for (var i = 0; i < d.length; i += step) s = (s * 31 + d[i] + 7 * d[i + 1] + 13 * d[i + 2]) % 1000000007;
-    return [w, h, s, zrGen].concat(PX_KEYS.map(function (k) { return f[k] || 0; })).join(',');
+    return [w, h, s, zrGen].concat(PX_KEYS.map(function (k) { return k==='roi'?JSON.stringify(f.roi):f[k]||0; })).join(',');
   }
   // Brightness through fn, the change put back on all three channels.
   function pxLuma(d, w, h, fn) {
@@ -4464,14 +5028,94 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       if (dy > 0.25 || dy < -0.25) { d[p] += dy; d[p + 1] += dy; d[p + 2] += dy; }
     }
   }
-  function pxData(d, w, h, f) {
-    var small = w * h <= 6e6, key = small ? pxSig(d, w, h, f) : '';
+  // Two overlapping passes share the global noise estimate. Keep each original
+  // overlap until the next strip consumes it, even though the RGBA buffer is edited in place.
+  function lumaBands(d,w,h,f,shake) {
+    var long=Math.max(w,h),sig=Math.max(.6,long/4080),amp=2*f.pxd/100;
+    var theta=f.pxa/10, dist=f.pxl*long/1e5, rad=theta*Math.PI/180;
+    var taps=shake?pxInverseTaps(dist,1/Math.max(Math.abs(Math.sin(rad)),Math.abs(Math.cos(rad)))):null;
+    var pad=shake?(taps.length-1)/2+1:Math.ceil(3*sig)+Math.ceil(6*sig);
+    var rows=Math.max(pad,Math.floor(400000/w)),count=w*Math.min(h,rows+pad*2);
+    var Y=new Float32Array(count),B=new Float32Array(count),tmp=shake?null:new Float32Array(count);
+    var A=shake?null:new Float32Array(count),hist=new Uint32Array(4096);
+    var med=0,keep=new Float32Array(pad*w);
+    for(var pass=shake?1:0;pass<=1;pass++) {
+      for(var y=0;y<h;y+=rows) {
+        var top=Math.max(0,y-pad),end=Math.min(h,y+rows),bottom=Math.min(h,end+pad);
+        var start=(y-top)*w,stop=(end-top)*w,H=bottom-top,lim=w*H;
+        if(start)Y.set(keep);
+        for(var i=start,j=y*w*4;i<lim;i++,j+=4)Y[i]=(.2126*d[j]+.7152*d[j+1]+.0722*d[j+2])/255;
+        if(end<h)keep.set(Y.subarray(stop-pad*w,stop));
+        var out;
+        if(shake) {
+          B.fill(0,0,lim);
+          out=pxDirFilter(Y,w,H,theta,taps,B);
+          for(i=start;i<stop;i++)out[i]=Y[i]+f.pxs/100*(out[i]-Y[i]);
+        } else {
+          pxGauss(Y,w,H,sig,B,tmp);
+          if(!pass){
+            for(i=start;i<stop;i++)hist[Math.min(4095,Math.floor(Math.abs(Y[i]-B[i])*81920))]++;
+            continue;
+          }
+          out=pxDetail(Y,w,H,amp,{sig:sig,tmp:tmp,B:B,A:A,med:med});
+        }
+        for(i=start,j=y*w*4;i<stop;i++,j+=4){
+          var dy=(out[i]-Y[i])*255;
+          if(Math.abs(dy)>.25){d[j]+=dy;d[j+1]+=dy;d[j+2]+=dy;}
+        }
+      }
+      if(!pass){
+        for(var acc=0,k=0;k<hist.length;k++){
+          acc+=hist[k];if(acc>=w*h/2){med=(k+.5)/81920;break;}
+        }
+      }
+    }
+  }
+  // Edge-aware chroma smoothing. Three source rows suffice for each output row.
+  function smoothChroma(d,w,h,strength) {
+    var row=w*4,above=new Uint8ClampedArray(row),mid=new Uint8ClampedArray(row),next=d.slice(0,row),swap;
+    for(var y=0;y<h;y++){
+      swap=above;above=mid;mid=next;next=swap;
+      if(!y)above.set(mid);
+      if(y+1<h)next.set(d.subarray((y+1)*row,(y+2)*row));else next.set(mid);
+      for(var x=0,i=0,p=y*row;x<w;x++,i+=4,p+=4){
+        if(!mid[i+3])continue;
+        var R=mid[i],G=mid[i+1],B=mid[i+2],red=R-G,blue=B-G;
+        var l=.2126*R+.7152*G+.0722*B,rs=0,bs=0,total=1;
+        for(var a=0;a<3;a++){
+          var line=a===0?above:a===1?mid:next;
+          for(var j=Math.max(0,i-4);j<=Math.min(row-4,i+4);j+=4){
+            if((a===1&&j===i)||!line[j+3])continue;
+            var g=line[j+1],dr=line[j]-g-red,db=line[j+2]-g-blue;
+            var dy=g-G+.2126*dr+.0722*db;
+            var weight=1-dy*dy/784-(dr*dr+db*db)/4608;
+            if(weight<=0)continue;
+            weight*=weight;
+            rs+=dr*weight;bs+=db*weight;total+=weight;
+          }
+        }
+        var k=strength*(1-.6*smooth(45,196,l))/total;
+        var dg=-(rs*.2126+bs*.0722)*k;
+        d[p]=R+rs*k+dg;d[p+1]=G+dg;d[p+2]=B+bs*k+dg;
+      }
+    }
+  }
+  function pxData(d, w, h, f, scope) {
+    // Cache only stable previews. Never substitute a preview or another photo for an export.
+    var small = !!scope && w * h <= 6e6, key = small ? scope + '|' + pxSig(d, w, h, f) : '';
     if (small && pxCache.key === key && pxCache.data && pxCache.data.length === d.length) { d.set(pxCache.data); return; }
     if (f.pxg > 0 && f.pxk > 0) pxGlare(d, w, h, f.pxk / 100 * f.pxg / 100);
+    if(f.pxn>0)smoothChroma(d,w,h,f.pxn/100);
     var Lpx = f.pxl / 1e5 * Math.max(w, h);
-    if (f.pxs > 0 && Lpx >= 0.8) pxLuma(d, w, h, function (Y) { return pxDeshake(Y, w, h, f.pxa / 10, Lpx, f.pxs / 100); });
-    var done = zrApply(d, w, h, f);
-    if (f.pxd > 0 && Math.max(w, h) >= 300) pxLuma(d, w, h, function (Y) { return pxDetail(Y, w, h, f.pxd / 100 * 2); });
+    if(f.pxs>0 && Lpx>=.8){
+      if(w*h>1200000) lumaBands(d,w,h,f,true);
+      else pxLuma(d,w,h,function(Y){return pxDeshake(Y,w,h,f.pxa/10,Lpx,f.pxs/100);});
+    }
+    var done = zrApply(d, w, h, f, scope);
+    if(f.pxd>0 && Math.max(w,h)>=300){
+      if(w*h>1200000)lumaBands(d,w,h,f,false);
+      else pxLuma(d,w,h,function(Y){return pxDetail(Y,w,h,f.pxd/100*2);});
+    }
     if (small && done) { pxCache.key = key; pxCache.data = new Uint8ClampedArray(d); }
   }
 
@@ -4502,10 +5146,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function pxDirWord(a) { a = ((a % 180) + 180) % 180; return a >= 60 && a <= 120 ? '上下方向' : (a <= 30 || a >= 150) ? '左右方向' : '斜向'; }
   function pxNote(p, f) {
     var bits = [];
-    if (f.zrk) bits.push('畫質約等於放大 ' + (f.zrk / 10).toFixed(1) + ' 倍');
-    if (f.pxl) bits.push('手震：' + pxDirWord(f.pxa / 10) + '，原圖約 ' + Math.max(1, Math.round(f.pxl / 1e5 * Math.max(p.w, p.h))) + ' 像素');
-    if (f.pxk) bits.push('燈旁有霧光');
-    return bits.length ? '偵測結果：' + bits.join('；') + '。' : '';
+    if(f.zr&&f.zrk)bits.push('AI '+f.zr+'% · 修復倍率 '+(f.zrk/10).toFixed(1)+'×'+(f.roi?' · 限主體':''));
+    if(f.pxd)bits.push('細節 '+f.pxd);
+    if(f.pxn)bits.push('降色噪 '+f.pxn);
+    if (f.pxs && f.pxl) bits.push('手震 ' + pxDirWord(f.pxa / 10) + '，原圖約 ' + Math.max(1, Math.round(f.pxl / 1e5 * Math.max(p.w, p.h))) + ' 像素');
+    if (f.pxg && f.pxk) bits.push('燈旁有霧光');
+    return bits.length ? bits.join(' · ') : '';
   }
   // Runs fn (which may return a promise) under the busy note, after the note has been drawn.
   function pxBusy(fn, msg) {
@@ -4515,25 +5161,31 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
   }
   // 一鍵修復: measure the zoom loss on the original, shake and glare on the preview, and set them all.
-  function runPxAuto() {
+  function runPxAuto(mode) {
+    if(typeof mode!=='string')mode='natural';
     var p = currentPhoto();
     if (!p || !currentPrev) return;
-    pxBusy(function () {
-      return Promise.all([pxAnalyse('both'), zrMeasure(p).catch(function (e) { console.error(e); return null; }), zrReady()]);
+    return pxBusy(function () {
+      return Promise.all([pxAnalyse('both'), zrMeasure(p).catch(function (e) { console.error(e); return null; }), mode==='faithful'?false:zrReady()]);
     }).then(function (r) {
       if (!r || !r[0] || currentPhoto() !== p) return;
       var a = r[0], z = r[1], gpu = r[2];
-      var zoomed = !!z && gpu && (z.soft >= 1.8 || (p.dzr >= 1.5 && z.soft >= 1.5));
+      if (!z && !a.shake && !a.glare) { toast('細節不足，無法判斷放大程度，已保留目前調整'); return; }
+      var optical = /iPhone 15 Pro Max/i.test(p.rawModel) && /^120mm/.test(p.exif.fl) && p.dzr<1.1;
+      var zoomed = !!z && gpu && (mode==='strong' || z.soft >= (optical?2.45:1.95) || (p.dzr >= 1.5 && z.soft >= 1.5));
       var parts = [zoomed ? '修復了放大的畫質' : '加強了細節'];
       if (a.shake) parts.push('修正' + pxDirWord(a.shake.pxa / 10) + '的手震');
       if (a.glare) parts.push('去掉燈旁的霧光');
       commitFix('已' + parts.join('、') + '，可以再微調', function (f) {
-        f.zrk = z ? Math.round(z.k * 10) : 0; f.zrl = z ? z.L : 0; f.zr = zoomed ? 100 : 0;
-        f.pxd = zoomed ? 0 : 40;
-        f.pxa = a.shake ? a.shake.pxa : 0; f.pxl = a.shake ? a.shake.pxl : 0; f.pxs = a.shake ? 100 : 0;
+        f.zrk = z ? Math.round(z.k * 10) : 0; f.zrl = z ? z.L : 0; f.zr = zoomed ? (mode==='strong'?80:30) : 0;
+        f.roi=null;
+        var iso=Number((p.exif.iso||'').replace(/[^0-9]/g,''));
+        f.pxn=iso>=1000?60:iso>=400||p.scene&&p.scene.dark>.33?40:18;
+        f.pxd = zoomed ? (mode==='strong'?0:12) : (mode==='faithful'?25:32);
+        f.pxa = a.shake ? a.shake.pxa : 0; f.pxl = a.shake ? a.shake.pxl : 0; f.pxs = a.shake ? (mode==='strong'?85:55) : 0;
         f.pxk = a.glare ? a.glare.pxk : 0; f.pxg = a.glare ? 100 : 0;
       });
-      if (z && !zoomed && gpu) toast('這張不像數位放大拍的；要修的話把「放大修復」往右拉');
+      if (mode==='strong'&&!gpu) toast('無法使用 AI，已改用細節還原');
     });
   }
   // 放大修復: moving it up from 0 measures this photo first if it has not been measured.
@@ -4545,7 +5197,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var v = +input.value;
       pxBusy(function () { return Promise.all([f.zrk ? null : zrMeasure(p), zrReady()]); }).then(function (r) {
         if (!r || currentPhoto() !== p) return;
-        if (!r[1]) { toast('放大修復在這台裝置上沒有辦法用'); return; }
+        if (!r[1] || (!r[0] && !f.zrk)) {
+          var back = Object.assign({}, FIX_DEF, p.fix || {}, { zr: 0 });
+          setFix(p, back); buildFixPanel(); fixChanged();
+          toast(!r[1] ? '放大修復在這台裝置上沒有辦法用' : '細節不足，無法估算放大程度');
+          return;
+        }
         commitFix(r[0] ? '已量好這張的放大程度（約 ' + r[0].k.toFixed(1) + ' 倍）' : '已開始放大修復', function (nf) {
           if (r[0]) { nf.zrk = Math.round(r[0].k * 10); nf.zrl = r[0].L; }
           nf.zr = v;
@@ -4572,7 +5229,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       fixChanged();
     });
     sync();
-    return el('div', { class: 'row' }, el('div', { class: 'lab' }, el('label', { for: id, text: '修復倍率' })), input, out);
+    return el('div', { class: 'row', hidden:!zrOn(f) }, el('div', { class: 'lab' }, el('label', { for: id, text: '修復倍率' })), input, out);
   }
   // 去手震 / 去眩光: the first move above 0 runs 偵測 for that repair if this photo has not had it.
   function pxLazyRow(key, label, what, need) {
@@ -4602,33 +5259,43 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function pxCard() {
     var p = currentPhoto(), f = fixOf(p), note = pxNote(p, f), gpu = !!window.ZoomSR && window.ZoomSR.available();
     return fixCard('數位放大修復', [
-      el('p', { class: 'hint', text: '放大到超過鏡頭倍率拍的照片，常常糊成一片、像水彩畫。先按「一鍵修復」，再用滑桿微調。' }),
-      el('div', { class: 'btnrow' }, el('button', { type: 'button', class: 'btn small primary', onclick: runPxAuto }, '一鍵修復')),
-      note ? el('p', { class: 'hint', id: 'pxNote', text: note }) : null,
-      gpu ? zrRow() : el('p', { class: 'hint', text: '這個瀏覽器不能用放大修復（需要 WebGL 2），下面三項照常可以用。' }),
-      gpu && f.zrk && f.zr ? zrkRow() : null,
+      el('div',{class:'studio-group'},[['faithful','保真'],['natural','自然'],['strong','極限望遠']].map(function(pair){
+        return el('button',{type:'button',class:'btn small'+(pair[0]==='natural'?' primary':''),'data-repair':pair[0],disabled:pair[0]==='strong'&&!gpu,onclick:function(){runPxAuto(pair[0]);}},pair[1]);
+      })),
+      el('p',{class:'hint',text:'點選模式即分析。保真不補畫，自然視模糊程度混合 30% AI，極限使用 80%。細字、臉部和遠景請放大核對。'}),
+      el('div',{id:'zoomActions'},el('button',{type:'button',id:'inspectStart',class:'btn small',onclick:function(){setTool('inspect');}},'點選主體看原尺寸'),
+        f.roi?el('button',{type:'button',class:'btn small',onclick:function(){commitFix('已恢復全圖 AI',function(v){v.roi=null;});}},'恢復全圖 AI'):null),
+      el('p', { class: 'hint', id: 'pxNote', text: note, hidden:!note }),
+      gpu ? zrRow() : el('p', { class: 'hint', text: '這個瀏覽器不能用放大修復（需要 WebGL 2），仍可使用下方的修復工具。' }),
+      gpu && f.zrk ? zrkRow() : null,
+      fixRow('pxn','色噪抑制',0,100,String),
       fixRow('pxd', '細節還原', 0, 100, String),
       pxLazyRow('pxs', '去手震', 'shake', 'pxl'),
       pxLazyRow('pxg', '去眩光', 'glare', 'pxk'),
-      el('p', { class: 'hint', text: '放大修復用 AI 把糊掉的輪廓和紋理重新畫出來，修復倍率越大修得越多；招牌上很小的字可能會被畫成像字、但不是原本的字。細節還原補回降噪抹掉的紋理；去手震修正按快門時的直線晃動；去眩光去掉路燈、聚光燈旁那層霧光。' })
+      el('p',{class:'hint',text:'修復倍率是模糊估算，與鏡頭倍率不同。AI 可能補出錯誤細節。處理大圖時可以關閉輸出面板來停止後續分塊。'})
     ], PX_KEYS);
   }
   // 套用到全部: what was measured on this photo does not carry over; each photo gets its own 一鍵修復.
-  function pxStrip(f) { f.zr = 0; f.zrk = 0; f.zrl = 0; f.pxs = 0; f.pxa = 0; f.pxl = 0; f.pxg = 0; f.pxk = 0; return f; }
+  function copySharedFix(src, dst) {
+    var f = Object.assign({}, FIX_DEF, src.fix || {}), old = fixOf(dst);
+    PX_KEYS.forEach(function (key) { if (key !== 'pxd') f[key] = old[key] || 0; });
+    LOCAL_KEYS.forEach(function(k){f[k]=old[k]||0;});
+    setFix(dst, f);
+  }
   function buildFixPanel() {
     var panel = $('#panel-fix');
     var p = currentPhoto();
     if (!p) { panel.replaceChildren(); return; }
     var allBtn = showIf(el('button', { type: 'button', class: 'btn small', onclick: applyFixToAll }, '套用到全部照片'), function () {
       var cp = currentPhoto();
-      return !!cp && !cp.sample && curFixActive() && photos.filter(function (x) { return !x.sample; }).length > 1;
+      return !!cp && !cp.sample && (toneActive(cp.fix)||wbActive(cp.fix)||(cp.fix&&cp.fix.pxd)) && photos.filter(function (x) { return !x.sample; }).length > 1;
     });
     var head = el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '自動修復' })),
-      el('p', { class: 'hint', text: '水面、玻璃反光或起霧讓照片發白時，先按「自動修復」，再用滑桿微調。只會改目前這張。' }),
+      el('p', { class: 'hint', text: '整張偏白或起霧時使用。只修局部反光請用上方的選區工具。' }),
       el('div', { class: 'btnrow' },
         el('button', { type: 'button', class: 'btn small primary', onclick: runAutoFix }, '自動修復'),
-        showIf(holdButton('按住看原圖'), curFixActive),
+        showIf(holdButton('按住看修復前'), curFixActive),
         allBtn));
     var veil = fixCard('去霧與反光', [
       fixRow('dehaze', '去霧', 0, 100, String),
@@ -4643,9 +5310,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ], ['clarity', 'vib']);
     var resetAll = el('button', { type: 'button', class: 'btn small ghost' }, rstIcon(), '還原這張的修復');
     resetAll.addEventListener('click', function () {
-      commitFix('已還原這張的修復', function (f) { FIX_KEYS.concat(WB_KEYS, PX_KEYS).forEach(function (k) { f[k] = 0; }); });
+      commitFix('已還原這張的修復', function (f) { FIX_KEYS.concat(WB_KEYS, PX_KEYS,LOCAL_KEYS).forEach(function (k) { f[k] = 0; }); });
     });
-    panel.replaceChildren(head, pxCard(), wbCard(), veil, tone, showIf(el('div', { class: 'tabrst' }, resetAll), function () { var f = fixOf(currentPhoto()); return fixActive(f) || wbHas(f); }));
+    panel.replaceChildren(pxCard(), localCard(), head, wbCard(), veil, tone, showIf(el('div', { class: 'tabrst' }, resetAll), function () { var f = fixOf(currentPhoto()); return fixActive(f) || wbHas(f) || !!f.zone; }));
     refreshVisibility();
   }
   function signed(v) { return (v > 0 ? '+' : '') + v; }
@@ -4660,10 +5327,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var c = makeCanvas(TILE, TILE), g = c.getContext('2d'), pr = PRESETS[id] || PRESETS.none, fx = pr.fx || {};
     g.drawImage(base, 0, 0);
     if (pr.color) {
-      var lut = buildLUT(13, buildColorFn(pr.color), 1, null), im = g.getImageData(0, 0, TILE, TILE);
-      applyLUT(im.data, lut, 13);
+      var ts={scene:(currentPhoto()||{}).scene,flt:{preset:id,adapt:S.flt.adapt}};
+      var lut = buildLUT(17, profileFn(pr,ts,'srgb'), 1, null), im = g.getImageData(0, 0, TILE, TILE);
+      applyLUT(im.data, lut, 17);
       g.putImageData(im, 0, 0);
     }
+    if (id === 'nighthalo' || id === 'cinestill') drawGlow(g, c, TILE, TILE, fx.glow, fx.glowType, 'srgb');
     if (fx.vignette) drawVignette(g, TILE, TILE, fx.vignette);
     return c;
   }
@@ -4671,7 +5340,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function ensureThumbBase() {
     var p = currentPhoto();
     if (!p || !currentPrev) return null;
-    var baseKey = p.id + '|' + fixSig(p.fix);
+    var baseKey = p.id + '|' + fixSig(p.fix) + '|' + S.flt.adapt;
     if (thumbBase.key !== baseKey) {
       if (thumbBase.canvas) releaseCanvas(thumbBase.canvas);
       thumbCache.forEach(function (c) { releaseCanvas(c); });
@@ -4806,7 +5475,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     panel.replaceChildren(
       card('攝影風格', [
         groups,
-        el('p', { class: 'hint', text: 'iPhone 16 起的攝影風格。膚色底調主要改變皮膚的底色；氛圍風格像濾鏡，會改變整張照片的氣氛，但會盡量保住膚色。這些是照 Apple 的說明調出來的近似效果，不是 Apple 的演算法。' }),
+        el('p', { class: 'hint', text: '模擬 iPhone 攝影風格。膚色底調主要改變皮膚的底色，氛圍風格會調整整張照片並盡量保住膚色。' }),
         switchRow('sty.bg', '模糊背景也套用風格')
       ]),
       card('調色盤', [
@@ -4822,7 +5491,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         showIf(rangeRow('sty.texAmt', '強度', 0, 100, 1, String), function () { return S.sty.tex !== 'none'; }),
         switchRow('sty.grain', '顆粒'),
         showIf(rangeRow('sty.grainAmt', '顆粒強度', 0, 100, 1, String), function () { return S.sty.grain; }),
-        el('p', { class: 'hint', text: 'iPhone 18 Pro 新增的質感。柔膚是自然的美顏，皮膚的細紋和斑點變淡，但保留毛孔；光暈讓亮部變柔和、微微發光，臉上的油光也會收一點；底片會在強光周圍加上紅色光暈，像 CineStill 底片，選了會自動加顆粒。' })
+        el('p', { class: 'hint', text: '柔膚會減淡細紋與斑點。光暈柔化亮部，底片在強光周圍加入紅色光暈和顆粒。搭配濾鏡時，兩種顆粒會取強度較高者。' })
       ]),
       tabResetRow('style')
     );
@@ -4861,8 +5530,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     panel.replaceChildren(
       card('濾鏡', [
         groups,
-        showIf(rangeRow('flt.amount', '強度', 0, 100, 1, function (v) { return v + '%'; }), function () { return S.flt.preset !== 'none'; }),
-        el('p', { class: 'hint', text: '相機和底片濾鏡是照各家色調特徵調出來的近似風格，不是原廠演算法；徠卡風是專為 iPhone 照片調的，用 iPhone 拍的照片效果最準。換濾鏡時，顆粒、暗角這些質感會換成該濾鏡的預設值。' })
+        showIf(rangeRow('flt.amount', '濾鏡強度', 0, 100, 1, function (v) { return v + '%'; }), function () { return S.flt.preset !== 'none'; }),
+        showIf(rangeRow('flt.adapt','場景適應',0,100,1,function(v){return v+'%';}),function(){return S.flt.preset!=='none';}),
+        el('p',{class:'hint',text:'光線判讀 · '+sceneName((currentPhoto()||{}).scene)+'。場景適應會依原圖明暗、色彩與膚色調整配方，設為 0 可用固定配方。強度也控制濾鏡質感，手動微調與風格獨立保留。相機和底片均為模擬。'})
       ]),
       card('微調', [
         rangeRow('flt.exposure', '曝光', -100, 100, 1, function (v) { return (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV'; }),
@@ -5007,7 +5677,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       var d = dims(currentPrev), kk = Math.min(1, 520 / Math.max(d.w, d.h));
       frameThumbSrc = { key: p.id, canvas: scaledCopy(currentPrev, Math.max(1, Math.round(d.w * kk)), Math.max(1, Math.round(d.h * kk)), 'srgb') };
     }
-    var job = ++frameThumbJob, vals = valsFor(p), opt = { space: 'srgb', fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 };
+    var job = ++frameThumbJob, vals = valsFor(p), opt = { space: 'srgb', scene:p.scene, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 };
     var specs = [];
     FRAME_STYLES.forEach(function (f) { specs = specs.concat(fontSpecs(styleVariant(f[0]))); });
     ensureSpecs(specs).then(function () {
@@ -5056,7 +5726,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         el('p', { class: 'hint', text: '點一下換樣式，細節在下面調整。不想要畫框，就關掉右上角的開關。' })
       ], 'frame.on'),
       showIf(el('section', { class: 'card' }, el('div', { class: 'card-h' }, el('h2', { text: '只輸出照片' })),
-        el('p', { class: 'hint', text: '畫框關閉中：輸出只有照片本身，用原圖的大小（太大時縮到瀏覽器能處理的上限）。風格、濾鏡、修復、日期戳記和浮水印照樣會套用。要加畫框，打開右上角的開關。' })),
+        el('p', { class: 'hint', text: '畫框關閉中。可以在輸出頁選擇原圖或縮小尺寸。風格、濾鏡、修復、日期戳記和浮水印照樣會套用。要加畫框，打開右上角的開關。' })),
         function () { return frameStyle(S) === 'none'; }),
       showIf(card('畫面', [
         selectRow('ratio', '比例', RATIOS),
@@ -5125,7 +5795,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ];
     if (P3_OK) rows.push(segRow('out.space', '色彩', [['auto', '自動'], ['p3', 'Display P3'], ['srgb', 'sRGB']]));
     rows.push(el('p', { class: 'hint', id: 'outSize' }));
-    rows.push(el('p', { class: 'hint', text: '長邊選「原圖」時，照片在畫框裡也保持原本的每個像素，畫框加在外面，所以整張圖會比原圖大一些；選數字就是整張圖的長邊，照片會跟著縮放。沒有畫框的照片一律用原圖大小輸出。JPG 品質調到 100 最接近原檔，PNG 完全不壓縮但檔案很大。' }));
+    rows.push(el('p', { class: 'hint', text: '長邊選「原圖」時，照片在畫框裡也保持原本的每個像素，畫框加在外面，所以整張圖會比原圖大一些；選數字就是整張圖的長邊，照片會跟著縮放。無框時也能縮小，原圖較小時不額外放大。JPG 品質調到 100 最接近原檔，PNG 是無損壓縮但檔案很大。' }));
     var label = '重設這張的所有調整';
     var reset = el('button', { type: 'button', class: 'btn small' }, label);
     var armed = 0;
@@ -5155,7 +5825,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       card('拍攝資訊與 HDR', [
         switchRow('out.exif', '寫入拍攝日期、相機和鏡頭'),
         showIf(switchRow('out.gps', '寫入位置'), function () { return !!PREFS.out.exif; }),
-        switchRow('out.hdr', '保留 HDR 亮度'),
+        switchRow('out.hdr', '保留相容的 JPG HDR'),
+        showIf(switchRow('out.editedHDR','修圖後仍沿用原 HDR 增益圖'),function(){return PREFS.out.hdr&&PREFS.out.format==='jpg';}),
+        el('p',{class:'hint',id:'hdrNotice',text:'有調色、修復或浮水印時預設使用 SDR。強制沿用 HDR 可能引起亮度偏差。HEIC 的 HDR 增益圖目前無法讀取。'}),
+        el('p',{class:'hint',id:'actualMeta',text:keepNote(currentPhoto())}),
         el('p', { class: 'hint', text: IS_ANDROID
           ? '照片本來有的才會寫入。Android 挑照片時，系統通常會先把位置拿掉，所以多半帶不出位置。HDR 只能存在 JPG 裡。每張照片帶得出什麼，「照片」裡會寫。'
           : '照片本來有的才會寫入，存進相簿後會照拍攝時間排。挑照片畫面上的「選項」可以拿掉位置，要帶位置就讓「位置」保持打開。HDR 只能存在 JPG 裡，iPhone 照片的 HDR 也要拍攝資訊一起寫入才有效。每張照片帶得出什麼，「照片」裡會寫。' })
@@ -5175,9 +5848,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     buildPhotoPanel(); buildFixPanel(); buildStylePanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
     refreshVisibility();
   }
-  // Without a frame, or with 長邊 set to 原圖 (0), the photo keeps its own pixel size and the frame is built around it.
+  // Respect the selected long edge for unframed images, without enlarging smaller originals.
   // outSize still caps the whole image at what the browser can hold.
-  function nativeOut(p) { return frameStyle(p.s || S) === 'none' || !PREFS.out.long; }
+  function nativeOut(p) { return !PREFS.out.long || (frameStyle(p.s || S)==='none' && PREFS.out.long>=Math.max(p.w,p.h)); }
   function outLong(p) {
     if (!nativeOut(p)) return PREFS.out.long;
     var L = frameLayout(p.w, p.h, p.s || S);
@@ -5187,6 +5860,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var e = document.getElementById('outSize');
     var p = currentPhoto();
     if (!e || !p) return;
+    if($('#actualMeta'))$('#actualMeta').textContent=keepNote(p);
     var O = outSize(frameLayout(p.w, p.h, S), outLong(p));
     e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（照片太大，已縮到瀏覽器能處理的上限）'
       : nativeOut(p) ? (frameStyle(S) === 'none' ? '（沒有畫框，跟原圖一樣大）' : '（照片保持原圖的 ' + p.w + ' × ' + p.h + '）') : '') + '。';
@@ -5196,7 +5870,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   var TABS = ['photo', 'fix', 'style', 'filter', 'text', 'wm', 'layout', 'out'];
   function selectTab(name) {
     if (TABS.indexOf(name) < 0) name = 'text';
-    if (name !== 'fix') setWbPick(null);
+    if (name !== 'fix') {setWbPick(null);setTool('');setCompare(false);}
+    if(name==='photo') buildPhotoPanel();
     if (name === 'style') setTimeout(refreshStyleThumbs, 0);
     if (name === 'filter') setTimeout(refreshFilterThumbs, 0);
     if (name === 'layout') setTimeout(refreshFrameThumbs, 0);
@@ -5208,7 +5883,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       document.getElementById('panel-' + t).hidden = !on;
     });
     lsSet(LS.tab, name);
-    if (name === 'out') updateSizeHint();
+    if (name === 'out') {buildOutPanel();refreshVisibility();updateSizeHint();}
   }
   function renderStrip() {
     var strip = $('#strip');
@@ -5266,6 +5941,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   var results = [], resIdx = 0, sheetOpen = false, exporting = false;
   function openSheet(n) {
     results.forEach(function (r) { URL.revokeObjectURL(r.url); });
+    clearTimeout(toastTimer);$('#toast').hidden=true;
     results = []; resIdx = 0; sheetOpen = true;
     $('#resImg').removeAttribute('src');
     $('#resMeta').textContent = '';
@@ -5286,6 +5962,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     results = [];
     $('#resStrip').replaceChildren();
     $('#resProgress').textContent = '';
+    if(!exporting)requestRender();
   }
   function showResult(i) {
     var r = results[i];
@@ -5331,14 +6008,14 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function exportList(list) {
     if (!list.length || exporting) return;
-    exporting = true;
+    exporting = true;stopZoomPreview();clearPhotoCache();clearBlurCache();pxCache={key:'',data:null};
     openSheet(list.length);
-    var chain = Promise.resolve();
+    var chain = Promise.resolve(),failures=0;
     list.forEach(function (p, i) {
       chain = chain.then(function () {
         if (!sheetOpen) return;
         $('#resProgress').textContent = '輸出中 ' + (i + 1) + ' / ' + list.length + '…';
-        return nextFrame().then(nextFrame).then(function () { return exportPhoto(p); }).then(function (r) {
+        return nextFrame().then(nextFrame).then(function () { return exportPhoto(p,(i+1)+' / '+list.length); }).then(function (r) {
           if (!sheetOpen) return;
           r.url = URL.createObjectURL(r.blob);
           results.push(r);
@@ -5349,15 +6026,17 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
           $('#resStrip').append(b);
           if (idx === 0) showResult(0); else refreshSheetButtons();
         }).catch(function (e) {
+          if(!sheetOpen||e.name==='AbortError')return;
+          failures++;
           console.error(e);
-          toast((p.name || '照片') + ' 輸出失敗，可以到「輸出」把長邊調小再試');
+          toast((p.name || '照片') + ' 輸出失敗，請先停用放大修復或改用較小的照片再試');
         });
       });
     });
     chain.then(function () {
       exporting = false;
-      if (!sheetOpen) return;
-      $('#resProgress').textContent = results.length > 1 ? '完成，共 ' + results.length + ' 張。' : '';
+      if (!sheetOpen) {requestRender();return;}
+      $('#resProgress').textContent = failures ? '完成 '+results.length+' 張，失敗 '+failures+' 張。可關閉 AI 或縮小尺寸後重試。' : results.length > 1 ? '完成，共 ' + results.length + ' 張。' : '';
       refreshSheetButtons();
     });
   }
@@ -5413,13 +6092,14 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     previewCanvas = $('#preview');
     stageInner = $('#stageInner');
     initWbPick();
+    initStudio();
     addSample();
     wire();
     rebuildPanels();
     renderStrip();
     updateActions();
     updateReadout();
-    selectTab(lsGet(LS.tab) || 'text');
+    selectTab(lsGet(LS.tab) || 'fix');
     requestRender();
     loadStoredImages().then(function () { rebuildPanels(); requestRender(); });
     initDownloads();

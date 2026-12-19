@@ -212,7 +212,7 @@
     return T.px;
   }
 
-  function run(rgba, W, H, onTile) {
+  function prepare() {
     var gl = init();
     if (!gl) throw new Error('zoomsr: ' + (state.err || 'unavailable'));
     if (!state.weights) throw new Error('zoomsr: weights not loaded');
@@ -224,6 +224,38 @@
     }
     if (!state.packed) pack(gl);
     textures(gl);
+    return gl;
+  }
+
+  // Reuse one GPU buffer and consume the padded output before the next tile.
+  // The 34 spatial convolutions can reach up to 34 source pixels beyond each edge.
+  async function stream(rgba, W, H, consume, cancelled, bounds) {
+    var gl = prepare(), step = 208, pad = 34;
+    var count = 0, done = 0;
+    function needed(x,y){
+      return !bounds || (x < bounds.right && y < bounds.bottom && x+step > bounds.left && y+step > bounds.top);
+    }
+    for (var j=0;j<H;j+=step) for (var i=0;i<W;i+=step) if(needed(i,j))count++;
+    try {
+      for (var y = 0; y < H; y += step) for (var x = 0; x < W; x += step) {
+        if(!needed(x,y))continue;
+        if (cancelled && cancelled()) throw new DOMException('Stopped', 'AbortError');
+        if (gl.isContextLost() || gl !== state.gl) throw new Error('WebGL context lost');
+        var left = Math.max(0, x - pad), top = Math.max(0, y - pad);
+        var right = Math.min(W, x + step + pad), bottom = Math.min(H, y + step + pad);
+        var px = runTile(gl, rgba, W, H, left, top, right, bottom);
+        if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('WebGL inference failed');
+        consume(px, { x, y, x2: Math.min(x+step,W), y2: Math.min(y+step,H), left, top,
+          w: (right-left)*UP, h: (bottom-top)*UP, done: ++done, count });
+        if (done < count) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+  }
+
+  function run(rgba, W, H, onTile) {
+    var gl = prepare();
     var OW = W * UP, OH = H * UP, out = new Uint8ClampedArray(OW * OH * 4), nT = Math.ceil(W / TILE) * Math.ceil(H / TILE), done = 0;
     for (var ty = 0; ty < H; ty += TILE) for (var tx = 0; tx < W; tx += TILE) {
       var x0 = Math.max(0, tx - PAD), y0 = Math.max(0, ty - PAD), x1 = Math.min(W, tx + TILE + PAD), y1 = Math.min(H, ty + TILE + PAD);
@@ -261,6 +293,7 @@
     error: function () { return state.err; },
     ready: function () { return !!state.weights; },
     load: load,
+    stream: stream,
     run: run
   };
 })();

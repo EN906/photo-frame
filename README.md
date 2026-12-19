@@ -18,19 +18,19 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
-- 內建 21 種濾鏡（電影暖橙、日系灰霧、徠卡風、底片、CCD 等），可微調顆粒、暗角、光暈，也能加日期戳記
-- 「徠卡風」有 5 種：經典、生動、M10-R、M9、M3（黑白），是專為 iPhone 照片調的徠卡色調，用 iPhone 拍的照片效果最準。這些是近似效果，不是徠卡的演算法；目前只有網頁版有
-- 「風格」分頁有 iPhone 16 起的 15 種攝影風格：6 種膚色底調（標準、琥珀色、金色、玫瑰金色、中性、玫瑰冷色）和 9 種氛圍風格（鮮豔、自然、夢幻光芒、戲劇、寧靜、溫馨、空靈、黑白柔和、黑白鮮明）。可以像 iPhone 一樣在調色盤上拖曳，調整色調（亮暗）和顏色（濃淡），也能調強度
-- 「風格」分頁也有 iPhone 18 Pro 的質感：柔膚（自然的美顏，會先找出照片裡的人臉，只柔化皮膚）、光暈、底片，以及顆粒。攝影風格和質感都是照 Apple 的說明做的近似效果，不是 Apple 的演算法
+- 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%，依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
+- 「徠卡風」可選經典、生動、M10-R、M9、M9 柔和與 M3 黑白。人像可以先試 M9 柔和，夜景招牌可試底片組的夜燈柔暈。各款以視覺效果為調校目標，沒有經過成對實拍的色彩校準。
+- 「風格」提供 15 種模擬攝影風格，可獨立調整底調、色彩和強度。
+- 柔膚、光暈、底片和顆粒可自行組合。顆粒按明暗改變強度，與濾鏡顆粒取較強者。重複輸出相同尺寸與設定會保留相同顆粒位置。
 - 「版面」有 6 種畫框：模糊背景、徠卡風資訊條、35mm 底片條、CCD 相機螢幕、拍立得、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
-- 每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。想讓其他張跟某一張一樣，到「照片」按「把這張的調整套用到其他張」
-- 「修復」分頁專門救被水面、玻璃反光或霧氣弄得發白的照片：按「自動修復」就會去霧，也能自己調整去霧、亮部、暗部、清晰度和鮮豔度；長按「按住看原圖」可以和原圖比較，調好的修復也能套用到全部照片
+- 各張照片在目前工作階段保留自己的調整。按住預覽右下角可查看原圖。「按住看修復前」則保留其他色彩和版面效果。批次套用共通調整時，每張保留自己的反光範圍、AI 主體、修復倍率、色噪、手震與眩光參數。
+- 「修復」的水面模式抑制反光並加強波紋，鏡面模式水平平滑水波，玻璃模式減輕白霧。先點水岸線指定下方，再塗抹、擦除或退一筆。只要手繪可先「清空範圍」。玻璃預設使用現有選區，沒有選區時套用全圖。無法還原完全過曝或被遮住的景物。
 - 「修復」分頁也能修偏色（白平衡）：點一下照片上原本是白色的地方（或點皮膚），就會校正偏紫、偏藍、偏黃的顏色；遇到聖誕燈、霓虹燈這種混合光，可以只修被色光照到的地方，背景燈光的顏色保留；也有「自動」和色溫、色調滑桿
-- 「修復」分頁最上面是「數位放大修復」：放大到超過鏡頭倍率拍的照片（數位變焦），常常糊成一片、像水彩畫。按「一鍵修復」會先量出這張大概等於放大了幾倍，再用 AI 超解析（Real-ESRGAN）把輪廓和紋理重新畫出來，「修復倍率」可以自己調；同一張卡片還有細節還原、去手震、去眩光。AI 是「補畫」細節：招牌上很小的字可能會被畫成像字、但不是原本的字，要知道原本寫什麼，請以原圖為準。這項需要瀏覽器支援 WebGL 2（近幾年的 iPhone、Android 手機和電腦都可以），大照片會處理比較久
+- 「數位放大修復」中，保真只做傳統處理，自然在偵測到足夠模糊時以 30% 補入 AI 亮度細節，極限望遠為 80%。AI 使用本機 WebGL 2，需要可用的 GPU 和模型。點選主體後可比較局部原尺寸和修復，或把 AI 限制在主體周圍。AI 可能產生錯誤紋理，請核對文字與人臉。關閉輸出面板可在分塊之間停止 AI。
 - 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，風格、濾鏡、文字、版面也能一次還原整頁，「輸出」裡也能把這張的所有調整一次還原；按錯了可以馬上按「復原」
-- 讀進照片和輸出時都保持清晰：Safari 原本會把大照片先縮小再放大，現在避開了，2400 萬像素的照片也一樣清楚
-- 輸出的檔案會帶上原圖的拍攝日期、相機和鏡頭資訊、位置，存進相簿後會照拍攝時間排；iPhone 照片的 HDR（讓亮部在 iPhone 螢幕上更亮的資訊）也會留在 JPG 裡，加了畫框也一樣。挑照片畫面上的「選項」可以拿掉位置，要帶位置就讓「位置」保持打開（Android 挑照片時，系統通常會先把位置拿掉，所以多半帶不出位置）。這三樣都能在「輸出」裡分別關掉
-- 輸出時照片保持原圖的每個像素：「輸出」的長邊預設是「原圖」，加了畫框也一樣，畫框加在照片外面。4800 萬像素這種特別大的照片會縮到約 4000 萬像素，免得 iPhone 記憶體不夠讓 App 重新載入。想要小一點的檔案，長邊可以改成 2048、3072 或 4096
+- 預覽以縮圖即時運算，原尺寸比較只顯示望遠處理。大圖匯出時，細節還原和去手震會分段計算。原尺寸受瀏覽器可用畫布和記憶體限制，遇到輸出失敗可降低長邊或先關閉放大修復。
+- 原圖具備相容資料時，輸出可保留拍攝資訊與位置。JPG 在調色、修復、加浮水印或 CCD 畫框後預設輸出 SDR。手動開啟沿用原 HDR 增益圖可能造成亮度不符。未重算 HDR，HEIC 增益圖也不支援。儲存前請確認成品列出的實際資訊。
+- 長邊預設原圖。無框也可選 2048、3072 或 4096 像素，小於指定尺寸的無框照片維持原大小。加框時指定的尺寸包含外框。
 
 照片只在手機上處理，不會上傳到任何地方。
 
@@ -107,19 +107,19 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - It opens full screen, like an app
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
-- It includes 21 filters (warm cinematic, faded Japanese style, Leica style, film, CCD and more), with adjustable grain, vignette and glow, plus an optional date stamp
-- The 徠卡風 (Leica style) group has 5 Leica-style looks tuned for iPhone photos: 經典 (Classic), 生動 (Vivid), M10-R, M9 and M3 (black and white). They work best on photos taken with an iPhone. They are approximations, not Leica's own processing. For now they are on the website only
-- The 風格 (Style) tab has the 15 Photographic Styles from iPhone 16 onward: 6 skin undertones (Standard, Amber, Gold, Rose Gold, Neutral, Cool Rose) and 9 moods (Vibrant, Natural, Luminous, Dramatic, Quiet, Cozy, Ethereal, Muted B&W, Stark B&W). As on iPhone, drag on the pad to adjust tone (lighter or darker) and color (paler or richer), and set the strength
-- The 風格 tab also has the iPhone 18 Pro textures: Soft Skin (a natural beauty effect that first finds the faces in the photo and smooths only skin), Glow and Film, plus grain. The styles and textures are approximations based on Apple's descriptions, not Apple's own processing
+- Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
+- The Leica-inspired group includes Classic, Vivid, M10-R, M9, M9 Soft and M3 monochrome. Try M9 Soft for portraits or Night Halation in the film group for neon. These are artistic interpretations without a paired camera calibration.
+- The Style tab offers 15 photographic styles with separate tone, colour and strength controls.
+- Combine skin smoothing, glow or film texture with grain. Grain responds to luminance, uses the stronger of the two settings and stays consistent across repeated exports of the same size.
 - The 版面 (Layout) tab offers 6 frame styles: blurred background, a Leica-style info bar, a 35mm film strip, a CCD camera screen, an instant photo and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
-- Each photo keeps its own adjustments: a newly added photo starts as the original, with no frame, and switching photos keeps each one's changes. To make the other photos match one, open the 照片 (Photo) tab and tap 把這張的調整套用到其他張 (Apply this photo's adjustments to the others)
-- The 修復 (Repair) tab rescues photos washed out by glare off water or glass, or by haze: tap 自動修復 (Auto Repair) to remove the haze, or adjust dehaze, highlights, shadows, clarity and vibrance yourself. Press and hold 按住看原圖 (Hold to See Original) to compare with the original, and apply the same repair to all your photos at once
+- Each photo keeps separate edits in this session. Hold the preview button to see the original. The repair comparison retains grading and framing. When copying edits, each target retains its own reflection selection, AI subject, zoom, chroma noise, shake and glare settings.
+- Use Water to tame glare and retain ripples, Mirror to smooth ripples horizontally, or Glass to reduce haze. Tap the waterline to select the area below it. Paint, erase and undo strokes as needed. Clear the area first for a brush-only selection. Glass uses the existing area or the entire image by default. Clipped or obscured detail cannot be recovered.
 - The 修復 tab also fixes colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
-- At the top of the 修復 tab is 數位放大修復 (Digital Zoom Repair): photos zoomed in past the lens's own range often come out smeared, like a watercolour. Tap 一鍵修復 (One-Tap Repair) and the app first measures roughly how far the photo was zoomed, then uses AI super-resolution (Real-ESRGAN) to redraw edges and texture; you can set the 修復倍率 (repair strength) yourself. The same card also has detail recovery, shake removal and glare removal. The AI redraws detail it cannot see: very small text on signs may come out looking like writing but not the original words, so check the original photo when the exact text matters. It needs a browser with WebGL 2 (recent iPhones, Android phones and computers have it), and large photos take longer
+- Faithful uses conventional processing. Natural adds 30% AI luminance detail when sufficient blur is detected. Extreme uses 80%. AI needs a compatible WebGL 2 implementation and local weights. Tap the subject for a full-size comparison or restrict AI to that region. Check faces and text for invented details. Closing the export panel stops further tiles.
 - Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, the style, filter, text and layout tabs can each be reset as a whole, and the 輸出 (Export) tab can reset all of one photo's adjustments at once. If you reset something by mistake, tap 復原 (Undo) right away
-- Photos stay sharp when they are read in and exported: Safari used to shrink large photos and enlarge them again, which the app now avoids, so 24-megapixel photos stay as sharp as smaller ones
-- Exports carry the original photo's date, camera and lens details and location, so saved copies sort by when they were taken; the HDR information in iPhone photos (which makes highlights brighter on an iPhone screen) is kept in JPG exports too, frame or not. The iPhone photo picker's Options menu can remove location; to keep it, leave Location turned on there (Android's photo picker usually removes location before the app sees the photo, so it usually cannot be kept there). Each of the three can be turned off in the 輸出 (Export) tab
-- Exports keep every pixel of the original photo: the 長邊 (long edge) setting in the 輸出 (Export) tab defaults to 原圖 (original), even with a frame, which is added around the photo. Very large photos, such as 48-megapixel ones, are reduced to about 40 megapixels so the iPhone does not run out of memory and reload the app. For smaller files, set the long edge to 2048, 3072 or 4096
+- The preview uses a smaller copy. The detail comparison isolates telephoto repairs. Large exports process detail and shake in strips. Canvas and memory limits vary by device. Reduce the long edge or disable AI if needed.
+- Compatible inputs can retain EXIF and location. JPEG exports with edits, watermarks or CCD frames default to SDR. Reusing an original gain map after edits may change luminance. HDR is not recomputed. HEIC gain maps are unsupported. Check the actual metadata listed at export.
+- The long edge defaults to the original photo size. Unframed photos can be reduced to 2048, 3072 or 4096 pixels. Smaller unframed originals keep their size. For framed photos a selected long edge includes the frame.
 
 Photos are processed only on your device and are never uploaded.
 
