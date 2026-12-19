@@ -20,13 +20,16 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
 - 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%（徠卡風為 25%），依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
 - 「徠卡風」可選經典、生動、M10-R、M9、M9 柔和與 M3 黑白。人像可以先試 M9 柔和，夜景招牌可試底片組的夜燈柔暈。各款是近似的色調，不是徠卡官方的演算法。在 iPhone 上會直接用 Display P3 的顏色計算，色彩比較飽滿。
-- 「風格」提供 15 種模擬攝影風格，可獨立調整底調、色彩和強度。
+- 「風格」提供 15 種模擬攝影風格，可獨立調整底調、色彩和強度。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，兩者可以一起用。
+- 「濾鏡」裡的「色彩分級」可以分別替暗部、中間調和亮部加上顏色，亮度不變，像電影調色；青橙、暖陽、冷調電影、復古綠可以一鍵套用再微調。
+- 「濾鏡」裡的「天空與地景」會自動找出天空（明亮或偏藍、平滑、連到照片上緣的區域，邊緣跟著山稜和屋頂），分開調整天空的曝光、雲層層次、飽和、色溫，以及地景的曝光和暖光；有戲劇天空、黃金時刻、清爽藍天三種起點，按住按鈕可以看天空範圍。
 - 柔膚、光暈、底片和顆粒可自行組合。顆粒按明暗改變強度，與濾鏡顆粒取較強者。重複輸出相同尺寸與設定會保留相同顆粒位置。
 - 「版面」有 6 種畫框：模糊背景、徠卡風資訊條、35mm 底片條、CCD 相機螢幕、拍立得、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
 - 各張照片在目前工作階段保留自己的調整。按住預覽右下角可查看原圖。「按住看修復前」則保留其他色彩和版面效果。批次套用共通調整時，每張保留自己的反光範圍、AI 主體、修復倍率、色噪、手震與眩光參數。
 - 「修復」的水面模式抑制反光並加強波紋，鏡面模式水平平滑水波，玻璃模式減輕白霧。先點水岸線指定下方，再塗抹、擦除或退一筆。只要手繪可先「清空範圍」。玻璃預設使用現有選區，沒有選區時套用全圖。無法還原完全過曝或被遮住的景物。
+- 同一張卡片的「倒影」會把水岸線上方的景物鏡射到下方，做出湖面倒影，可以調倒影強度和水波，也能用塗抹限定水面的範圍。這是合成的效果。
 - 「修復」分頁也能修偏色（白平衡）：點一下照片上原本是白色的地方（或點皮膚），就會校正偏紫、偏藍、偏黃的顏色；遇到聖誕燈、霓虹燈這種混合光，可以只修被色光照到的地方，背景燈光的顏色保留；也有「自動」和色溫、色調滑桿
-- 「數位放大修復」中，保真只做傳統處理，自然在偵測到足夠模糊時以 30% 補入 AI 亮度細節，極限望遠為 80%。AI 使用本機 WebGL 2，需要可用的 GPU 和模型。點選主體後可比較局部原尺寸和修復，或把 AI 限制在主體周圍。AI 可能產生錯誤紋理，請核對文字與人臉。關閉輸出面板可在分塊之間停止 AI。
+- 「數位放大修復」中，保真只做傳統處理，自然在偵測到足夠模糊時以 30% 補入 AI 亮度細節，極限望遠為 80%。AI 會用自己的細節取代手機放大時畫出來的水彩狀紋理，而不是疊在上面；拿同一個場景的光學 5 倍照片比對，這樣比較接近實際的樣子。AI 使用本機 WebGL 2，需要可用的 GPU 和模型。點選主體後可比較局部原尺寸和修復，或把 AI 限制在主體周圍。AI 可能產生錯誤紋理，請核對文字與人臉。關閉輸出面板可在分塊之間停止 AI。
 - 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，風格、濾鏡、文字、版面也能一次還原整頁，「輸出」裡也能把這張的所有調整一次還原；按錯了可以馬上按「復原」
 - 預覽以縮圖即時運算，原尺寸比較只顯示望遠處理。大圖匯出時，細節還原和去手震會分段計算。原尺寸受瀏覽器可用畫布和記憶體限制，遇到輸出失敗可降低長邊或先關閉放大修復。
 - 原圖具備相容資料時，輸出可保留拍攝資訊與位置。JPG 在調色、修復、加浮水印或 CCD 畫框後預設輸出 SDR。手動開啟沿用原 HDR 增益圖可能造成亮度不符。未重算 HDR，HEIC 增益圖也不支援。儲存前請確認成品列出的實際資訊。
@@ -109,13 +112,16 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - The save button opens the share sheet, so you can save straight to Photos
 - Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the Leica-inspired looks) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
 - The Leica-inspired group includes Classic, Vivid, M10-R, M9, M9 Soft and M3 monochrome. Try M9 Soft for portraits or Night Halation in the film group for neon. These are approximations, not Leica's own processing. On iPhone they work directly in Display P3, so colours stay rich.
-- The Style tab offers 15 photographic styles with separate tone, colour and strength controls.
+- The Style tab offers 15 photographic styles with separate tone, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the 濾鏡 (Filter) tab go on top, and the two can be combined.
+- Colour grading in the Filter tab tints the shadows, midtones and highlights separately without changing brightness, like a film grade. Teal & Orange, Warm Sun, Cool Cinema and Vintage Green are one-tap starting points.
+- Sky & Land in the Filter tab finds the sky automatically (bright or blue, smooth and joined to the top edge, with its edge following ridges and rooftops) and adjusts the sky's exposure, cloud detail, saturation and temperature apart from the land's exposure and warm light. Dramatic Sky, Golden Hour and Clear Blue are starting points, and a hold button shows the sky it found.
 - Combine skin smoothing, glow or film texture with grain. Grain responds to luminance, uses the stronger of the two settings and stays consistent across repeated exports of the same size.
 - The 版面 (Layout) tab offers 6 frame styles: blurred background, a Leica-style info bar, a 35mm film strip, a CCD camera screen, an instant photo and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
 - Each photo keeps separate edits in this session. Hold the preview button to see the original. The repair comparison retains grading and framing. When copying edits, each target retains its own reflection selection, AI subject, zoom, chroma noise, shake and glare settings.
 - Use Water to tame glare and retain ripples, Mirror to smooth ripples horizontally, or Glass to reduce haze. Tap the waterline to select the area below it. Paint, erase and undo strokes as needed. Clear the area first for a brush-only selection. Glass uses the existing area or the entire image by default. Clipped or obscured detail cannot be recovered.
+- Reflection, on the same card, mirrors everything above the waterline into the area below it to make a lake reflection, with strength and wave controls; brush strokes can limit where the water is. It is a made-up effect.
 - The 修復 tab also fixes colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
-- Faithful uses conventional processing. Natural adds 30% AI luminance detail when sufficient blur is detected. Extreme uses 80%. AI needs a compatible WebGL 2 implementation and local weights. Tap the subject for a full-size comparison or restrict AI to that region. Check faces and text for invented details. Closing the export panel stops further tiles.
+- Faithful uses conventional processing. Natural adds 30% AI luminance detail when sufficient blur is detected. Extreme uses 80%. The AI detail replaces the watercolour-like texture the phone paints in when it enlarges a crop instead of being layered on top; checked against an optical 5x shot of the same scene, this comes closer to what was really there. AI needs a compatible WebGL 2 implementation and local weights. Tap the subject for a full-size comparison or restrict AI to that region. Check faces and text for invented details. Closing the export panel stops further tiles.
 - Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, the style, filter, text and layout tabs can each be reset as a whole, and the 輸出 (Export) tab can reset all of one photo's adjustments at once. If you reset something by mistake, tap 復原 (Undo) right away
 - The preview uses a smaller copy. The detail comparison isolates telephoto repairs. Large exports process detail and shake in strips. Canvas and memory limits vary by device. Reduce the long edge or disable AI if needed.
 - Compatible inputs can retain EXIF and location. JPEG exports with edits, watermarks or CCD frames default to SDR. Reusing an original gain map after edits may change luminance. HDR is not recomputed. HEIC gain maps are unsupported. Check the actual metadata listed at export.

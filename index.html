@@ -245,6 +245,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 .studio-group .btn{flex:1;min-height:42px;white-space:nowrap;padding:9px 7px}
 .studio-group [aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 #zoneMask{pointer-events:none;position:absolute;opacity:.37}
+input.hue{-webkit-appearance:none;appearance:none;height:10px;border-radius:6px;margin:9px 0;background:linear-gradient(90deg,#f44,#fa3,#ee3,#5d5,#3cc,#38f,#a5f,#f4a,#f44)}
+input.hue::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #0006;box-shadow:0 1px 3px #0005}
+input.hue::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #0006}
+output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;height:.72em;border-radius:50%;background:var(--hue);margin-right:4px;vertical-align:-1px}
 .drawing #preview{cursor:crosshair;touch-action:none}
 #zoneSummary{font-size:.8rem;color:var(--muted);margin-right:auto}
 #zoneBar{z-index:3}
@@ -411,7 +415,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     out: { long: 0, format: 'jpg', quality: 92, space: 'auto', exif: true, gps: true, hdr: true, editedHDR:false },
     flt: { preset: 'none', amount: 100, adapt: 65, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
       grain: 0, vignette: 0, glow: 0, sharpen: 0, leak: 0, bg: true,
-      stamp: false, stampAuto: false, stampColor: '#ff7a1a', stampPos: 'br', stampSize: 3.6 },
+      stamp: false, stampAuto: false, stampColor: '#ff7a1a', stampPos: 'br', stampSize: 3.6,
+      grade: false, gShH: 200, gShS: 0, gMiH: 35, gMiS: 0, gHiH: 40, gHiS: 0, gBal: 0,
+      sky: false, skyEv: 0, skyCon: 0, skySat: 0, skyTemp: 0, landEv: 0, landWarm: 0 },
     sty: { style: 'standard', tone: 0, color: 0, palette: 50, tex: 'none', texAmt: 50, grain: false, grainAmt: 35, grainAuto: false, bg: true },
     aliases: {}
   };
@@ -974,18 +980,40 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       d[i + 2] = w0 * lut[c0 + 2] + w1 * lut[c1 + 2] + w2 * lut[c2 + 2] + w3 * lut[c3 + 2];
     }
   }
-  function colorSig(s) { var f = s.flt; return [f.preset, f.amount, f.adapt, sceneKey(s), f.exposure, f.contrast, f.saturation, f.temp, f.tint, f.fade].join(','); }
+  function colorSig(s) { var f = s.flt; return [f.preset, f.amount, f.adapt, sceneKey(s), f.exposure, f.contrast, f.saturation, f.temp, f.tint, f.fade, gradeSig(s)].join(','); }
+  /* ---------- 色彩分級: a tint for the shadows, the midtones and the highlights, as in Lightroom's colour grading ---------- */
+  var GRADE_KEYS = ['gShH', 'gShS', 'gMiH', 'gMiS', 'gHiH', 'gHiS', 'gBal'];
+  function gradeOn(s) { var f = s.flt; return !!f.grade && !!(f.gShS || f.gMiS || f.gHiS); }
+  function gradeSig(s) { return gradeOn(s) ? GRADE_KEYS.map(function (k) { return s.flt[k]; }).join(':') : ''; }
+  // A colour of hue h with its own luminance taken out, so adding it tints without brightening or darkening.
+  function hueTint(h, amount) {
+    var c = [0, 0, 0]; hsl2rgb(((h % 360) + 360) % 360, 1, 0.5, c);
+    var y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    return [(c[0] - y) * amount, (c[1] - y) * amount, (c[2] - y) * amount];
+  }
+  function gradeFn(s) {
+    if (!gradeOn(s)) return null;
+    var f = s.flt, sh = hueTint(f.gShH, f.gShS / 100 * 0.42), mi = hueTint(f.gMiH, f.gMiS / 100 * 0.28), hi = hueTint(f.gHiH, f.gHiS / 100 * 0.42);
+    var bal = (f.gBal || 0) / 100 * 0.3;
+    return function (c) {
+      var l = clamp01(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]), t = clamp01(l - bal + 0.5 * bal * bal);
+      // Shadows, midtones and highlights share every tone (they add up to 1); pure black and white stay neutral.
+      var ws = (1 - t) * (1 - t) * smooth(0, 0.07, l), wh = t * t * (1 - smooth(0.95, 1, l)), wm = 2 * t * (1 - t);
+      for (var m = 0; m < 3; m++) c[m] = clamp01(c[m] + sh[m] * ws + mi[m] * wm + hi[m] * wh);
+      return c;
+    };
+  }
   function filterSig(s) {
     var f = s.flt;
-    return [colorSig(s), f.grain, f.vignette, f.glow, f.sharpen, f.leak, f.stamp ? f.stampColor + f.stampPos + f.stampSize : 0, styleSig(s)].join(',');
+    return [colorSig(s), f.grain, f.vignette, f.glow, f.sharpen, f.leak, f.stamp ? f.stampColor + f.stampPos + f.stampSize : 0, styleSig(s), skySig(s)].join(',');
   }
   function colorActive(s) {
     var f = s.flt;
-    return (f.preset !== 'none' && f.amount > 0 && !!(PRESETS[f.preset] || {}).color) || !!(f.exposure || f.contrast || f.saturation || f.temp || f.tint || f.fade);
+    return (f.preset !== 'none' && f.amount > 0 && !!(PRESETS[f.preset] || {}).color) || !!(f.exposure || f.contrast || f.saturation || f.temp || f.tint || f.fade) || gradeOn(s);
   }
   function filterActive(s) {
     var f = lookEffects(s);
-    return colorActive(s) || !!(f.grain || f.vignette || f.glow || f.sharpen || f.leak || f.stamp) || styleActive(s) || grainOn(s);
+    return colorActive(s) || !!(f.grain || f.vignette || f.glow || f.sharpen || f.leak || f.stamp) || styleActive(s) || grainOn(s) || skyOn(s);
   }
   var lutCache = new Map();
   function getLUT(s, N, space) {
@@ -996,10 +1024,121 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var pf = pr.color && f.amount > 0 ? profileFn(pr,s,space) : null;
     var man = { manual: true, exposure: f.exposure / 100, contrast: f.contrast, sat: f.saturation, temp: f.temp, tint: f.tint, fade: f.fade };
     var mf = (man.exposure || man.contrast || man.sat || man.temp || man.tint || man.fade) ? buildColorFn(man) : null;
-    var lut = buildLUT(N, pf, f.amount / 100, gamutFn(mf,space));
+    // 色彩分級 comes last, on top of the look and the manual controls.
+    var gf = gradeFn(s), post = mf && gf ? function (c) { return gf(mf(c)); } : mf || gf;
+    var lut = buildLUT(N, pf, f.amount / 100, gamutFn(post,space));
     if (lutCache.size > 5) lutCache.delete(lutCache.keys().next().value);
     lutCache.set(key, lut);
     return lut;
+  }
+
+  /* ---------- 天空與地景: the sky is found automatically, then adjusted apart from the land below it ---------- */
+  var SKY_KEYS = ['skyEv', 'skyCon', 'skySat', 'skyTemp', 'landEv', 'landWarm'];
+  function skyOn(s) { var f = s.flt; return !!f.sky && SKY_KEYS.some(function (k) { return !!f[k]; }); }
+  function skySig(s) { return skyOn(s) ? SKY_KEYS.map(function (k) { return s.flt[k]; }).join(':') : ''; }
+  // Found on a grid of about 300 px: sky is bright or blue, smooth, and joined to the top edge through small steps
+  // in brightness and blueness, so it stops at a ridge, a roofline or a tree. Whatever the sky closes around (birds,
+  // wires, cloud detail, a sun) counts as sky. The edge then follows the photo's own brightness on a 900 px grid
+  // (a guided filter), and the local sky and land brightness are kept for a sharper edge at full size.
+  var skyMaskCache = { key: '', m: null }, skyView = null;
+  function skyMask(d, w, h) {
+    var g = gridAt(d, w, h, 900), W = g.w, H = g.h, N = g.n, key = W + 'x' + H + ':', i, j, x, y;
+    for (i = 0; i < 151; i++) { j = Math.floor((i + 0.5) / 151 * N); key += Math.round(g.Y[j] * 255).toString(36) + Math.round(g.B[j] * 63).toString(36); }
+    if (skyMaskCache.key === key) return skyMaskCache.m;
+    var k = Math.max(1, Math.round(Math.max(W, H) / 300)), sw = Math.ceil(W / k), sh = Math.ceil(H / k), n = sw * sh;
+    var Y = new Float32Array(n), BR = new Float32Array(n), cnt = new Float32Array(n);
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      j = Math.floor(y / k) * sw + Math.floor(x / k); i = y * W + x;
+      Y[j] += g.Y[i]; BR[j] += g.B[i] - g.R[i]; cnt[j]++;
+    }
+    for (j = 0; j < n; j++) { Y[j] /= cnt[j]; BR[j] /= cnt[j]; }
+    var grad = new Float32Array(n);
+    for (y = 0; y < sh; y++) for (x = 0; x < sw; x++) {
+      j = y * sw + x;
+      grad[j] = Math.abs(Y[y * sw + Math.min(sw - 1, x + 1)] - Y[y * sw + Math.max(0, x - 1)]) +
+        Math.abs(Y[Math.min(sh - 1, y + 1) * sw + x] - Y[Math.max(0, y - 1) * sw + x]);
+    }
+    var tex = boxMean(grad, sw, sh, 1), sky = new Uint8Array(n), q = new Int32Array(n), qh = 0, qt = 0;
+    function cand(c) { return Y[c] > 0.2 && tex[c] < 0.085; }
+    for (y = 0; y < Math.max(1, Math.round(sh * 0.04)); y++) for (x = 0; x < sw; x++) { j = y * sw + x; if (cand(j)) { sky[j] = 1; q[qt++] = j; } }
+    function grow(a, b) { if (!sky[b] && cand(b) && Math.abs(Y[b] - Y[a]) < 0.05 && Math.abs(BR[b] - BR[a]) < 0.05) { sky[b] = 1; q[qt++] = b; } }
+    while (qh < qt) {
+      var a = q[qh++], ax = a % sw, ay = (a - ax) / sw;
+      if (ax > 0) grow(a, a - 1); if (ax < sw - 1) grow(a, a + 1); if (ay > 0) grow(a, a - sw); if (ay < sh - 1) grow(a, a + sw);
+    }
+    // Land is what can be reached from the bottom, left or right edges without crossing sky; the rest is sky.
+    var land = new Uint8Array(n); qh = qt = 0;
+    function seed(c) { if (!sky[c] && !land[c]) { land[c] = 1; q[qt++] = c; } }
+    for (x = 0; x < sw; x++) seed((sh - 1) * sw + x);
+    for (y = 0; y < sh; y++) { seed(y * sw); seed(y * sw + sw - 1); }
+    while (qh < qt) {
+      var b = q[qh++], bx = b % sw, by = (b - bx) / sw;
+      if (bx > 0) seed(b - 1); if (bx < sw - 1) seed(b + 1); if (by > 0) seed(b - sw); if (by < sh - 1) seed(b + sw);
+    }
+    var share = 0, p = new Float32Array(N), U = upAxis(W, sw), V = upAxis(H, sh);
+    for (j = 0; j < n; j++) share += land[j] ? 0 : 1;
+    if (share < n * 0.02) { skyMaskCache = { key: key, m: null }; return null; }
+    for (y = 0; y < H; y++) {
+      var r0 = V.i0[y] * sw, r1 = V.i1[y] * sw, fy = V.f[y];
+      for (x = 0; x < W; x++) {
+        var u0 = U.i0[x], u1 = U.i1[x], fx = U.f[x];
+        var top = (land[r0 + u0] ? 0 : 1) + ((land[r0 + u1] ? 0 : 1) - (land[r0 + u0] ? 0 : 1)) * fx;
+        var bot = (land[r1 + u0] ? 0 : 1) + ((land[r1 + u1] ? 0 : 1) - (land[r1 + u0] ? 0 : 1)) * fx;
+        p[y * W + x] = top + (bot - top) * fy;
+      }
+    }
+    // Guided filter (He et al.): the mask takes its edges from the photo's brightness.
+    var I = g.Y, r = Math.max(2, Math.round(Math.max(W, H) * 0.007)), eps = 0.0012;
+    var II = new Float32Array(N), IP = new Float32Array(N);
+    for (i = 0; i < N; i++) { II[i] = I[i] * I[i]; IP[i] = I[i] * p[i]; }
+    var mI = boxMean(I, W, H, r), mP = boxMean(p, W, H, r), mII = boxMean(II, W, H, r), mIP = boxMean(IP, W, H, r);
+    var A = new Float32Array(N), B = new Float32Array(N);
+    for (i = 0; i < N; i++) { A[i] = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + eps); B[i] = mP[i] - A[i] * mI[i]; }
+    var mA = boxMean(A, W, H, r), mB = boxMean(B, W, H, r), al = new Float32Array(N), ws = new Float32Array(N), wl = new Float32Array(N);
+    for (i = 0; i < N; i++) { al[i] = clamp01(mA[i] * I[i] + mB[i]); ws[i] = al[i] * I[i]; wl[i] = (1 - al[i]) * I[i]; }
+    var R2 = Math.max(3, Math.round(Math.max(W, H) * 0.02)), sA = boxMean(al, W, H, R2), sS = boxMean(ws, W, H, R2), sL = boxMean(wl, W, H, R2);
+    var ys = new Float32Array(N), yl = new Float32Array(N);
+    for (i = 0; i < N; i++) { ys[i] = sA[i] > 0.02 ? sS[i] / sA[i] : -1; yl[i] = sA[i] < 0.98 ? sL[i] / (1 - sA[i]) : -1; }
+    var m = { w: W, h: H, a: al, ys: ys, yl: yl, bl: boxMean(boxMean(I, W, H, R2), W, H, R2) };
+    skyMaskCache = { key: key, m: m };
+    return m;
+  }
+  function skyData(d, w, h, f, view) {
+    var m = skyMask(d, w, h);
+    if (view) skyView = m;
+    if (!m) return;
+    var sam = gridRows([m.a, m.ys, m.yl, m.bl], m.w, m.h, w, h), ux = sam.ux, R = sam.rows;
+    function ev(stops) {
+      var t = new Uint8ClampedArray(256), gain = Math.pow(2, stops);
+      for (var v = 0; v < 256; v++) t[v] = ENC[Math.min(4096, Math.round(LIN8[v] * gain * 4096))];
+      return t;
+    }
+    var tS = ev(f.skyEv / 100), tL = ev(f.landEv / 100 * 0.8);
+    var con = f.skyCon / 100 * 1.6, sat = 1 + f.skySat / 100, tR = 1 + f.skyTemp / 100 * 0.12, tB = 1 - f.skyTemp / 100 * 0.15, warm = f.landWarm / 100;
+    for (var y = 0, p = 0; y < h; y++) {
+      sam.at(y);
+      for (var x = 0; x < w; x++, p += 4) {
+        if (!d[p + 3]) continue;
+        var i0 = ux.i0[x], i1 = ux.i1[x], fx = ux.f[x];
+        var a = R[0][i0] + (R[0][i1] - R[0][i0]) * fx, r = d[p], g = d[p + 1], b = d[p + 2], Y = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        if (a > 0.02 && a < 0.98) {
+          var ys = R[1][i0] + (R[1][i1] - R[1][i0]) * fx, yl = R[2][i0] + (R[2][i1] - R[2][i0]) * fx;
+          if (ys >= 0 && yl >= 0 && Math.abs(ys - yl) > 0.06) a = 0.3 * a + 0.7 * clamp01((Y - yl) / (ys - yl));
+        }
+        var sr = r, sg = g, sb = b, lr = r, lg = g, lb = b;
+        if (a > 0.002) {
+          sr = tS[r]; sg = tS[g]; sb = tS[b];
+          if (con) { var det = (Y - (R[3][i0] + (R[3][i1] - R[3][i0]) * fx)) * con * 255; sr += det; sg += det; sb += det; }
+          var sy = 0.2126 * sr + 0.7152 * sg + 0.0722 * sb;
+          sr = (sy + (sr - sy) * sat) * tR; sg = sy + (sg - sy) * sat; sb = (sy + (sb - sy) * sat) * tB;
+        }
+        if (a < 0.998) {
+          lr = tL[r]; lg = tL[g]; lb = tL[b];
+          if (warm) { var wv = warm * smooth(0.12, 0.85, Y) * 255; lr += wv * 0.14; lg += wv * 0.05; lb -= wv * 0.1; }
+        }
+        d[p] = lr + (sr - lr) * a; d[p + 1] = lg + (sg - lg) * a; d[p + 2] = lb + (sb - lb) * a;
+      }
+    }
   }
 
   /* ---------- style engine: skin-aware colour baked into its own LUT, applied before the filter ---------- */
@@ -1116,7 +1255,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   // White balance: wbr/wbg/wbb are natural-log gains for linear R, G, B from 自動 or a picked spot,
   // wbs their strength in %, wbl 1 = only where the cast light falls, wbm how it was set (1 自動, 2 白色, 3 皮膚).
   var WB_KEYS = ['wbr', 'wbg', 'wbb', 'wbs', 'wbl', 'wbm', 'temp', 'tint'];
-  var FIX_DEF = { pxn:0, specular:0, ripples:0, glass:0, mirror:0, zone:null, roi:null, dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
+  var FIX_DEF = { pxn:0, specular:0, ripples:0, glass:0, mirror:0, refl:0, reflRip:0, zone:null, roi:null, dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
   var FIX_ZERO = { hl: 0, sh: 0, clarity: 0, vib: 0 };
   function toneActive(f) { return !!f && FIX_KEYS.some(function (k) { return !!f[k]; }); }
   function wbPicked(f) { return !!f && !!f.wbs && (!!f.wbr || !!f.wbg || !!f.wbb); }
@@ -1268,7 +1407,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if (!fixActive(f)) return;
     if (!bg && pxActive(f)) pxData(d, w, h, f, scope);
     if (wbActive(f)) wbData(d, w, h, f, space);
-    if(!bg && localOn(f))localRepair(d,w,h,f,space);
+    if(!bg && repairOn(f))localRepair(d,w,h,f,space);
+    if(!bg && f.refl>0)reflectData(d,w,h,f);
     if (!toneActive(f)) return;
     var g = fixGrid(d, w, h), sw = g.w, sh = g.h, n = g.n, i, c = [0, 0, 0];
     var M = null, hm = null, lum = new Float32Array(n);
@@ -2100,11 +2240,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   }
   function applyFilter(c, g, w, h, s, vals, space, N, fix, scope) {
     var f = lookEffects(s), fx = (PRESETS[f.preset] || PRESETS.none).fx || {};
-    var lut = getLUT(s, N, space), doFix = fixActive(fix), doStyle = styleActive(s);
-    if (lut || f.sharpen > 0 || doFix || doStyle) {
+    var lut = getLUT(s, N, space), doFix = fixActive(fix), doStyle = styleActive(s), doSky = skyOn(s);
+    if (lut || f.sharpen > 0 || doFix || doStyle || doSky) {
       var id = g.getImageData(0,0,w,h,{colorSpace:space||'srgb'});
       if (doFix) fixData(id.data, w, h, fix, space, false, scope);
       if (doStyle) styleData(id.data, w, h, s, space, N);
+      // 天空與地景 before the look, so the look grades the new sky like the rest of the photo.
+      if (doSky) skyData(id.data, w, h, s.flt, !!scope);
       if (lut) applyLUT(id.data, lut, N);
       if (f.sharpen > 0) sharpenData(id.data, w, h, f.sharpen / 100 * 0.6);
       g.putImageData(id, 0, 0);
@@ -3581,7 +3723,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
           var plane=await detailPlane(src,r.w,r.h,repairScale(fix,r.w,r.h),cancelled,function(i,n){
             if(task && sheetOpen)$('#resProgress').textContent=task+' · AI 分塊 '+i+' / '+n;
           },fix.roi);
-          fix=Object.assign({},fix,{_sr:plane});
+          fix=Object.assign({},fix,{_sr:plane,_srK:repairScale(fix,r.w,r.h)});
         }
         if(cancelled())throw new DOMException('Stopped','AbortError');
         O=drawFrame(c,src,bg,s,long,valsFor(p),{space:space,fix:fix,scene:p.scene,index:photos.indexOf(p),mp:p.w*p.h/1e6,releaseSource:release});
@@ -4178,9 +4320,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     document.addEventListener('keydown', function (e) { if (wbPick && e.key === 'Escape') setWbPick(null); });
   }
   // A mask lives in image coordinates. The global frame, text and watermark never enter it.
-  var LOCAL_KEYS=['specular','ripples','glass','mirror','zone'];
+  var LOCAL_KEYS=['specular','ripples','glass','mirror','refl','reflRip','zone'];
   var tool='', brush=10, stroke=null, overlayTick=0;
-  function localOn(f){return !!(f&&(f.specular||f.ripples||f.glass||f.mirror));}
+  function repairOn(f){return !!(f&&(f.specular||f.ripples||f.glass||f.mirror));}
+  function localOn(f){return repairOn(f)||!!(f&&f.refl);}
   function zoneCanvas(w,h,zone,extra) {
     var cv=makeCanvas(w,h),g=cv.getContext('2d'),base=zone?zone.line:0;
     g.fillStyle=g.strokeStyle='#4ce5cc';g.lineCap=g.lineJoin='round';
@@ -4249,6 +4392,52 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
           v=(v-veil*.92)/(1-veil);
           d[j+k]=255*(c+(clamp01(v*gain)-c)*weight);
         }
+      }
+    }
+  }
+  // 倒影: what is above the waterline is mirrored into the area below it, like a still lake. Waves shift each row
+  // sideways and smear it downwards, more so nearer the camera (lower in the photo); the reflection is a little
+  // darker and cooler than the scene, and fades where the mirrored rows would run past the top of the photo.
+  // Brush strokes on the selection decide where the water is; without them it is everything below the line.
+  function reflectData(d,w,h,f){
+    var z=f.zone, line=z&&z.line>0&&z.line<1?z.line:null;
+    var amt=f.refl/100, rip=(f.reflRip||0)/100, L=Math.max(w,h), rows=null, ux=null, sampler=null;
+    if(z&&z.strokes&&z.strokes.length){
+      var gw=Math.max(1,Math.round(w*Math.min(1,600/L))), gh=Math.max(1,Math.round(h*Math.min(1,600/L)));
+      var mc=zoneCanvas(gw,gh,z), md=mc.getContext('2d').getImageData(0,0,gw,gh).data, ma=new Float32Array(gw*gh);
+      releaseCanvas(mc);
+      for(var q=0;q<ma.length;q++)ma[q]=md[4*q+3]/255;
+      // Painted by hand (no waterline): the water starts at the top of what was painted.
+      if(line===null)for(var gy=0;gy<gh&&line===null;gy++)for(var gx=0;gx<gw;gx++)if(ma[gy*gw+gx]>0.5){line=gy/gh;break;}
+      sampler=gridRows([blur3(ma,gw,gh,1)],gw,gh,w,h);ux=sampler.ux;rows=sampler.rows;
+    }
+    if(line===null||line<0.05)line=0.5;
+    var y0=Math.round(line*h);
+    if(y0<4||y0>h-4)return;
+    var row=w*4, taps=[-1,-0.5,0,0.5,1], acc=[0,0,0];
+    for(var y=y0;y<h;y++){
+      if(sampler)sampler.at(y);
+      var dist=y-y0+0.5, t=dist/(h-y0);
+      // Rows of the scene, mirrored about the line, a wave offset and a vertical smear that grow towards the camera.
+      var amp=rip*L*(0.0012+0.006*t*t), smear=1+rip*L*0.012*t;
+      var wy=dist/(L*(0.004+0.03*t)), base=2*y0-y-1;
+      var fade=smooth(0,0.06*h,base)*amt*(1-0.12*t), dark=0.86-0.1*t;
+      if(fade<=0.001)continue;
+      for(var x=0,p=y*row;x<w;x++,p+=4){
+        var m=fade;
+        if(rows){var i0=ux.i0[x],i1=ux.i1[x];m*=rows[0][i0]+(rows[0][i1]-rows[0][i0])*ux.f[x];if(m<=0.001)continue;}
+        var sx=x+amp*(Math.sin(wy*6.283+x*0.002)*0.65+Math.sin(wy*14.7+x*0.011+1.3)*0.35);
+        sx=sx<0?0:sx>w-1.001?w-1.001:sx;
+        var xi=sx|0, xf=sx-xi;
+        acc[0]=acc[1]=acc[2]=0;
+        for(var k=0;k<taps.length;k++){
+          var sy=Math.round(base+taps[k]*smear);
+          sy=sy<0?0:sy>y0-1?y0-1:sy;
+          var s0=sy*row+xi*4;
+          for(var c=0;c<3;c++)acc[c]+=d[s0+c]+(d[s0+4+c]-d[s0+c])*xf;
+        }
+        var cr=acc[0]/taps.length*dark*0.96, cg=acc[1]/taps.length*dark*0.99, cb=acc[2]/taps.length*dark*1.02;
+        d[p]+=(cr-d[p])*m;d[p+1]+=(cg-d[p+1])*m;d[p+2]+=(cb-d[p+2])*m;
       }
     }
   }
@@ -4344,6 +4533,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     },{'data-zone':name,'aria-pressed':String(tool===name)});}
     function preset(id) {
       setTool('');
+      if(id==='倒影'){
+        // A made-up reflection, not a repair: the glare settings are left as they are.
+        commitFix('已加入倒影，點選水岸線調整位置',function(v){
+          v.refl=v.refl||92;v.reflRip=v.reflRip||25;
+          if(!v.zone||v.zone.line<=0||v.zone.line>=1&&!v.zone.strokes.length)v.zone={line:.5,strokes:v.zone?v.zone.strokes:[]};
+        });
+        setTool('line');
+        return;
+      }
       commitFix('已套用'+id+'，可再調整範圍',function(v){
         v.specular=id==='水面'?55:id==='玻璃'?20:15;
         v.ripples=id==='水面'?30:0;v.glass=id==='玻璃'?36:0;v.mirror=id==='鏡面'?60:0;
@@ -4355,8 +4553,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var value=el('output',{class:'val',text:brush+'%'});
     width.oninput=function(){brush=+width.value;value.textContent=brush+'%';};
     return fixCard('局部反光與倒影',[
-      el('div',{class:'studio-group'},['水面','玻璃','鏡面'].map(function(name){return b(name,function(){preset(name);},{'data-effect':name});})),
-      el('p',{class:'hint',text:'水面保留波紋，玻璃減輕白霧，鏡面柔化水波。青色顯示作用範圍，完成後會隱藏。'}),
+      el('div',{class:'studio-group'},['水面','玻璃','鏡面','倒影'].map(function(name){return b(name,function(){preset(name);},{'data-effect':name});})),
+      el('p',{class:'hint',text:'水面保留波紋，玻璃減輕白霧，鏡面柔化水波；倒影會把水岸線上方的景物鏡射到下方，做出湖面倒影。青色顯示作用範圍，完成後會隱藏。'}),
       el('div',{class:'btnrow'},el('b',{id:'zoneSummary',text:zoneSummary(z)}),b('全圖',function(){editZone(null);setTool('');}),b('清空範圍',function(){editZone({line:1,strokes:[]});setTool('paint');})),
       el('div',{class:'studio-group'},mode('水岸線','line'),mode('塗抹','paint'),mode('擦除','erase'),b('退一筆',function(){
         var z=fixOf(currentPhoto()).zone;if(z&&z.strokes.length)editZone({line:z.line,strokes:z.strokes.slice(0,-1)});
@@ -4364,7 +4562,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       el('div',{class:'row'},el('span',{class:'lbl',text:'筆刷大小'}),width,value),
       fixRow('specular','反光抑制',0,100,String),fixRow('ripples','倒影細節',0,100,String),
       fixRow('glass','玻璃去霧',0,100,String),fixRow('mirror','水面平滑',0,100,String),
-      el('p',{class:'hint',text:'每張照片獨立選區。無法還原完全過曝或被遮住的景物，玻璃重影仍可能保留。'})
+      fixRow('refl','倒影強度',0,100,String),fixRow('reflRip','倒影水波',0,100,String),
+      el('p',{class:'hint',text:'每張照片獨立選區。無法還原完全過曝或被遮住的景物，玻璃重影仍可能保留。倒影是合成的效果，只用水岸線上方的景物。'})
     ],LOCAL_KEYS);
   }
 
@@ -4387,7 +4586,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   // pxg 去眩光 %, pxk veil scale ×100. zrk/zrl, pxa/pxl and pxk are measured per photo and stay with it.
   var PX_KEYS = ['pxn','roi','zr', 'zrk', 'zrl', 'pxd', 'pxs', 'pxa', 'pxl', 'pxg', 'pxk'];
   var PX_GLARE = [[0.035, 0.081], [0.05, 0.156], [0.12, 0.417], [0.18, 0.346]];
-  var ZR_URL = 'vendor/zoomsr-x4.bin';
+  // realesr-general-x4v3 at full denoise: on iPhone digital zoom (15x and up) it came closest to the optical 5x shot.
+  var ZR_URL = 'vendor/zoomsr-x4.bin?v=2';
   function zrOn(f) { return !!f && f.zr > 0 && f.zrk > 0; }
   function pxActive(f) { return !!f && (zrOn(f) || f.pxn > 0 || f.pxd > 0 || (f.pxs > 0 && f.pxl > 0) || (f.pxg > 0 && f.pxk > 0)); }
 
@@ -4839,7 +5039,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       crops.sort(function (a, b) { return b.e - a.e; });
       var soft = Math.min(zrSoftness(crops[0].Y, n, n), zrSoftness(crops[1].Y, n, n));
       if (!soft) return null;
-      return { soft: soft, k: Math.min(6, Math.max(1.5, 1.7 * soft)), L: Math.max(p.w, p.h) };
+      // The phone sharpens what it enlarges, so a zoomed shot measures sharper than it is: k is set well past the softness.
+      return { soft: soft, k: Math.min(6, Math.max(1.5, 2.2 * soft)), L: Math.max(p.w, p.h) };
     });
   }
   // Loads the weights; true when the GPU can run the repair here.
@@ -4922,7 +5123,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var r=outputRect(src,S,long), k=repairScale(f,r.w,r.h);
     var key=[p.id,r.w,r.h,k,f.zrk,JSON.stringify(f.roi)].join('/');
     var done=zoomPlane(key);
-    if(done) return Object.assign({},f,{_sr:done});
+    if(done) return Object.assign({},f,{_sr:done,_srK:k});
     if(zoomTask && key===zoomTask.key) return f;
     if(exporting || sheetOpen || !$('#inspect').hidden) return f;
     var job=zoomTask={key:key}, status=$('#zoomStatus');
@@ -4948,9 +5149,26 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var plane=f._sr;
     if(!zrOn(f) || !plane || plane.length!==w*h) return !zrOn(f);
     var strength=f.zr/100, roi=f.roi, row=w*4;
-    for(var y=0,i=0;y<h;y++) for(var x=0;x<w;x++,i+=4) {
+    // The plane is the AI's detail over a 1/k copy. The photo's own detail finer than that copy is mostly what the
+    // phone painted in when it enlarged the crop, so it is swapped for the AI's instead of being added to: measured
+    // against an optical 5x shot of the same scene this came out clearly closer. What other repairs changed at a
+    // larger scale (glare, exposure) stays, because the photo's own low-pass is taken from its current pixels.
+    var k=f._srK||0, ux=null, lows=null, sampler=null;
+    if(k>1){
+      var low=gridAt(d,w,h,Math.max(1,Math.round(Math.max(w,h)/k)));
+      sampler=gridRows([low.Y],low.w,low.h,w,h);ux=sampler.ux;lows=sampler.rows[0];
+    }
+    for(var y=0,i=0;y<h;y++) {
+      if(sampler)sampler.at(y);
+      for(var x=0;x<w;x++,i+=4) {
+      if(!d[i+3]) continue;
       var delta=plane[i>>2];
-      if(!delta || !d[i+3]) continue;
+      if(lows){
+        var lo=lows[ux.i0[x]]+(lows[ux.i1[x]]-lows[ux.i0[x]])*ux.f[x];
+        delta-=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])-lo*255;
+        delta=delta<-90?-90:delta>90?90:delta;
+      }
+      if(!delta) continue;
       var edge=Math.abs(d[i+1]-d[(x?i-4:i)+1])+Math.abs(d[i+1]-d[(y?i-row:i)+1]);
       var skin=skinWeight(d[i]/255,d[i+1]/255,d[i+2]/255);
       var weight=(1-0.7*smooth(30,110,edge))*(1-0.56*skin);
@@ -4960,6 +5178,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       }
       var a=delta*strength*weight;
       d[i]+=a;d[i+1]+=a;d[i+2]+=a;
+      }
     }
     return true;
   }
@@ -4993,7 +5212,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         f.roi={x:(f.roi.x*p.w-x)/n,y:(f.roi.y*p.h-y)/n};
         f._roiScale=n/Math.min(p.w,p.h);
       }
-      if(zrOn(f))f._sr=await detailPlane(before,n,n,f.zrk/10,cancel,function(i,m){text.textContent='AI 細節 '+i+' / '+m;});
+      if(zrOn(f)){f._srK=Math.max(1.5,Math.min(6,f.zrk/10));f._sr=await detailPlane(before,n,n,f._srK,cancel,function(i,m){text.textContent='AI 細節 '+i+' / '+m;});}
       if(cancel())return;
       var id=b.getImageData(0,0,n,n,{colorSpace:WORK_SPACE});pxData(id.data,n,n,f,'');b.putImageData(id,0,0);
       var limit=$('#limitAI');
@@ -5506,7 +5725,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     panel.replaceChildren(
       card('攝影風格', [
         groups,
-        el('p', { class: 'hint', text: '模擬 iPhone 攝影風格。膚色底調主要改變皮膚的底色，氛圍風格會調整整張照片並盡量保住膚色。' }),
+        el('p', { class: 'hint', text: '模擬 iPhone 攝影風格。膚色底調主要改變皮膚的底色，氛圍風格會調整整張照片並盡量保住膚色。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，可以一起用。' }),
         switchRow('sty.bg', '模糊背景也套用風格')
       ]),
       card('調色盤', [
@@ -5546,6 +5765,62 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     refreshVisibility();
     requestRender();
   }
+  // Quick starts for 色彩分級 and 天空與地景: they switch the card on and set its sliders, which stay adjustable.
+  var GRADE_PRESETS = [
+    ['青橙', { gShH: 192, gShS: 40, gMiH: 30, gMiS: 8, gHiH: 34, gHiS: 36, gBal: 0 }],
+    ['暖陽', { gShH: 25, gShS: 12, gMiH: 35, gMiS: 16, gHiH: 42, gHiS: 34, gBal: 10 }],
+    ['冷調電影', { gShH: 215, gShS: 30, gMiH: 200, gMiS: 10, gHiH: 45, gHiS: 12, gBal: -10 }],
+    ['復古綠', { gShH: 150, gShS: 24, gMiH: 45, gMiS: 10, gHiH: 50, gHiS: 26, gBal: 0 }]
+  ];
+  var SKY_PRESETS = [
+    ['戲劇天空', { skyEv: -50, skyCon: 50, skySat: 20, skyTemp: -6, landEv: 0, landWarm: 0 }],
+    ['黃金時刻', { skyEv: -20, skyCon: 30, skySat: 22, skyTemp: 32, landEv: 10, landWarm: 60 }],
+    ['清爽藍天', { skyEv: -12, skyCon: 15, skySat: 30, skyTemp: -22, landEv: 0, landWarm: 0 }]
+  ];
+  function applyLook(kind, values, msg) {
+    var f = S.flt, before = clone(f);
+    f[kind] = true;
+    Object.keys(values).forEach(function (k) { f[k] = values[k]; });
+    saveSoon(); buildFilterPanel(); refreshVisibility(); requestRender();
+    toastUndo(msg, function () { S.flt = before; buildFilterPanel(); refreshVisibility(); requestRender(); });
+  }
+  function evText(v) { return (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV'; }
+  // A hue slider: the track shows the colours, the value shows the chosen one.
+  function hueRow(path, label) {
+    var row = rangeRow(path, label, 0, 359, 1, function (v) { return v + '°'; });
+    var input = row.querySelector('input'), out = row.querySelector('output');
+    input.classList.add('hue');
+    function paint() { out.style.setProperty('--hue', 'hsl(' + input.value + ', 85%, 55%)'); }
+    input.addEventListener('input', paint); paint();
+    return row;
+  }
+  // Held down, the sky that 天空與地景 found is shown in cyan over the photo.
+  function skyHoldButton() {
+    var b = el('button', { type: 'button', class: 'btn small hold' }, '按住看天空範圍');
+    function on(v) { showSkyMask(v); }
+    b.addEventListener('pointerdown', function (e) { if (e.button > 0) return; try { b.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } on(true); });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (ev) { b.addEventListener(ev, function () { on(false); }); });
+    b.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); on(true); } });
+    b.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') on(false); });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    return b;
+  }
+  function showSkyMask(on) {
+    var overlay = $('#zoneMask');
+    if (!on) { overlay.hidden = true; if (tool) renderMask(); return; }
+    if (!skyOn(S) || !currentPrev) { toast('先選一個天空效果或拉一個滑桿'); return; }
+    if (!skyView) { toast('這張照片找不到明顯的天空'); return; }
+    var r = previewCanvas.getBoundingClientRect(), origin = stageInner.getBoundingClientRect();
+    var sd = dims(currentPrev), L = frameLayout(sd.w, sd.h, S), P = L.photo, m = skyView;
+    var W = r.width * P.w / L.W, H = r.height * P.h / L.H;
+    Object.assign(overlay.style, { left: (r.left - origin.left + r.width * P.x / L.W) + 'px', top: (r.top - origin.top + r.height * P.y / L.H) + 'px', width: W + 'px', height: H + 'px' });
+    var c = makeCanvas(m.w, m.h), g = c.getContext('2d'), im = g.createImageData(m.w, m.h);
+    for (var i = 0; i < m.a.length; i++) { im.data[4 * i] = 76; im.data[4 * i + 1] = 229; im.data[4 * i + 2] = 204; im.data[4 * i + 3] = Math.round(m.a[i] * 255); }
+    g.putImageData(im, 0, 0);
+    overlay.width = m.w; overlay.height = m.h;
+    var og = overlay.getContext('2d'); og.clearRect(0, 0, m.w, m.h); og.drawImage(c, 0, 0);
+    releaseCanvas(c); overlay.hidden = false;
+  }
   function buildFilterPanel() {
     var panel = $('#panel-filter');
     thumbTiles = [];
@@ -5564,7 +5839,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         groups,
         showIf(rangeRow('flt.amount', '濾鏡強度', 0, 100, 1, function (v) { return v + '%'; }), function () { return S.flt.preset !== 'none'; }),
         showIf(rangeRow('flt.adapt','場景適應',0,100,1,function(v){return v+'%';}),function(){return S.flt.preset!=='none';}),
-        el('p',{class:'hint',text:'光線判讀 · '+sceneName((currentPhoto()||{}).scene)+'。場景適應會依原圖明暗、色彩與膚色調整配方，設為 0 可用固定配方；徠卡風預設 25%，較貼近原本調好的色調。強度也控制濾鏡質感，手動微調與風格獨立保留。相機和底片均為模擬。'})
+        el('p',{class:'hint',text:'光線判讀 · '+sceneName((currentPhoto()||{}).scene)+'。場景適應會依原圖明暗、色彩與膚色調整配方，設為 0 可用固定配方；徠卡風預設 25%，較貼近原本調好的色調。強度也控制濾鏡質感，手動微調與風格獨立保留。濾鏡疊在「風格」之後，兩者可以一起用。相機和底片均為模擬。'})
       ]),
       card('微調', [
         rangeRow('flt.exposure', '曝光', -100, 100, 1, function (v) { return (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV'; }),
@@ -5574,6 +5849,29 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         rangeRow('flt.tint', '色調', -50, 50, 1, signed),
         rangeRow('flt.fade', '褪色', 0, 60, 1, String)
       ]),
+      card('色彩分級', [
+        el('div', { class: 'studio-group' }, GRADE_PRESETS.map(function (g) {
+          return el('button', { type: 'button', class: 'btn small', 'data-grade': g[0], onclick: function () { applyLook('grade', g[1], '已套用' + g[0] + '，可再微調'); } }, g[0]);
+        })),
+        hueRow('flt.gShH', '暗部色相'), rangeRow('flt.gShS', '暗部強度', 0, 100, 1, String),
+        hueRow('flt.gMiH', '中間調色相'), rangeRow('flt.gMiS', '中間調強度', 0, 100, 1, String),
+        hueRow('flt.gHiH', '亮部色相'), rangeRow('flt.gHiS', '亮部強度', 0, 100, 1, String),
+        rangeRow('flt.gBal', '平衡', -100, 100, 1, signed),
+        el('p', { class: 'hint', text: '像電影調色：分別替暗部、中間調和亮部加上顏色，亮度不變，純黑和純白保持中性。平衡往右，亮部的顏色範圍變大。' })
+      ], 'flt.grade'),
+      card('天空與地景', [
+        el('div', { class: 'studio-group' }, SKY_PRESETS.map(function (g) {
+          return el('button', { type: 'button', class: 'btn small', 'data-sky': g[0], onclick: function () { applyLook('sky', g[1], '已套用' + g[0] + '，可再微調'); } }, g[0]);
+        })),
+        el('div', { class: 'btnrow' }, skyHoldButton()),
+        rangeRow('flt.skyEv', '天空曝光', -100, 50, 1, evText),
+        rangeRow('flt.skyCon', '雲層層次', 0, 100, 1, String),
+        rangeRow('flt.skySat', '天空飽和', -50, 60, 1, signed),
+        rangeRow('flt.skyTemp', '天空色溫', -50, 50, 1, signed),
+        rangeRow('flt.landEv', '地景曝光', -60, 60, 1, evText),
+        rangeRow('flt.landWarm', '地景暖光', 0, 100, 1, String),
+        el('p', { class: 'hint', text: '自動找出天空：明亮或偏藍、平滑、連到照片上緣的區域，邊緣跟著山稜和屋頂。天空不明顯或被大面積擋住時效果會變弱，可以按住上面的按鈕看範圍。' })
+      ], 'flt.sky'),
       card('質感', [
         rangeRow('flt.grain', '顆粒', 0, 100, 1, String),
         rangeRow('flt.vignette', '暗角', 0, 100, 1, String),
