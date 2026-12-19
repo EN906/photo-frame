@@ -18,8 +18,8 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
-- 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%，依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
-- 「徠卡風」可選經典、生動、M10-R、M9、M9 柔和與 M3 黑白。人像可以先試 M9 柔和，夜景招牌可試底片組的夜燈柔暈。各款以視覺效果為調校目標，沒有經過成對實拍的色彩校準。
+- 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%（徠卡風為 25%），依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
+- 「徠卡風」可選經典、生動、M10-R、M9、M9 柔和與 M3 黑白。人像可以先試 M9 柔和，夜景招牌可試底片組的夜燈柔暈。各款是近似的色調，不是徠卡官方的演算法。在 iPhone 上會直接用 Display P3 的顏色計算，色彩比較飽滿。
 - 「風格」提供 15 種模擬攝影風格，可獨立調整底調、色彩和強度。
 - 柔膚、光暈、底片和顆粒可自行組合。顆粒按明暗改變強度，與濾鏡顆粒取較強者。重複輸出相同尺寸與設定會保留相同顆粒位置。
 - 「版面」有 6 種畫框：模糊背景、徠卡風資訊條、35mm 底片條、CCD 相機螢幕、拍立得、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
@@ -107,8 +107,8 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - It opens full screen, like an app
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
-- Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
-- The Leica-inspired group includes Classic, Vivid, M10-R, M9, M9 Soft and M3 monochrome. Try M9 Soft for portraits or Night Halation in the film group for neon. These are artistic interpretations without a paired camera calibration.
+- Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the Leica-inspired looks) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
+- The Leica-inspired group includes Classic, Vivid, M10-R, M9, M9 Soft and M3 monochrome. Try M9 Soft for portraits or Night Halation in the film group for neon. These are approximations, not Leica's own processing. On iPhone they work directly in Display P3, so colours stay rich.
 - The Style tab offers 15 photographic styles with separate tone, colour and strength controls.
 - Combine skin smoothing, glow or film texture with grain. Grain responds to luminance, uses the stronger of the two settings and stays consistent across repeated exports of the same size.
 - The 版面 (Layout) tab offers 6 frame styles: blurred background, a Leica-style info bar, a 35mm film strip, a CCD camera screen, an instant photo and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size

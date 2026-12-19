@@ -498,6 +498,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     ['底片', ['portra', 'gold', 'cinestill', 'nighthalo', 'expired', 'trix']],
     ['數位 CCD', ['ccd', 'ccdflash']]
   ];
+  // 徠卡風 keeps closer to its fitted colours, so its 場景適應 starts lower than the other looks'.
+  var LEICA_LOOKS = PRESET_GROUPS[1][1], ADAPT_LEICA = 25;
+  function adaptDefault(id) { return LEICA_LOOKS.indexOf(id) >= 0 ? ADAPT_LEICA : DEFAULTS.flt.adapt; }
 
   /* ---------- Photographic Styles (iPhone 16 and later): approximations from Apple's descriptions, not Apple's processing ---------- */
   // Undertones mainly move skin: gains for linear R, G, B on skin and (smaller) on everything, skin saturation and lift.
@@ -1753,7 +1756,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       nighthalo:[.025,.40,.61],cneg:[.010,.25,.43],grneg:[.021,.29,.42],
       trix:[.005,.22,.32],expired:[.032,.33,.52],jfilm:[.027,.34,.50]})[f.preset];
     var mono=['trix','m3','bwwarm'].indexOf(f.preset)>=0;
-    if(!m||!strength)return mono?fn:gamutFn(fn,space);
+    // 徠卡風 was fitted on Display P3 values, so on a P3 canvas it runs on them directly, like the B&W looks;
+    // through sRGB it would come out paler and could not reach P3 colours.
+    var native=mono||LEICA_LOOKS.indexOf(f.preset)>=0;
+    if(!m||!strength)return native?fn:gamutFn(fn,space);
     var night=smooth(.35,.68,1-m.y), highlights=smooth(.04,.38,m.bright+m.hot*.65);
     var rich=smooth(.12,.33,m.sat), film=['gold','portra','cinestill','nighthalo','cneg','grneg'].includes(f.preset);
     return gamutFn(function(c) {
@@ -1784,7 +1790,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         c[i]=clamp01(v+(orig-v)*protect);
       }
       return c;
-    },mono?'srgb':space);
+    },native?'srgb':space);
   }
   function lookEffects(s) {
     var f=s.flt, k=f.preset==='none'?1:f.amount/100;
@@ -3671,6 +3677,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function baseline(path) {
     var m = /^flt\.(\w+)$/.exec(path);
     if (m && FX_KEYS.indexOf(m[1]) >= 0) return ((PRESETS[S.flt.preset] || PRESETS.none).fx || {})[m[1]] || 0;
+    if (path === 'flt.adapt') return adaptDefault(S.flt.preset);
     return getPath(DEFAULTS, path);
   }
   function same(a, b) {
@@ -4897,8 +4904,15 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var L=Math.max(w,h);
     return Math.max(1.5,Math.min(6,f.zrk/10*L/(f.zrl||L)));
   }
+  // The last two finished preview planes are kept, so an export, the detail view or switching the subject limit
+  // back and forth does not run the AI again; zrGen only moves when a new plane arrives.
+  var zoomDone = [];
+  function zoomPlane(key) {
+    for (var i = 0; i < zoomDone.length; i++) if (zoomDone[i].key === key) return zoomDone[i].plane;
+    return null;
+  }
   function stopZoomPreview() {
-    if (zoomTask) { zoomTask=null; zrGen++; }
+    if (zoomTask && !zoomTask.plane) zoomTask=null;
     $('#zoomStatus').hidden=true;
   }
   function previewFix(p,src,long) {
@@ -4907,7 +4921,9 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     if(compareOrig || rawView)return f;
     var r=outputRect(src,S,long), k=repairScale(f,r.w,r.h);
     var key=[p.id,r.w,r.h,k,f.zrk,JSON.stringify(f.roi)].join('/');
-    if(zoomTask && key===zoomTask.key) return zoomTask.plane ? Object.assign({},f,{_sr:zoomTask.plane}) : f;
+    var done=zoomPlane(key);
+    if(done) return Object.assign({},f,{_sr:done});
+    if(zoomTask && key===zoomTask.key) return f;
     if(exporting || sheetOpen || !$('#inspect').hidden) return f;
     var job=zoomTask={key:key}, status=$('#zoomStatus');
     var cancel=function(){return zoomTask!==job || p!==currentPhoto();};
@@ -4918,7 +4934,10 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         var plane=await detailPlane(src,r.w,r.h,k,cancel,function(i,n){
           if(!cancel()) status.textContent='AI 預覽 '+i+' / '+n;
         },f.roi);
-        if(!cancel()) {job.plane=plane;zrGen++;requestRender();}
+        if(!cancel()) {
+          job.plane=plane;zoomDone.unshift({key:key,plane:plane});zoomDone.length=Math.min(zoomDone.length,2);
+          zrGen++;requestRender();
+        }
       } catch(e) {
         if(!cancel()) toast('AI 預覽無法完成，可切換到保真模式');
       } finally {if(!cancel()) status.hidden=true;}
@@ -5161,6 +5180,13 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     });
   }
   // 一鍵修復: measure the zoom loss on the original, shake and glare on the preview, and set them all.
+  // An iPhone photo taken at one of its own lenses' focal lengths (35 mm equivalent, sensor crops such as 2× included)
+  // with no digital zoom on top: telephoto lenses look soft enough to pass for zoomed, so it needs more blur for AI.
+  var IPHONE_LENS_MM = [13, 14, 24, 26, 28, 35, 48, 52, 65, 77, 100, 120];
+  function opticalShot(p) {
+    if (!/^Apple$/i.test((p.exif && p.exif.make) || '') || p.dzr >= 1.1) return false;
+    return p.dzr > 0 || IPHONE_LENS_MM.indexOf(parseInt(p.exif.fl, 10)) >= 0;
+  }
   function runPxAuto(mode) {
     if(typeof mode!=='string')mode='natural';
     var p = currentPhoto();
@@ -5171,7 +5197,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       if (!r || !r[0] || currentPhoto() !== p) return;
       var a = r[0], z = r[1], gpu = r[2];
       if (!z && !a.shake && !a.glare) { toast('細節不足，無法判斷放大程度，已保留目前調整'); return; }
-      var optical = /iPhone 15 Pro Max/i.test(p.rawModel) && /^120mm/.test(p.exif.fl) && p.dzr<1.1;
+      var optical = opticalShot(p);
       var zoomed = !!z && gpu && (mode==='strong' || z.soft >= (optical?2.45:1.95) || (p.dzr >= 1.5 && z.soft >= 1.5));
       var parts = [zoomed ? '修復了放大的畫質' : '加強了細節'];
       if (a.shake) parts.push('修正' + pxDirWord(a.shake.pxa / 10) + '的手震');
@@ -5327,7 +5353,8 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var c = makeCanvas(TILE, TILE), g = c.getContext('2d'), pr = PRESETS[id] || PRESETS.none, fx = pr.fx || {};
     g.drawImage(base, 0, 0);
     if (pr.color) {
-      var ts={scene:(currentPhoto()||{}).scene,flt:{preset:id,adapt:S.flt.adapt}};
+      // Each tile shows what tapping it gives: the current 場景適應 for the chosen look, the look's own default for the others.
+      var ts={scene:(currentPhoto()||{}).scene,flt:{preset:id,adapt:id===S.flt.preset?S.flt.adapt:adaptDefault(id)}};
       var lut = buildLUT(17, profileFn(pr,ts,'srgb'), 1, null), im = g.getImageData(0, 0, TILE, TILE);
       applyLUT(im.data, lut, 17);
       g.putImageData(im, 0, 0);
@@ -5340,7 +5367,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
   function ensureThumbBase() {
     var p = currentPhoto();
     if (!p || !currentPrev) return null;
-    var baseKey = p.id + '|' + fixSig(p.fix) + '|' + S.flt.adapt;
+    var baseKey = p.id + '|' + fixSig(p.fix);
     if (thumbBase.key !== baseKey) {
       if (thumbBase.canvas) releaseCanvas(thumbBase.canvas);
       thumbCache.forEach(function (c) { releaseCanvas(c); });
@@ -5380,8 +5407,12 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
       setTimeout(next, 0);
     })();
   }
+  var thumbLook = '';
   function refreshFilterThumbs() {
     if (!thumbTiles.length || !ensureThumbBase()) return;
+    // Filter tiles also depend on the chosen look and its 場景適應 (see presetThumb); style tiles do not.
+    var look = thumbBase.key + '|' + S.flt.preset + '|' + S.flt.adapt;
+    if (look !== thumbLook) { thumbCache.forEach(function (c) { releaseCanvas(c); }); thumbCache.clear(); thumbLook = look; }
     paintTiles(thumbTiles, thumbCache, presetThumb, ++thumbJob, function () { return thumbJob; });
   }
   var styleTiles = [], styleThumbCache = new Map(), styleThumbJob = 0, padSync = null;
@@ -5502,6 +5533,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
     var pr = PRESETS[id] || PRESETS.none, fx = pr.fx || {}, f = S.flt;
     f.preset = id;
     f.amount = 100;
+    f.adapt = adaptDefault(id);
     FX_KEYS.forEach(function (k) { f[k] = fx[k] || 0; });
     if (fx.stamp) { f.stamp = true; f.stampAuto = true; }
     else if (f.stampAuto) { f.stamp = false; f.stampAuto = false; }
@@ -5532,7 +5564,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
         groups,
         showIf(rangeRow('flt.amount', '濾鏡強度', 0, 100, 1, function (v) { return v + '%'; }), function () { return S.flt.preset !== 'none'; }),
         showIf(rangeRow('flt.adapt','場景適應',0,100,1,function(v){return v+'%';}),function(){return S.flt.preset!=='none';}),
-        el('p',{class:'hint',text:'光線判讀 · '+sceneName((currentPhoto()||{}).scene)+'。場景適應會依原圖明暗、色彩與膚色調整配方，設為 0 可用固定配方。強度也控制濾鏡質感，手動微調與風格獨立保留。相機和底片均為模擬。'})
+        el('p',{class:'hint',text:'光線判讀 · '+sceneName((currentPhoto()||{}).scene)+'。場景適應會依原圖明暗、色彩與膚色調整配方，設為 0 可用固定配方；徠卡風預設 25%，較貼近原本調好的色調。強度也控制濾鏡質感，手動微調與風格獨立保留。相機和底片均為模擬。'})
       ]),
       card('微調', [
         rangeRow('flt.exposure', '曝光', -100, 100, 1, function (v) { return (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV'; }),
