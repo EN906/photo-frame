@@ -243,6 +243,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 <style>
 .studio-group{display:flex;gap:5px;flex-wrap:wrap}
 .studio-group .btn{flex:1;min-height:42px;white-space:nowrap;padding:9px 7px}
+.studio-group .btn[data-repair]{flex-basis:44%;min-height:44px}
 .studio-group [aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 #zoneMask{pointer-events:none;position:absolute;opacity:.37}
 input.hue{-webkit-appearance:none;appearance:none;height:10px;border-radius:6px;margin:9px 0;background:linear-gradient(90deg,#f44,#fa3,#ee3,#5d5,#3cc,#38f,#a5f,#f4a,#f44)}
@@ -1255,7 +1256,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // White balance: wbr/wbg/wbb are natural-log gains for linear R, G, B from 自動 or a picked spot,
   // wbs their strength in %, wbl 1 = only where the cast light falls, wbm how it was set (1 自動, 2 白色, 3 皮膚).
   var WB_KEYS = ['wbr', 'wbg', 'wbb', 'wbs', 'wbl', 'wbm', 'temp', 'tint'];
-  var FIX_DEF = { pxn:0, specular:0, ripples:0, glass:0, mirror:0, refl:0, reflRip:0, zone:null, roi:null, dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
+  var FIX_DEF = { pxt:0, pxn:0, specular:0, ripples:0, glass:0, mirror:0, refl:0, reflRip:0, zone:null, roi:null, dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
   var FIX_ZERO = { hl: 0, sh: 0, clarity: 0, vib: 0 };
   function toneActive(f) { return !!f && FIX_KEYS.some(function (k) { return !!f[k]; }); }
   function wbPicked(f) { return !!f && !!f.wbs && (!!f.wbr || !!f.wbg || !!f.wbb); }
@@ -3568,6 +3569,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         releaseCanvas(c);
         return {
           id: ++uid, name: file.name || '', file: file, sample: false, w: dd.w, h: dd.h,
+          eqMM:Number(exifRaw.FocalLengthIn35mmFormat)||0,
+          lensMM:Number(exifRaw.FocalLength)||0,
           rawModel: String(exifRaw.Model || '').trim(),
           hasExif: !!(exifRaw.FNumber || exifRaw.ExposureTime || exifRaw.ISO || exifRaw.Model),
           exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb, scene:scene, dzr: Number(exifRaw.DigitalZoomRatio) || 0,
@@ -3583,7 +3586,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     photos.forEach(function (x) { if (x.id === id) p = x; });
     if (!p) return Promise.resolve();
     setWbPick(null);
-    setTool('');stopZoomPreview();pendingId = id;
+    ++repairRequest;setTool('');stopZoomPreview();pendingId = id;
     var getPrev = p.sample ? Promise.resolve(sampleCanvas) : bitmapFromBlob(p.previewBlob);
     return getPrev.then(function (prev) {
       if (pendingId !== id || photos.indexOf(p) < 0) { if (prev !== sampleCanvas) closeBitmap(prev); return; }
@@ -4102,7 +4105,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     refreshVisibility(); requestRender();renderMask();
     var note=$('#pxNote'), current=currentPhoto();
     if(note&&current){note.textContent=pxNote(current,fixOf(current));note.hidden=!note.textContent;}
-    var ratio=$('#fx-zrk');if(ratio)ratio.parentNode.hidden=!zrOn(fixOf(current));
+    var ratio=$('#fx-zrk');if(ratio)ratio.closest('.row').hidden=!zrOn(fixOf(current));
     clearTimeout(thumbsSoon);
     thumbsSoon = setTimeout(refreshFilterThumbs, 300);
   }
@@ -4584,12 +4587,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // zr 放大修復 %, zrk shrink factor ×10 at the original size, zrl the original's long side (px);
   // pxd 細節 %, pxs 去手震 %, pxa angle ×10 (degrees from →, toward ↓), pxl shake length per long side ×1e5,
   // pxg 去眩光 %, pxk veil scale ×100. zrk/zrl, pxa/pxl and pxk are measured per photo and stay with it.
-  var PX_KEYS = ['pxn','roi','zr', 'zrk', 'zrl', 'pxd', 'pxs', 'pxa', 'pxl', 'pxg', 'pxk'];
+  var PX_KEYS = ['pxt','pxn','roi','zr', 'zrk', 'zrl', 'pxd', 'pxs', 'pxa', 'pxl', 'pxg', 'pxk'];
   var PX_GLARE = [[0.035, 0.081], [0.05, 0.156], [0.12, 0.417], [0.18, 0.346]];
   // realesr-general-x4v3 at full denoise: on iPhone digital zoom (15x and up) it came closest to the optical 5x shot.
   var ZR_URL = 'vendor/zoomsr-x4.bin?v=2';
   function zrOn(f) { return !!f && f.zr > 0 && f.zrk > 0; }
-  function pxActive(f) { return !!f && (zrOn(f) || f.pxn > 0 || f.pxd > 0 || (f.pxs > 0 && f.pxl > 0) || (f.pxg > 0 && f.pxk > 0)); }
+  function pxActive(f) { return !!f && (zrOn(f) || f.pxt > 0 || f.pxn > 0 || f.pxd > 0 || (f.pxs > 0 && f.pxl > 0) || (f.pxg > 0 && f.pxk > 0)); }
 
   // Separable blurs. pxGauss mirrors at the edges; pxBoxZero treats outside the frame as black (no light there).
   function pxGauss(src, w, h, sigma, out, tmp) {
@@ -5012,36 +5015,92 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     }
     return 8;
   }
-  // Measured where the photo has the most detail, at the original's full resolution: of nine 512 × 512 crops, the
-  // two with the strongest edges, and the softer of those two counts. A flat, dark or noisy patch (wall, night sky)
-  // looks sharp to this test and a blurred background looks soft, so the middle of the photo alone can mislead.
+  // The same 24 mm view can be a main lens or a crop from the ultra-wide.
+  // Only use a calibrated 120 mm anchor if the physical lens agrees.
+  var IPHONE_LENS_MM = [13, 14, 24, 26, 28, 35, 48, 52, 65, 77, 100, 120];
+  function zoomProfile(p) {
+    var ex=p.exif||{}, mm=p.eqMM, lens=p.lensMM;
+    var ratio=p.dzr>=1 && p.dzr<=25 ? p.dzr : 0;
+    var apple=/^Apple$/i.test(ex.make||'') && /iPhone/i.test(p.rawModel||'');
+    var pro=apple && /^iPhone 15 Pro Max$/i.test(p.rawModel);
+    var tele=pro && Math.abs(lens-15.66)<.2;
+    var wide=pro && Math.abs(lens-2.22)<.1;
+    var main=pro && Math.abs(lens-6.765)<.15;
+    var label=tele?'望遠':wide?'超廣角':main?'主鏡頭':'';
+    // Imported or cropped images can retain the original EXIF. Never boost
+    // based on magnification alone, especially on shared, resized copies.
+    var inferred=tele && mm>=120 && mm<=605 ? mm/120 : 0;
+    if(inferred && (!ratio || Math.abs(inferred-ratio)>.15))ratio=inferred;
+    var native=apple && ratio<1.1 && (ratio>=1 || IPHONE_LENS_MM.indexOf(mm)>=0);
+    var extra=ratio>1.1?ratio:1;
+    if(main && mm===48 && extra<=2.05){native=true;extra=1;}
+    if(wide && mm<=26){native=true;extra=1;}
+    return {label:label,native:native,extra:extra,tele:tele};
+  }
+  function zoomEstimate(p,soft) {
+    if(!soft)return null;
+    var profile=zoomProfile(p), L=Math.max(p.w,p.h), k=2.2*soft;
+    var crop=profile.extra*Math.min(1,L/4032);
+    if(profile.tele && crop>1.25){
+      // Resampling can leave sharp-looking ringing. Blend the physical
+      // sampling scale with the measured softness, keeping both bounded.
+      var trust=.56*smooth(1.25,2.4,crop);
+      k+=(Math.min(crop,soft*2.75)-k)*trust;
+    }
+    return {soft:soft,k:Math.min(6,Math.max(1.5,k)),L:L};
+  }
+  function naturalStrength(p,z){
+    if(!z)return 0;
+    var profile=zoomProfile(p), crop=profile.extra*Math.min(1,z.L/4032);
+    var threshold=profile.native?2.45:1.95-.48*smooth(1.15,2.1,crop);
+    if(z.soft<threshold)return 0;
+    var loss=smooth(threshold,threshold+1.15,z.soft);
+    var zoom=smooth(1.4,5.2,crop);
+    return Math.round(14+17*loss+15*zoom);
+  }
+  // Score edges over several pixels. Adjacent pixel noise and sharpening
+  // halos carry less weight than transitions that persist across two rows.
+  function zoomStructure(Y,n) {
+    var sum=0;
+    for(var y=1;y<n-1;y+=2)for(var x=1;x<n-1;x+=2){
+      var i=y*n+x,a=Y[i-n-1],b=Y[i-n+1],c=Y[i+n-1],d=Y[i+n+1];
+      var gx=a-b+c-d+2*(Y[i-1]-Y[i+1]);
+      var gy=a+b-c-d+2*(Y[i-n]-Y[i+n]);
+      sum+=Math.max(0,Math.min(1.5,Math.abs(gx)+Math.abs(gy)-.11));
+    }
+    return sum;
+  }
+  // Keep only the two strongest patches. A single empty crop must not
+  // suppress the other measurement. A flat frame cannot suggest a scale.
+  var zoomMeasurements=new WeakMap();
   function zrMeasure(p) {
-    var get = p.sample ? Promise.resolve({ img: sampleCanvas }) : decodeBlob(p.file);
-    return get.then(function (o) {
-      var dd = dims(o.img), n = Math.min(512, dd.w, dd.h), c = makeCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), crops = [];
-      for (var gy = 0; gy < 3; gy++) {
-        for (var gx = 0; gx < 3; gx++) {
-          g.clearRect(0, 0, n, n);
-          g.drawImage(o.img, Math.round(gx * (dd.w - n) / 2), Math.round(gy * (dd.h - n) / 2), n, n, 0, 0, n, n);
-          var data = g.getImageData(0, 0, n, n).data, Y = new Float32Array(n * n), e = 0, i, q, x, y;
-          for (i = 0, q = 0; i < Y.length; i++, q += 4) Y[i] = (0.2126 * data[q] + 0.7152 * data[q + 1] + 0.0722 * data[q + 2]) / 255;
-          for (y = 0; y < n; y++) {
-            for (x = 0, i = y * n; x < n; x++, i++) {
-              if (x) e += Math.abs(Y[i] - Y[i - 1]);
-              if (y) e += Math.abs(Y[i] - Y[i - n]);
-            }
+    if(zoomMeasurements.has(p))return zoomMeasurements.get(p);
+    var get=p.sample?Promise.resolve({img:sampleCanvas}):decodeBlob(p.file);
+    var job=get.then(function(o){
+      var dd=dims(o.img), n=Math.min(512,dd.w,dd.h), c=makeCanvas(n,n), best=[];
+      try{
+        if(n<32)return null;
+        var g=c.getContext('2d',{willReadFrequently:true});
+        var nx=dd.w===n?1:3,ny=dd.h===n?1:3;
+        for(var gy=0;gy<ny;gy++)for(var gx=0;gx<nx;gx++){
+          g.clearRect(0,0,n,n);
+          g.drawImage(o.img,Math.round(gx*(dd.w-n)/2),Math.round(gy*(dd.h-n)/2),n,n,0,0,n,n);
+          var data=g.getImageData(0,0,n,n).data,Y=new Float32Array(n*n);
+          for(var i=0,q=0;i<Y.length;i++,q+=4)Y[i]=(.2126*data[q]+.7152*data[q+1]+.0722*data[q+2])/255;
+          var score=zoomStructure(Y,n);
+          if(score>0){
+            best.push({Y:Y,score:score});
+            best.sort(function(a,b){return b.score-a.score;});
+            if(best.length>2)best.pop();
           }
-          crops.push({ Y: Y, e: e });
         }
-      }
-      releaseCanvas(c);
-      if (o.url) dropImg(o);
-      crops.sort(function (a, b) { return b.e - a.e; });
-      var soft = Math.min(zrSoftness(crops[0].Y, n, n), zrSoftness(crops[1].Y, n, n));
-      if (!soft) return null;
-      // The phone sharpens what it enlarges, so a zoomed shot measures sharper than it is: k is set well past the softness.
-      return { soft: soft, k: Math.min(6, Math.max(1.5, 2.2 * soft)), L: Math.max(p.w, p.h) };
+      }finally{releaseCanvas(c);if(o.url)dropImg(o);}
+      var values=best.map(function(b){return zrSoftness(b.Y,n,n);}).filter(Boolean);
+      return values.length?zoomEstimate(p,Math.min.apply(Math,values)):null;
     });
+    zoomMeasurements.set(p,job);
+    job.catch(function(){zoomMeasurements.delete(p);});
+    return job;
   }
   // Loads the weights; true when the GPU can run the repair here.
   function zrReady() {
@@ -5113,7 +5172,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     return null;
   }
   function stopZoomPreview() {
-    if (zoomTask && !zoomTask.plane) zoomTask=null;
+    zoomTask=null;
     $('#zoomStatus').hidden=true;
   }
   function previewFix(p,src,long) {
@@ -5123,7 +5182,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var r=outputRect(src,S,long), k=repairScale(f,r.w,r.h);
     var key=[p.id,r.w,r.h,k,f.zrk,JSON.stringify(f.roi)].join('/');
     var done=zoomPlane(key);
-    if(done) return Object.assign({},f,{_sr:done,_srK:k});
+    if(done){
+      if(zoomTask && zoomTask.key!==key)stopZoomPreview();
+      return Object.assign({},f,{_sr:done,_srK:k});
+    }
     if(zoomTask && key===zoomTask.key) return f;
     if(exporting || sheetOpen || !$('#inspect').hidden) return f;
     var job=zoomTask={key:key}, status=$('#zoomStatus');
@@ -5136,48 +5198,86 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           if(!cancel()) status.textContent='AI 預覽 '+i+' / '+n;
         },f.roi);
         if(!cancel()) {
-          job.plane=plane;zoomDone.unshift({key:key,plane:plane});zoomDone.length=Math.min(zoomDone.length,2);
+          zoomDone.unshift({key:key,plane:plane});zoomDone.length=Math.min(zoomDone.length,2);
           zrGen++;requestRender();
         }
       } catch(e) {
         if(!cancel()) toast('AI 預覽無法完成，可切換到保真模式');
-      } finally {if(!cancel()) status.hidden=true;}
+      } finally {
+        if(!cancel()){status.hidden=true;zoomTask=null;}
+      }
     },180);
     return f;
+  }
+  // Same binning and interpolation as gridAt + gridRows, but retain
+  // just two source luminance rows. Read the next bin before writing
+  // to the original RGBA pixels, including for non-integer zoom ratios.
+  function zrLowRows(d,w,h,long) {
+    var ratio=Math.min(1,long/Math.max(w,h));
+    var sw=Math.max(1,Math.round(w*ratio)),sh=Math.max(1,Math.round(h*ratio));
+    var uy=upAxis(h,sh),edges=new Int32Array(sw+1),last=-1;
+    var a=new Float32Array(sw),b=new Float32Array(sw),out=new Float32Array(sw);
+    for(var x=0;x<=sw;x++)edges[x]=Math.ceil(x*w/sw);
+    function read(row,dest){
+      var top=Math.ceil(row*h/sh),bottom=Math.ceil((row+1)*h/sh);
+      for(var col=0;col<sw;col++){
+        var left=edges[col],right=edges[col+1],r=0,g=0,blue=0;
+        for(var y=top;y<bottom;y++)for(var i=4*(y*w+left),end=4*(y*w+right);i<end;i+=4){
+          r+=d[i];g+=d[i+1];blue+=d[i+2];
+        }
+        var count=255*(right-left)*(bottom-top);
+        dest[col]=.2126*Math.fround(r/count)+.7152*Math.fround(g/count)+.0722*Math.fround(blue/count);
+      }
+    }
+    return {ux:upAxis(w,sw),rows:[out],at:function(y){
+      var index=uy.i0[y];
+      if(last!==index){
+        if(last<0)read(index,a);
+        else {var tmp=a;a=b;b=tmp;}
+        if(uy.i1[y]===index)b.set(a);else read(uy.i1[y],b);
+        last=index;
+      }
+      for(var i=0;i<sw;i++)out[i]=a[i]+(b[i]-a[i])*uy.f[y];
+    }};
   }
   function zrApply(d,w,h,f) {
     var plane=f._sr;
     if(!zrOn(f) || !plane || plane.length!==w*h) return !zrOn(f);
-    var strength=f.zr/100, roi=f.roi, row=w*4;
+    var strength=f.zr/100, roi=f.roi;
+    var above=new Uint8Array(w),left,edge;
     // The plane is the AI's detail over a 1/k copy. The photo's own detail finer than that copy is mostly what the
     // phone painted in when it enlarged the crop, so it is swapped for the AI's instead of being added to: measured
     // against an optical 5x shot of the same scene this came out clearly closer. What other repairs changed at a
     // larger scale (glare, exposure) stays, because the photo's own low-pass is taken from its current pixels.
     var k=f._srK||0, ux=null, lows=null, sampler=null;
     if(k>1){
-      var low=gridAt(d,w,h,Math.max(1,Math.round(Math.max(w,h)/k)));
-      sampler=gridRows([low.Y],low.w,low.h,w,h);ux=sampler.ux;lows=sampler.rows[0];
+      sampler=zrLowRows(d,w,h,Math.max(1,Math.round(Math.max(w,h)/k)));
+      ux=sampler.ux;lows=sampler.rows[0];
     }
     for(var y=0,i=0;y<h;y++) {
       if(sampler)sampler.at(y);
       for(var x=0;x<w;x++,i+=4) {
-      if(!d[i+3]) continue;
-      var delta=plane[i>>2];
-      if(lows){
-        var lo=lows[ux.i0[x]]+(lows[ux.i1[x]]-lows[ux.i0[x]])*ux.f[x];
-        delta-=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])-lo*255;
-        delta=delta<-90?-90:delta>90?90:delta;
-      }
-      if(!delta) continue;
-      var edge=Math.abs(d[i+1]-d[(x?i-4:i)+1])+Math.abs(d[i+1]-d[(y?i-row:i)+1]);
-      var skin=skinWeight(d[i]/255,d[i+1]/255,d[i+2]/255);
-      var weight=(1-0.7*smooth(30,110,edge))*(1-0.56*skin);
-      if(roi){
-        var rx=((x+0.5)/w-roi.x)*w/Math.min(w,h),ry=((y+0.5)/h-roi.y)*h/Math.min(w,h);
-        weight*=1-smooth(0.16,0.36,Math.sqrt(rx*rx+ry*ry)*(f._roiScale||1));
-      }
-      var a=delta*strength*weight;
-      d[i]+=a;d[i+1]+=a;d[i+2]+=a;
+        // Read unmodified neighbours so the previous output cannot
+        // influence the next pixel's edge protection.
+        var green=d[i+1];
+        edge=(x?Math.abs(green-left):0)+(y?Math.abs(green-above[x]):0);
+        above[x]=left=green;
+        if(!d[i+3])continue;
+        var delta=plane[i>>2];
+        if(lows){
+          var lo=lows[ux.i0[x]]+(lows[ux.i1[x]]-lows[ux.i0[x]])*ux.f[x];
+          delta-=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])-lo*255;
+          delta=delta<-90?-90:delta>90?90:delta;
+        }
+        if(!delta) continue;
+        var skin=skinWeight(d[i]/255,d[i+1]/255,d[i+2]/255);
+        var weight=(1-0.7*smooth(30,110,edge))*(1-0.56*skin);
+        if(roi){
+          var rx=((x+0.5)/w-roi.x)*w/Math.min(w,h),ry=((y+0.5)/h-roi.y)*h/Math.min(w,h);
+          weight*=1-smooth(0.16,0.36,Math.sqrt(rx*rx+ry*ry)*(f._roiScale||1));
+        }
+        var a=delta*strength*weight;
+        d[i]+=a;d[i+1]+=a;d[i+2]+=a;
       }
     }
     return true;
@@ -5226,7 +5326,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         for(var index=0;index<Y.length;index++)Y[index]=(54*region[4*index]+183*region[4*index+1]+19*region[4*index+2])/65280;
         var softness=span>=32?zrSoftness(Y,span,span):0;
         if(softness){
-          var proposed=Math.min(60,Math.max(15,Math.round(17*softness)));
+          var proposed=Math.round(10*zoomEstimate(p,softness).k);
           limit.disabled=false;limit.hidden=false;
           limit.textContent='套用主體 AI 30% · '+(proposed/10).toFixed(1)+'×';
           limit.onclick=async function(){
@@ -5254,7 +5354,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function pxSig(d, w, h, f) {
     var s = 0, step = Math.max(4, Math.floor(d.length / 4096 / 4) * 4);
     for (var i = 0; i < d.length; i += step) s = (s * 31 + d[i] + 7 * d[i + 1] + 13 * d[i + 2]) % 1000000007;
-    return [w, h, s, zrGen].concat(PX_KEYS.map(function (k) { return k==='roi'?JSON.stringify(f.roi):f[k]||0; })).join(',');
+    return [w, h, s, zrGen, f._sr?f._srK:0].concat(PX_KEYS.map(function (k) { return k==='roi'?JSON.stringify(f.roi):f[k]||0; })).join(',');
   }
   // Brightness through fn, the change put back on all three channels.
   function pxLuma(d, w, h, fn) {
@@ -5338,12 +5438,76 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
     }
   }
+  // Estimate fine-scale fluctuations from the centre minus its neighbours.
+  // Sample opaque pixels only. No EXIF or model load is required.
+  function pxFineScale(d,w,h) {
+    var bins=new Uint32Array(33), samples=0, step=Math.max(2,Math.ceil(Math.sqrt(w*h/40000)));
+    function value(i){return (54*d[i]+183*d[i+1]+19*d[i+2])/256;}
+    var stride=w*4;
+    for(var y=1;y<h-1;y+=step)for(var x=1;x<w-1;x+=step){
+      var j=y*stride+x*4;
+      if(d[j+3]!==255||d[j-1]!==255||d[j+7]!==255||d[j+3-stride]!==255||d[j+3+stride]!==255)continue;
+      var e=value(j)-(value(j-4)+value(j+4)+value(j-stride)+value(j+stride))*.25;
+      bins[Math.min(32,Math.round(Math.abs(e)*4))]++;samples++;
+    }
+    var count=0;
+    for(var i=0;i<bins.length;i++){
+      count+=bins[i];if(count>=samples*.5)return Math.min(5,i/3);
+    }
+    return 0;
+  }
+  // Five source rows. Smooth weak variations, protect transitions, and limit
+  // stroke contrast to values already present in the immediate neighbourhood.
+  function pxPrint(d,w,h,strength) {
+    if(w<3||h<3||strength<=0)return;
+    var scale=pxFineScale(d,w,h);
+    var base=9+4*scale, amount=strength*(.36+.6*smooth(.3,2.5,scale));
+    var upper=new Float32Array(w),above=new Float32Array(w),mid=new Float32Array(w);
+    var below=new Float32Array(w),lower=new Float32Array(w);
+    function readRow(row,y){
+      for(var x=0,i=y*w*4;x<w;x++,i+=4)row[x]=d[i+3]===255?(54*d[i]+183*d[i+1]+19*d[i+2])/256:-1;
+    }
+    readRow(above,0);readRow(mid,1);readRow(below,2);
+    for(var y=1;y<h-1;y++){
+      if(y+2<h)readRow(lower,y+2);
+      for(var x=1,j=4*(y*w+1);x<w-1;x++,j+=4){
+        var v=mid[x],a=above[x-1],b=above[x],c=above[x+1],l=mid[x-1],r=mid[x+1],s=below[x-1],t=below[x],u=below[x+1];
+        var lo=Math.min(a,b,c,l,v,r,s,t,u);
+        if(lo<0)continue;
+        var hi=Math.max(a,b,c,l,v,r,s,t,u),span=hi-lo;
+        var flat=1-smooth(base,base*2.25,span);
+        var diff=v-(a+c+s+u+2*(b+l+r+t)+4*v)/16;
+        // Average only along a stroke with two similar neighbours.
+        // If neither axis agrees (a corner or a diagonal), taper this to zero.
+        var dx=Math.abs(l-v)+Math.abs(r-v),dy=Math.abs(b-v)+Math.abs(t-v);
+        var along=(dx<dy?(l+r):(b+t))*.5-v;
+        var coherent=smooth(0,1,1-Math.min(dx,dy)/(span+.01));
+        var gain=.24*(1-.65*smooth(50,130,span))*smooth(base,base*2,span);
+        var detail=strength*(.70*coherent*along+gain*diff);
+        var correction=-diff*amount;
+        // Correlated noise in high-resolution images extends beyond one
+        // pixel. Use a wider baseline only in an uninterrupted flat area.
+        if(flat>0 && x>=2 && x+2<w && y>=2 && y+2<h){
+          var farLo=Math.min(upper[x],lower[x],mid[x-2],mid[x+2]);
+          var farHi=Math.max(upper[x],lower[x],mid[x-2],mid[x+2]);
+          var mask=1-smooth(base,base*1.8,Math.max(hi,farHi)-Math.min(lo,farLo));
+          var wide=(upper[x]+lower[x]+mid[x-2]+mid[x+2])*.25-v;
+          correction+=mask*strength*.42*wide;
+        }
+        var delta=Math.min(hi-v,Math.max(lo-v,Math.max(-10,Math.min(10,detail))*(1-flat)+correction*flat));
+        d[j]+=delta;d[j+1]+=delta;d[j+2]+=delta;
+      }
+      var temp=upper;upper=above;above=mid;mid=below;below=lower;lower=temp;
+    }
+  }
+
   function pxData(d, w, h, f, scope) {
     // Cache only stable previews. Never substitute a preview or another photo for an export.
     var small = !!scope && w * h <= 6e6, key = small ? scope + '|' + pxSig(d, w, h, f) : '';
     if (small && pxCache.key === key && pxCache.data && pxCache.data.length === d.length) { d.set(pxCache.data); return; }
     if (f.pxg > 0 && f.pxk > 0) pxGlare(d, w, h, f.pxk / 100 * f.pxg / 100);
     if(f.pxn>0)smoothChroma(d,w,h,f.pxn/100);
+    if(f.pxt>0)pxPrint(d,w,h,f.pxt/100);
     var Lpx = f.pxl / 1e5 * Math.max(w, h);
     if(f.pxs>0 && Lpx>=.8){
       if(w*h>1200000) lumaBands(d,w,h,f,true);
@@ -5366,6 +5530,35 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     releaseCanvas(c);
     return { d: data, w: dd.w, h: dd.h };
   }
+  // For automatic deglare require a localized light against a much
+  // darker surround. Manual detection remains available for other scenes.
+  function pxLampScene(m){
+    if(!m.nsrc)return false;
+    var bright=0,dark=0;
+    for(var i=0;i<m.n;i++){
+      if(m.Y[i]>.55)bright++;
+      if(m.Y[i]<.14)dark++;
+    }
+    if(bright>m.n*.10 || dark<m.n*.45 || m.nsrc>m.n*.15)return false;
+    // Sample around the source, excluding its core. Including the centre
+    // in the mean incorrectly rejects lamps wider than a few pixels.
+    var radius=Math.max(2,Math.round(Math.min(m.w,m.h)*.09));
+    var hits=0,need=Math.max(3,m.n*.00004);
+    for(i=m.w+1;i<m.n-m.w-1;i++){
+      if(m.src[i]<.75||i%m.w===0||i%m.w===m.w-1)continue;
+      var near=m.src[i-1]+m.src[i+1]+m.src[i-m.w]+m.src[i+m.w];
+      if(near<1.5)continue;
+      var count=0,dim=0,limit=Math.min(.35,m.Y[i]-.15);
+      for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){
+        if(!dx&&!dy)continue;
+        var x=i%m.w+dx*radius,y=Math.floor(i/m.w)+dy*radius;
+        if(x<0||y<0||x>=m.w||y>=m.h)continue;
+        count++;if(m.Y[y*m.w+x]<limit)dim++;
+      }
+      if(count>=3&&dim>=.75*count&&++hits>=need)return true;
+    }
+    return false;
+  }
   function pxAnalyse(what) {
     var pv = pxPrevData(), res = {};
     if (!pv) return null;
@@ -5376,7 +5569,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       res.shake = Lrel >= 0.00055 ? { pxa: Math.round(s.theta * 10), pxl: Math.round(Lrel * 1e5) } : null;
     }
     if (what !== 'shake') {
-      var k = pxGlareScale(pxGlareModel(pv.d, pv.w, pv.h));
+      var model=pxGlareModel(pv.d,pv.w,pv.h);
+      var k=what==='both' && !pxLampScene(model)?0:pxGlareScale(model);
       res.glare = k >= 2 ? { pxk: Math.round(k * 85) } : null;
     }
     return res;
@@ -5384,8 +5578,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function pxDirWord(a) { a = ((a % 180) + 180) % 180; return a >= 60 && a <= 120 ? '上下方向' : (a <= 30 || a >= 150) ? '左右方向' : '斜向'; }
   function pxNote(p, f) {
     var bits = [];
+    var profile=zoomProfile(p);
+    if(profile.label && pxActive(f)){
+      var focal=p.eqMM>0 && p.eqMM<2000?' · 等效 '+Math.round(p.eqMM)+' mm':'';
+      bits.push(profile.label+focal);
+    }
     if(f.zr&&f.zrk)bits.push('AI '+f.zr+'% · 修復倍率 '+(f.zrk/10).toFixed(1)+'×'+(f.roi?' · 限主體':''));
     if(f.pxd)bits.push('細節 '+f.pxd);
+    if(f.pxt)bits.push('筆畫保護 '+f.pxt);
     if(f.pxn)bits.push('降色噪 '+f.pxn);
     if (f.pxs && f.pxl) bits.push('手震 ' + pxDirWord(f.pxa / 10) + '，原圖約 ' + Math.max(1, Math.round(f.pxl / 1e5 * Math.max(p.w, p.h))) + ' 像素');
     if (f.pxg && f.pxk) bits.push('燈旁有霧光');
@@ -5398,39 +5598,45 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       hideBusy(); console.error(e); return null;
     });
   }
-  // 一鍵修復: measure the zoom loss on the original, shake and glare on the preview, and set them all.
-  // An iPhone photo taken at one of its own lenses' focal lengths (35 mm equivalent, sensor crops such as 2× included)
-  // with no digital zoom on top: telephoto lenses look soft enough to pass for zoomed, so it needs more blur for AI.
-  var IPHONE_LENS_MM = [13, 14, 24, 26, 28, 35, 48, 52, 65, 77, 100, 120];
-  function opticalShot(p) {
-    if (!/^Apple$/i.test((p.exif && p.exif.make) || '') || p.dzr >= 1.1) return false;
-    return p.dzr > 0 || IPHONE_LENS_MM.indexOf(parseInt(p.exif.fl, 10)) >= 0;
-  }
+  // Choose settings from this photo only. Avoid loading GPU weights when
+  // there is no AI work, and ignore a late result after changing edits.
+  var repairRequest=0;
   function runPxAuto(mode) {
     if(typeof mode!=='string')mode='natural';
-    var p = currentPhoto();
-    if (!p || !currentPrev) return;
-    return pxBusy(function () {
-      return Promise.all([pxAnalyse('both'), zrMeasure(p).catch(function (e) { console.error(e); return null; }), mode==='faithful'?false:zrReady()]);
-    }).then(function (r) {
-      if (!r || !r[0] || currentPhoto() !== p) return;
-      var a = r[0], z = r[1], gpu = r[2];
-      if (!z && !a.shake && !a.glare) { toast('細節不足，無法判斷放大程度，已保留目前調整'); return; }
-      var optical = opticalShot(p);
-      var zoomed = !!z && gpu && (mode==='strong' || z.soft >= (optical?2.45:1.95) || (p.dzr >= 1.5 && z.soft >= 1.5));
-      var parts = [zoomed ? '修復了放大的畫質' : '加強了細節'];
-      if (a.shake) parts.push('修正' + pxDirWord(a.shake.pxa / 10) + '的手震');
-      if (a.glare) parts.push('去掉燈旁的霧光');
-      commitFix('已' + parts.join('、') + '，可以再微調', function (f) {
-        f.zrk = z ? Math.round(z.k * 10) : 0; f.zrl = z ? z.L : 0; f.zr = zoomed ? (mode==='strong'?80:30) : 0;
-        f.roi=null;
+    var p=currentPhoto();
+    if(!p || !currentPrev)return;
+    var ticket=++repairRequest, prior=p.fix;
+    if(mode==='print'){
+      commitFix('已套用文字保真，可放大核對原有筆畫',function(f){
+        PX_KEYS.forEach(function(key){f[key]=0;});
+        f.roi=null;f.pxt=80;f.pxn=34;
+      });
+      return;
+    }
+    function stale(){return ticket!==repairRequest || currentPhoto()!==p || p.fix!==prior;}
+    return pxBusy(async function(){
+      if(stale())return;
+      var a=pxAnalyse('both'), z=await zrMeasure(p).catch(function(){return null;});
+      if(!a||stale())return;
+      var wanted=!z||mode==='faithful'?0:mode==='strong'?80:naturalStrength(p,z);
+      var ai=wanted && await zrReady()?wanted:0;
+      return {a:a,z:z,ai:ai,wanted:wanted};
+    }).then(function(r){
+      if(!r||stale())return;
+      var a=r.a,z=r.z,ai=r.ai;
+      if(!z&&!a.shake&&!a.glare){toast('細節不足，已保留目前調整');return;}
+      var parts=[ai?'AI 細節 '+ai+'%':r.wanted?'AI 無法使用，改用細節還原':'細節還原'];
+      if(a.shake)parts.push('修正'+pxDirWord(a.shake.pxa/10)+'的手震');
+      if(a.glare)parts.push('減輕燈光霧暈');
+      commitFix(parts.join('、')+'，可以再微調',function(f){
+        f.zrk=z?Math.round(z.k*10):0;f.zrl=z?z.L:0;f.zr=ai;f.pxt=0;f.roi=null;
         var iso=Number((p.exif.iso||'').replace(/[^0-9]/g,''));
         f.pxn=iso>=1000?60:iso>=400||p.scene&&p.scene.dark>.33?40:18;
-        f.pxd = zoomed ? (mode==='strong'?0:12) : (mode==='faithful'?25:32);
-        f.pxa = a.shake ? a.shake.pxa : 0; f.pxl = a.shake ? a.shake.pxl : 0; f.pxs = a.shake ? (mode==='strong'?85:55) : 0;
-        f.pxk = a.glare ? a.glare.pxk : 0; f.pxg = a.glare ? 100 : 0;
+        f.pxd=ai?(mode==='strong'?0:Math.round(15-ai*.2)):(mode==='faithful'?25:32);
+        f.pxa=a.shake?a.shake.pxa:0;f.pxl=a.shake?a.shake.pxl:0;
+        f.pxs=a.shake?(mode==='strong'?85:55):0;
+        f.pxk=a.glare?a.glare.pxk:0;f.pxg=a.glare?100:0;
       });
-      if (mode==='strong'&&!gpu) toast('無法使用 AI，已改用細節還原');
     });
   }
   // 放大修復: moving it up from 0 measures this photo first if it has not been measured.
@@ -5440,15 +5646,15 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var p = currentPhoto(), f = fixOf(p);
       if (!p || +input.value === 0 || (f.zrk && window.ZoomSR.ready())) return;
       var v = +input.value;
-      pxBusy(function () { return Promise.all([f.zrk ? null : zrMeasure(p), zrReady()]); }).then(function (r) {
-        if (!r || currentPhoto() !== p) return;
-        if (!r[1] || (!r[0] && !f.zrk)) {
+      pxBusy(function () { return Promise.all([f.zrk ? null : zrMeasure(p).catch(function(){return null;}), zrReady()]); }).then(function (r) {
+        if (currentPhoto() !== p || fixOf(p)!==f || +input.value!==v) return;
+        if (!r || !r[1] || (!r[0] && !f.zrk)) {
           var back = Object.assign({}, FIX_DEF, p.fix || {}, { zr: 0 });
           setFix(p, back); buildFixPanel(); fixChanged();
-          toast(!r[1] ? '放大修復在這台裝置上沒有辦法用' : '細節不足，無法估算放大程度');
+          toast(!r || !r[1] ? '放大修復在這台裝置上沒有辦法用' : '細節不足，無法估算放大程度');
           return;
         }
-        commitFix(r[0] ? '已量好這張的放大程度（約 ' + r[0].k.toFixed(1) + ' 倍）' : '已開始放大修復', function (nf) {
+        commitFix(r[0] ? '已估算修復倍率（約 ' + r[0].k.toFixed(1) + ' 倍）' : '已開始放大修復', function (nf) {
           if (r[0]) { nf.zrk = Math.round(r[0].k * 10); nf.zrl = r[0].L; }
           nf.zr = v;
         });
@@ -5483,7 +5689,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var p = currentPhoto(), f = fixOf(p);
       if (!p || +input.value === 0 || f[need]) return;
       pxBusy(function () { return pxAnalyse(what); }).then(function (a) {
-        if (!a || currentPhoto() !== p) return;
+        if (!a || currentPhoto() !== p || fixOf(p)!==f) return;
         var hit = a[what];
         if (!hit) {
           var nf0 = Object.assign({}, FIX_DEF, p.fix || {});
@@ -5504,15 +5710,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function pxCard() {
     var p = currentPhoto(), f = fixOf(p), note = pxNote(p, f), gpu = !!window.ZoomSR && window.ZoomSR.available();
     return fixCard('數位放大修復', [
-      el('div',{class:'studio-group'},[['faithful','保真'],['natural','自然'],['strong','極限望遠']].map(function(pair){
+      el('div',{class:'studio-group'},[['faithful','保真'],['natural','自然'],['strong','極限望遠'],['print','文字保真']].map(function(pair){
         return el('button',{type:'button',class:'btn small'+(pair[0]==='natural'?' primary':''),'data-repair':pair[0],disabled:pair[0]==='strong'&&!gpu,onclick:function(){runPxAuto(pair[0]);}},pair[1]);
       })),
-      el('p',{class:'hint',text:'點選模式即分析。保真不補畫，自然視模糊程度混合 30% AI，極限使用 80%。細字、臉部和遠景請放大核對。'}),
+      el('p',{class:'hint',text:'自然依鏡頭與模糊程度調整 AI 用量，極限望遠使用 80%。保真與文字保真不啟用 AI。拍招牌或文件時，建議先試文字保真。'}),
       el('div',{id:'zoomActions'},el('button',{type:'button',id:'inspectStart',class:'btn small',onclick:function(){setTool('inspect');}},'點選主體看原尺寸'),
         f.roi?el('button',{type:'button',class:'btn small',onclick:function(){commitFix('已恢復全圖 AI',function(v){v.roi=null;});}},'恢復全圖 AI'):null),
       el('p', { class: 'hint', id: 'pxNote', text: note, hidden:!note }),
       gpu ? zrRow() : el('p', { class: 'hint', text: '這個瀏覽器不能用放大修復（需要 WebGL 2），仍可使用下方的修復工具。' }),
       gpu && f.zrk ? zrkRow() : null,
+      fixRow('pxt','筆畫保護',0,100,String),
       fixRow('pxn','色噪抑制',0,100,String),
       fixRow('pxd', '細節還原', 0, 100, String),
       pxLazyRow('pxs', '去手震', 'shake', 'pxl'),
