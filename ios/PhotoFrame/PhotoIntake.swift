@@ -35,12 +35,12 @@ enum PhotoIntake {
         let found = image.flatMap(CGImageSourceGetType).flatMap { UTType($0 as String) }
         guard let type = found ?? UTType(filenameExtension: source.pathExtension) else { throw Problem.unreadable }
         if kept.contains(type.identifier) {
-            let photo = IncomingPhoto(id: UUID().uuidString, name: label, type: type)
+            let photo = IncomingPhoto(id: newID(), name: label, type: type)
             try FileManager.default.copyItem(at: source, to: photo.file)
             return photo
         }
         guard let image else { throw Problem.unreadable }
-        let photo = IncomingPhoto(id: UUID().uuidString, name: (label as NSString).deletingPathExtension + ".JPG", type: .jpeg)
+        let photo = IncomingPhoto(id: newID(), name: (label as NSString).deletingPathExtension + ".JPG", type: .jpeg)
         try writeJPEG(from: image, to: photo.file)
         return photo
     }
@@ -58,11 +58,19 @@ enum PhotoIntake {
         guard CGImageDestinationFinalize(target) else { throw Problem.unreadable }
     }
 
+    /// Starts with the time, so keepOnly() can tell which photos have only just arrived.
+    private static func newID() -> String { "\(Int(Date.now.timeIntervalSince1970))-\(UUID().uuidString)" }
+
+    /// Photos this many seconds old or younger may still be on their way into the page.
+    static var grace: TimeInterval = 120
+
     /// Lets go of photos that are no longer open in the editor.
     static func keepOnly(_ addresses: Set<String>) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let now = Date.now.timeIntervalSince1970
         for file in files where !addresses.contains("in/" + file.lastPathComponent) {
-            try? FileManager.default.removeItem(at: file)
+            let arrived = file.lastPathComponent.split(separator: "-").first.flatMap { TimeInterval($0) } ?? 0
+            if now - arrived >= grace { try? FileManager.default.removeItem(at: file) }
         }
     }
 }

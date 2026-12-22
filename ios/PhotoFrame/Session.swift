@@ -34,6 +34,6 @@ enum Session {
 
     static func clear() {
         try? FileManager.default.removeItem(at: file)
-        PhotoIntake.keepOnly([])
+        try? FileManager.default.removeItem(at: PhotoIntake.folder)
     }
 }

@@ -170,7 +170,11 @@ final class EditorTests: XCTestCase {
         XCTAssertEqual(framed, true, "the first photo has its frame again")
         try await removeAll()
         try await wait("session emptied", 30) { Session.load() == nil }
-        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: PhotoIntake.folder.path))?.count ?? 0, 0, "and their files are gone")
+        PhotoIntake.grace = 0
+        defer { PhotoIntake.grace = 120 }
+        model.select(.photo)
+        model.select(.fix)
+        try await wait("files gone", 10) { ((try? FileManager.default.contentsOfDirectory(atPath: PhotoIntake.folder.path))?.count ?? 0) == 0 }
     }
 
     private func gainMaps(_ file: URL) throws -> [String] {
@@ -188,10 +192,11 @@ final class EditorTests: XCTestCase {
         let spot = CGRect(x: 500, y: 400, width: 600, height: 400)
         let details: [String: Any] = [kCGImagePropertyExifDictionary as String: [kCGImagePropertyExifDateTimeOriginal as String: "2026:05:04 17:42:30"]]
         let normal = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: spot).composited(over: grey).settingProperties(details)
-        let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!).cropped(to: spot).composited(over: grey)
+        let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!).cropped(to: spot).composited(over: grey).settingContentHeadroom(4)
         let heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC")
         try CIContext().writeHEIFRepresentation(of: normal, to: heic, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!, options: [.hdrImage: bright])
         print("gain maps in the HEIC:", try gainMaps(heic))
+        if try gainMaps(heic).isEmpty { throw XCTSkip("this simulator does not write HDR") }
         let taken = try PhotoIntake.adopt(heic)
         print("gain maps in the JPEG:", try gainMaps(taken.file))
         XCTAssertFalse(try gainMaps(taken.file).isEmpty, "the JPEG made from the HEIC keeps the HDR gain map")

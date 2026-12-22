@@ -45,6 +45,10 @@ final class PhotoFrameUITests: XCTestCase {
         pause(4)
     }
 
+    private func onPage(_ label: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
     private func tab(_ name: String, wait: Double = 2.2) {
         app.buttons["tab-" + name].tap()
         pause(wait)
@@ -59,12 +63,13 @@ final class PhotoFrameUITests: XCTestCase {
 
         // Touch things on the page itself.
         tab("style")
-        app.webViews.buttons["晨光"].firstMatch.tap()
+        XCTAssertTrue(onPage("晨光").waitForExistence(timeout: 15))
+        onPage("晨光").tap()
         pause(2)
         XCTAssertEqual(app.state, .runningForeground, "still running after a tap on the page")
         shot("look")
         tab("layout")
-        app.webViews.switches.firstMatch.tap()
+        onPage("顯示：畫框").tap()
         pause(2.5)
         XCTAssertEqual(app.state, .runningForeground, "still running after switching the frame on")
         shot("framed")
