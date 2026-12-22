@@ -1,0 +1,72 @@
+# Builds the iOS app and runs its tests on GitHub's Macs. Nothing is signed or published here.
+name: iOS
+on:
+  push:
+    branches: [ios]
+    paths: ['ios/**', 'index.html', 'privacy.html', 'licenses.html', 'vendor/**', 'fonts/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone, device: 'iPhone 18 Pro' }
+    name: test-${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVICE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 2>&1 | tee build.log | grep -E "error|warning: |BUILD|SUCCEEDED|FAILED" | head -100
+      - name: Simulator
+        run: |
+          cat > pick.py <<'PY'
+          import json, os, sys
+          d = json.load(sys.stdin)['devices']
+          print([x['udid'] for k, v in sorted(d.items()) if 'iOS-27-2' in k for x in v if x['name'] == os.environ['DEVICE']][0])
+          PY
+          ID=$(xcrun simctl list devices available -j | python3 pick.py)
+          echo "ID=$ID" >> $GITHUB_ENV
+          xcrun simctl boot $ID && xcrun simctl bootstatus $ID
+          xcrun simctl spawn $ID defaults write -g AppleLanguages -array zh-Hant-TW
+          xcrun simctl spawn $ID defaults write -g AppleLocale zh_TW
+          xcrun simctl shutdown $ID && xcrun simctl boot $ID && xcrun simctl bootstatus $ID
+          xcrun simctl status_bar $ID override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult 2>&1 | tee test.log | grep -vE "^\s*$|IDETestOperationsObserver|DVTPlugIn" | tail -700
+      - name: Screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path r.xcresult --output-path shots || true
+          cat > names.py <<'PY'
+          import json, os, re
+          for t in json.load(open('shots/manifest.json')):
+              for a in t.get('attachments', []):
+                  old, name = a['exportedFileName'], a.get('suggestedHumanReadableName', a['exportedFileName'])
+                  name = re.sub(r'_\d+_[0-9A-F-]{36}', '', name)
+                  if os.path.exists('shots/' + old): os.rename('shots/' + old, 'shots/' + t.get('testIdentifier', 't').split('/')[-1].replace('()', '') + '-' + name)
+          PY
+          python3 names.py || true
+          ls -la shots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.name }}
+          path: |
+            shots
+            build.log
+            test.log
+          retention-days: 5
