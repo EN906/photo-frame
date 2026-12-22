@@ -186,7 +186,7 @@ final class EditorTests: XCTestCase {
 
     /// From a HEIC with HDR, as the camera writes it, to the finished JPEG: the highlights keep their extra brightness.
     func testHDRSurvivesFromHEICToTheFinishedFile() async throws {
-        guard #available(iOS 18, *) else { throw XCTSkip("this HEIC can only be made on iOS 18 and later") }
+        guard #available(iOS 26, *) else { throw XCTSkip("this HEIC can only be made on iOS 26 and later") }
         let size = CGRect(x: 0, y: 0, width: 1600, height: 1200)
         let grey = CIImage(color: CIColor(red: 0.35, green: 0.4, blue: 0.5)).cropped(to: size)
         let spot = CGRect(x: 500, y: 400, width: 600, height: 400)
