@@ -25,4 +25,4 @@ Debug 版的 Bundle ID 結尾是 `.dev`，不會占用正式版的 `io.github.en
 
 ## 測試
 
-`PhotoFrameTests` 在 App 裡跑真的網頁，檢查加照片、輸出的檔案內容、HEIC 轉檔、HDR 和復原；`PhotoFrameUITests` 照使用者的操作走一遍並截圖。推到 `ios` 分支時，GitHub 會自動在 iOS 18 和 27 的模擬器上跑（`.github/workflows/ios.yml`）。
+`PhotoFrameTests` 在 App 裡跑真的網頁，檢查加照片、輸出的檔案內容、HEIC 轉檔、HDR 和復原；`PhotoFrameUITests` 照使用者的操作走一遍並截圖。想拿自己的照片試，放進 Mac 的 `/tmp/photoframe-samples` 再跑測試就會一起檢查，照片不會進 repo。推到 `ios` 分支時，GitHub 會自動在 iOS 18 和 27 的模擬器上跑（`.github/workflows/ios.yml`）。

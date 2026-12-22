@@ -343,6 +343,40 @@ final class EditorTests: XCTestCase {
         try await followHDR(heic, "Apple")
     }
 
+    /// Photos in this folder on the Mac are tried as well. They stay out of the repo.
+    func testRealPhotos() async throws {
+        let folder = URL(filePath: "/tmp/photoframe-samples")
+        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
+        if files.isEmpty { throw XCTSkip("no photos in " + folder.path) }
+        for file in files {
+            let name = file.lastPathComponent, taken = try PhotoIntake.adopt(file)
+            let original = try properties(file), jpeg = try properties(taken.file)
+            for key in [kCGImagePropertyPixelWidth, kCGImagePropertyPixelHeight, kCGImagePropertyOrientation] { XCTAssertEqual(jpeg[key] as? Int, original[key] as? Int, name) }
+            XCTAssertEqual(jpeg[kCGImagePropertyProfileName] as? String, original[kCGImagePropertyProfileName] as? String, name)
+            let before = try boost(file)
+            if let before {
+                let after = try XCTUnwrap(try boost(taken.file), name + ": the JPEG has no gain map")
+                XCTAssertEqual([after.kind, "\(after.width)", "\(after.height)"], [before.kind, "\(before.width)", "\(before.height)"], name)
+                var off = 0.0, places = 0.0
+                for y in stride(from: 0.01, to: 1, by: 0.02) {
+                    for x in stride(from: 0.01, to: 1, by: 0.02) { off += abs(Double(before.at(x, y) - after.at(x, y))); places += 1 }
+                }
+                print("HDR", name, before.kind, "\(before.width)x\(before.height)", "values differ by", off / places, "on average")
+                XCTAssertLessThan(off / places, 1.5, name)
+            }
+            try await removeAll()
+            model.add([taken])
+            try await wait("photo added") { self.model.photoCount == 1 }
+            try await setFrame(false)
+            let job = try await export()
+            let finished = try XCTUnwrap(job.photos.first)
+            let turned = (original[kCGImagePropertyOrientation] as? Int ?? 1) >= 5, width = original[kCGImagePropertyPixelWidth] as? Int ?? 0, height = original[kCGImagePropertyPixelHeight] as? Int ?? 0
+            XCTAssertEqual([finished.width, finished.height], turned ? [height, width] : [width, height], name)
+            XCTAssertEqual(finished.kept.contains("HDR"), before != nil, name)
+            XCTAssertEqual(try boost(finished.file) != nil, before != nil, name)
+        }
+    }
+
     func testZoomRepairRuns() async throws {
         try await removeAll()
         model.add([try PhotoIntake.adopt(try photo(.jpeg, width: 640, height: 480, name: "IMG_1005.JPG"))])

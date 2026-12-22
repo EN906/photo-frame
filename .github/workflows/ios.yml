@@ -52,6 +52,8 @@ jobs:
         run: |
           xcrun simctl bootstatus $ID
           xcrun simctl status_bar $ID override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+      - name: A real HDR photo (MIT, github.com/johncf/apple-hdr-heic)
+        run: mkdir -p /tmp/photoframe-samples && curl -sfL --retry 2 -o /tmp/photoframe-samples/hdr-sample.heic https://media.githubusercontent.com/media/johncf/apple-hdr-heic/e64716c29abc91a3b40543d7c47fb0f526608982/tests/data/hdr-sample.heic || true
       - name: Test
         run: |
           set -o pipefail
