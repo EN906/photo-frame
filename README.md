@@ -18,13 +18,13 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
-- 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%（徠卡風為 25%），依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
-- 「徠卡風」可選經典、生動、M10-R、M9、M9 柔和與 M3 黑白。人像可以先試 M9 柔和，夜景招牌可試底片組的夜燈柔暈。各款是近似的色調，不是徠卡官方的演算法。在 iPhone 上會直接用 Display P3 的顏色計算，色彩比較飽滿。
+- 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%（「德味」這組為 25%），依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
+- 「德味」這組可選經典、生動、沉穩、濃郁、濃郁柔和與銀鹽黑白。人像可以先試濃郁柔和，夜景招牌可試底片組的夜燈柔暈。各款都是模擬的近似色調，和相機、底片廠商沒有關係。在 iPhone 上會直接用 Display P3 的顏色計算，色彩比較飽滿。
 - 「風格」提供 15 種模擬攝影風格，可獨立調整底調、色彩和強度。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，兩者可以一起用。
 - 「濾鏡」裡的「色彩分級」可以分別替暗部、中間調和亮部加上顏色，亮度不變，像電影調色；青橙、暖陽、冷調電影、復古綠可以一鍵套用再微調。
 - 「濾鏡」裡的「天空與地景」會自動找出天空（明亮或偏藍、平滑、連到照片上緣的區域，邊緣跟著山稜和屋頂），分開調整天空的曝光、雲層層次、飽和、色溫，以及地景的曝光和暖光；有戲劇天空、黃金時刻、清爽藍天三種起點，按住按鈕可以看天空範圍。
 - 柔膚、光暈、底片和顆粒可自行組合。顆粒按明暗改變強度，與濾鏡顆粒取較強者。重複輸出相同尺寸與設定會保留相同顆粒位置。
-- 「版面」有 6 種畫框：模糊背景、徠卡風資訊條、35mm 底片條、CCD 相機螢幕、拍立得、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
+- 「版面」有 6 種畫框：模糊背景、資訊條、35mm 底片條、CCD 相機螢幕（中間的對焦框可開關）、相紙、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
 - 各張照片在目前工作階段保留自己的調整。按住預覽右下角可查看原圖。「按住看修復前」則保留其他色彩和版面效果。批次套用共通調整時，每張保留自己的反光範圍、AI 主體、修復倍率、筆畫保護、色噪、手震與眩光參數。
 - 「修復」的水面模式抑制反光並加強波紋，鏡面模式水平平滑水波，玻璃模式減輕白霧。先點水岸線指定下方，再塗抹、擦除或退一筆。只要手繪可先「清空範圍」。玻璃預設使用現有選區，沒有選區時套用全圖。無法還原完全過曝或被遮住的景物。
 - 同一張卡片的「倒影」會把水岸線上方的景物鏡射到下方，做出湖面倒影，可以調倒影強度和水波，也能用塗抹限定水面的範圍。這是合成的效果。
@@ -61,7 +61,7 @@ https://en906.github.io/photo-frame/
 2. 打開下載的檔案。第一次會要你允許瀏覽器（或檔案管理員）「安裝不明應用程式」，允許後按「安裝」。需要 Android 10 以上。
 3. 裝過 1.0 或 1.1 版的話，要先解除安裝舊版再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
 
-App 版目前停在 1.3 版、暫停更新，之後的新功能（例如「徠卡風」的 5 種濾鏡）先只加在網頁版；1.3 版照常能用。App 版和網頁版的差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+App 版目前停在 1.3 版、暫停更新，之後的新功能（例如「德味」這組濾鏡）先只加在網頁版；1.3 版照常能用。App 版和網頁版的差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
 
 照片也可以從別的 App 傳進來（1.3 版起）：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
 
@@ -112,13 +112,13 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - It opens full screen, like an app
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
-- Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the Leica-inspired looks) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
-- The Leica-inspired group includes Classic, Vivid, M10-R, M9, M9 Soft and M3 monochrome. Try M9 Soft for portraits or Night Halation in the film group for neon. These are approximations, not Leica's own processing. On iPhone they work directly in Display P3, so colours stay rich.
+- Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the 德味 group) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
+- The 德味 group (classic rangefinder-style colour) includes Classic, Vivid, Calm, Rich, Rich Soft and Silver Monochrome. Try Rich Soft for portraits or Night Halation in the film group for neon. All looks are simulated approximations with no connection to any camera or film maker. On iPhone they work directly in Display P3, so colours stay rich.
 - The Style tab offers 15 photographic styles with separate tone, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the 濾鏡 (Filter) tab go on top, and the two can be combined.
 - Colour grading in the Filter tab tints the shadows, midtones and highlights separately without changing brightness, like a film grade. Teal & Orange, Warm Sun, Cool Cinema and Vintage Green are one-tap starting points.
 - Sky & Land in the Filter tab finds the sky automatically (bright or blue, smooth and joined to the top edge, with its edge following ridges and rooftops) and adjusts the sky's exposure, cloud detail, saturation and temperature apart from the land's exposure and warm light. Dramatic Sky, Golden Hour and Clear Blue are starting points, and a hold button shows the sky it found.
 - Combine skin smoothing, glow or film texture with grain. Grain responds to luminance, uses the stronger of the two settings and stays consistent across repeated exports of the same size.
-- The 版面 (Layout) tab offers 6 frame styles: blurred background, a Leica-style info bar, a 35mm film strip, a CCD camera screen, an instant photo and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
+- The 版面 (Layout) tab offers 6 frame styles: blurred background, an info bar, a 35mm film strip, a CCD camera screen (the focus box in the middle can be turned on or off), instant-photo paper and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
 - Each photo keeps separate edits in this session. Hold the preview button to see the original. The repair comparison retains grading and framing. When copying edits, each target retains its own reflection selection, AI subject, zoom, stroke protection, chroma noise, shake and glare settings.
 - Use Water to tame glare and retain ripples, Mirror to smooth ripples horizontally, or Glass to reduce haze. Tap the waterline to select the area below it. Paint, erase and undo strokes as needed. Clear the area first for a brush-only selection. Glass uses the existing area or the entire image by default. Clipped or obscured detail cannot be recovered.
 - Reflection, on the same card, mirrors everything above the waterline into the area below it to make a lake reflection, with strength and wave controls; brush strokes can limit where the water is. It is a made-up effect.
@@ -157,7 +157,7 @@ After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If y
 2. Open the downloaded file. The first time, Android asks you to allow your browser (or file manager) to install unknown apps; allow it, then tap Install. Android 10 or later is required.
 3. If you installed version 1.0 or 1.1, uninstall it first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
 
-The app is staying at version 1.3 for now: updates to it are paused, and new features, such as the five 徠卡風 (Leica style) filters, come to the website only. Version 1.3 keeps working as before. How the app differs from the website: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+The app is staying at version 1.3 for now: updates to it are paused, and new features, such as the 德味 filters, come to the website only. Version 1.3 keeps working as before. How the app differs from the website: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
 
 Photos can also come in from other apps (from 1.3 on): in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
 

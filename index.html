@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>照片參數邊框｜相機參數浮水印、邊框與數位放大修復</title>
-<meta name="description" content="免費、免安裝的照片工具：替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，有模糊背景、徠卡風資訊條、底片等畫框；還能修復數位放大拍糊的照片、去手震、修偏色。iPhone、Android 都能用，照片只在裝置上處理，不會上傳。">
+<meta name="description" content="免費、免安裝的照片工具：替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，有模糊背景、資訊條、底片等畫框；還能修復數位放大拍糊的照片、去手震、修偏色。iPhone、Android 都能用，照片只在裝置上處理，不會上傳。">
 <link rel="canonical" href="https://en906.github.io/photo-frame/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="照片參數邊框">
@@ -33,7 +33,7 @@
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" },
   "downloadUrl": "https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk",
-  "featureList": ["相機參數邊框與浮水印", "模糊背景、徠卡風資訊條、35mm 底片、拍立得等畫框", "數位放大修復（AI 超解析）", "去手震、去眩光、去霧、白平衡", "保留拍攝日期、相機資訊與 HDR"],
+  "featureList": ["相機參數邊框與浮水印", "模糊背景、資訊條、35mm 底片、相紙等畫框", "數位放大修復（AI 超解析）", "去手震、去眩光、去霧、白平衡", "保留拍攝日期、相機資訊與 HDR"],
   "author": { "@type": "Person", "name": "EN906", "url": "https://github.com/EN906" }
 }
 </script>
@@ -408,10 +408,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     ],
     wm: { on: false, type: 'text', tpl: '© EN', font: 'system', weight: 600, size: 1.8, color: '#ffffff', opacity: 70, imgH: 6, pos: 'br', scope: 'photo', margin: 2.5, rotate: 0, tile: false, tileGap: 10 },
     frame: { on: false, style: 'blur',
-      leica: { theme: 'white', bar: 11, border: 0, font: 'system', scale: 100, date: true, lens: false },
+      info: { theme: 'white', bar: 11, border: 0, font: 'system', scale: 100, date: true, lens: false },
       film: { ink: 'orange', edge: true, scale: 100 },
-      ccd: { mode: 'shoot', bezel: true, scale: 100 },
-      polaroid: { theme: 'cream', border: 5.5, bottom: 24 },
+      ccd: { mode: 'shoot', focus: false, bezel: true, scale: 100 },
+      instant: { theme: 'cream', border: 5.5, bottom: 24 },
       mat: { theme: 'white', ratio: 'auto', border: 6, bottom: 14 } },
     out: { long: 0, format: 'jpg', quality: 92, space: 'auto', exif: true, gps: true, hdr: true, editedHDR:false },
     flt: { preset: 'none', amount: 100, adapt: 65, exposure: 0, contrast: 0, saturation: 0, temp: 0, tint: 0, fade: 0,
@@ -424,10 +424,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   };
 
   /* ---------- filter presets (approximate looks tuned by eye, not the makers' own processing) ---------- */
-  // 徠卡風 is tuned for iPhone photos, in the Display P3 values Safari works in. 生動 is the base; 經典, M10-R, M9 and M3
-  // are each fitted to reference photos of one scene and applied on top of it. The references had no skin or sky,
+  // 德味 is tuned for iPhone photos, in the Display P3 values Safari works in. 生動 is the base; 經典, 沉穩, 濃郁 and
+  // 銀鹽黑白 are each fitted to reference photos of one scene and applied on top of it. The references had no skin or sky,
   // so those follow what each look is known for.
-  var LEICA_BASE = { exposure: 0.03, contrast: 12, hi: -6, sh: -4, sat: 10, vib: 12, hsl: { orange: { s: 3 }, green: { s: 6 }, blue: { s: 10, l: -4 } } };
+  var VIVID_BASE = { exposure: 0.03, contrast: 12, hi: -6, sh: -4, sat: 10, vib: 12, hsl: { orange: { s: 3 }, green: { s: 6 }, blue: { s: 10, l: -4 } } };
   var PRESETS = {
     none: { name: '原色' },
     cine: { name: '電影暖橙', color: { temp: 12, tint: 2, contrast: 14, hi: -20, sh: 10, sat: -22, vib: -5, fade: 6,
@@ -440,21 +440,21 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     route66: { name: '公路旅行', color: { temp: 18, tint: 4, contrast: 6, hi: -18, sh: 8, sat: -12, vib: 6,
       hsl: { red: { h: 8, s: -5 }, orange: { s: 8, l: 4 }, yellow: { h: -6, s: 5 }, green: { h: -20, s: -40, l: -5 }, aqua: { h: -10, s: -25 }, blue: { h: -10, s: -20, l: -8 } },
       lift: [0.05, 0.04, 0.03], gain: [1, 0.98, 0.92], split: { s: '#2e6a73', sa: 0.12, h: '#ffc277', ha: 0.10 } }, fx: { grain: 16, grainSize: 1.2, vignette: 18, glow: 6 } },
-    leica: { name: '經典', color: [LEICA_BASE, { contrast: -4, hi: -28, sh: -2, gamma: 0.918, tint: -4, sat: -22, vib: 52,
+    classic: { name: '經典', color: [VIVID_BASE, { contrast: -4, hi: -28, sh: -2, gamma: 0.918, tint: -4, sat: -22, vib: 52,
       hsl: { red: { h: 2, l: -3 }, yellow: { s: 27, l: -18 }, green: { h: -2, s: -3, l: 2 } } }], fx: { vignette: 18 } },
-    leicav: { name: '生動', color: LEICA_BASE, fx: { vignette: 15 } },
-    m10r: { name: 'M10-R', color: [LEICA_BASE, { exposure: 0.04, contrast: -10, sh: -34, gamma: 0.75, temp: -2, tint: -14, sat: -11, vib: 49,
+    vivid: { name: '生動', color: VIVID_BASE, fx: { vignette: 15 } },
+    calm: { name: '沉穩', color: [VIVID_BASE, { exposure: 0.04, contrast: -10, sh: -34, gamma: 0.75, temp: -2, tint: -14, sat: -11, vib: 49,
       hsl: { red: { h: 2, s: -8 }, orange: { s: 3, l: -6 }, yellow: { l: -11 }, green: { h: 12, s: 17, l: -11 }, aqua: { h: -2, s: 21 }, blue: { h: 5, s: -9, l: 13 } } }],
       fx: { vignette: 22 } },
-    m9: { name: 'M9', color: [LEICA_BASE, { exposure: 0.19, contrast: 2, hi: -28, sh: -50, gamma: 0.75, sat: -24, vib: 125,
+    rich: { name: '濃郁', color: [VIVID_BASE, { exposure: 0.19, contrast: 2, hi: -28, sh: -50, gamma: 0.75, sat: -24, vib: 125,
       hsl: { red: { h: 11, s: 31, l: 18 }, orange: { h: 2, s: 47, l: -5 }, yellow: { h: 5, s: 42 }, green: { h: 11, s: -9, l: 23 }, aqua: { h: 12, s: 39, l: -34 }, blue: { h: 6, s: 4, l: 21 } } }],
       fx: { vignette: 24 } },
-    m3: { name: 'M3', color: [LEICA_BASE, { exposure: 0.26, contrast: -7, hi: -50, sh: -48, gamma: 1.021, bw: true, mix: [0.418, 0.462, 0.12] }],
+    silver: { name: '銀鹽黑白', color: [VIVID_BASE, { exposure: 0.26, contrast: -7, hi: -50, sh: -48, gamma: 1.021, bw: true, mix: [0.418, 0.462, 0.12] }],
       fx: { vignette: 60, grain: 18, grainSize: 1.2 } },
-    grpos: { name: 'GR 正片風', color: { temp: 6, contrast: 30, hi: -6, sh: -8, sat: 18,
+    streetpos: { name: '街拍正片', color: { temp: 6, contrast: 30, hi: -6, sh: -8, sat: 18,
       hsl: { red: { s: 12 }, orange: { s: 6 }, yellow: { h: -4, s: 8 }, green: { h: -6, s: 4, l: -8 }, blue: { h: -4, s: 8, l: -10 } },
       split: { h: '#ffcf8a', ha: 0.05 } }, fx: { vignette: 15 } },
-    grneg: { name: 'GR 負片風', color: { temp: 2, tint: -2, contrast: -10, hi: -20, sh: 18, sat: -15,
+    streetneg: { name: '街拍負片', color: { temp: 2, tint: -2, contrast: -10, hi: -20, sh: 18, sat: -15,
       hsl: { red: { s: -10 }, orange: { s: -5 }, green: { h: 12, s: -25 }, blue: { h: -8, s: -20 } },
       lift: [0.03, 0.05, 0.06], split: { s: '#3d8a96', sa: 0.14, h: '#ffe1b8', ha: 0.05 } }, fx: { grain: 10 } },
     chrome: { name: '經典正片風', color: { temp: -2, contrast: 16, hi: -12, sh: -14, sat: -30,
@@ -463,36 +463,36 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     cneg: { name: '經典負片風', color: { temp: 3, tint: 3, contrast: 22, hi: -15, sh: -6, sat: -12,
       hsl: { red: { h: -4, s: 4 }, orange: { s: -6 }, yellow: { h: -10, s: -10 }, green: { h: 18, s: -20, l: -6 }, blue: { h: -10, s: -10, l: -8 } },
       lift: [0.02, 0.045, 0.05], split: { s: '#2f7f78', sa: 0.14, h: '#ffb8a0', ha: 0.08 } }, fx: { grain: 8 } },
-    portra: { name: 'Portra 風', color: { exposure: 0.12, temp: 10, tint: 2, contrast: -8, hi: -22, sh: 16, sat: -10, vib: -6,
+    portrait: { name: '人像負片', color: { exposure: 0.12, temp: 10, tint: 2, contrast: -8, hi: -22, sh: 16, sat: -10, vib: -6,
       hsl: { red: { h: 6, s: -8 }, orange: { h: 2, s: 4, l: 6 }, yellow: { s: -10 }, green: { h: 8, s: -20, l: 4 }, blue: { h: -6, s: -20, l: 6 } },
       lift: [0.04, 0.04, 0.05], gain: [1, 0.985, 0.95], split: { s: '#5f8f8f', sa: 0.06, h: '#ffd2a1', ha: 0.08 } }, fx: { grain: 18, grainSize: 1.1, vignette: 8 } },
-    gold: { name: 'Gold 風', color: { temp: 20, tint: 3, contrast: 12, hi: -15, sh: 6, sat: 6,
+    gold: { name: '暖金負片', color: { temp: 20, tint: 3, contrast: 12, hi: -15, sh: 6, sat: 6,
       hsl: { red: { h: 6 }, orange: { s: 10 }, yellow: { h: -6, s: 12 }, green: { h: -14, s: -15 }, blue: { s: -20, l: -6 } },
       lift: [0.04, 0.03, 0.015], split: { h: '#ffc46b', ha: 0.10 } }, fx: { grain: 20, grainSize: 1.3, vignette: 15 } },
-    cinestill: { name: 'CineStill 風', color: { temp: -22, tint: -2, contrast: 14, hi: -10, sh: 4, sat: 4,
+    redhalo: { name: '夜燈紅暈', color: { temp: -22, tint: -2, contrast: 14, hi: -10, sh: 4, sat: 4,
       hsl: { red: { s: 10 }, orange: { h: -6, s: 5 }, green: { h: 20, s: -20 }, aqua: { h: 5, s: 10 }, blue: { h: -10 } },
       lift: [0, 0.03, 0.05], split: { s: '#1f6f8a', sa: 0.14, h: '#ffd3b0', ha: 0.04 } }, fx: { glow: 55, glowType: 'red', grain: 24, grainSize: 1.3 } },
     expired: { name: '過期底片', color: { exposure: 0.1, temp: 8, tint: 12, contrast: -18, hi: -25, sh: 20, sat: -25,
       hsl: { red: { h: 10 }, green: { h: 15, s: -35 }, blue: { h: 15, s: -30 } },
       lift: [0.08, 0.05, 0.07], gain: [0.97, 0.93, 0.9], split: { s: '#6f5a8a', sa: 0.12, h: '#ffc28a', ha: 0.10 } }, fx: { grain: 40, grainSize: 1.8, vignette: 30, leak: 45 } },
-    trix: { name: 'Tri-X 風', color: { bw: true, mix: [0.25, 0.65, 0.10], contrast: 32, hi: -6, sh: -10 }, fx: { grain: 45, grainSize: 1.8, vignette: 15 } },
+    grainbw: { name: '粗粒黑白', color: { bw: true, mix: [0.25, 0.65, 0.10], contrast: 32, hi: -6, sh: -10 }, fx: { grain: 45, grainSize: 1.8, vignette: 15 } },
     ccd: { name: 'CCD 數位感', color: { exposure: 0.1, temp: -8, tint: -4, contrast: 26, hi: 10, sh: -6, sat: 18, vib: 10,
       hsl: { red: { h: -4, s: 10 }, orange: { s: -5 }, green: { h: 6, s: 10 }, aqua: { s: 15 }, blue: { h: 6, s: 15 } },
       gain: [1, 1, 1.02] }, fx: { glow: 35, sharpen: 45, grain: 18, grainSize: 1, chroma: true, stamp: true } },
     ccdflash: { name: 'CCD 夜閃', color: { exposure: 0.2, temp: -12, contrast: 34, hi: 12, sh: -20, sat: 10 },
       fx: { glow: 30, sharpen: 40, vignette: 45, grain: 22, grainSize: 1, chroma: true, stamp: true } }
   };
-  // Experimental alternatives. Leave the original M9 and CineStill recipes available for comparison.
-  PRESETS.m9soft = clone(PRESETS.m9);
-  PRESETS.m9soft.name = 'M9 柔和';
+  // Softer alternatives of 濃郁 and 夜燈紅暈. The originals stay available for comparison.
+  PRESETS.richsoft = clone(PRESETS.rich);
+  PRESETS.richsoft.name = '濃郁柔和';
   (function (p) {
     var c = p.color[1];
     c.vib = 45; c.gamma = 0.91; c.exposure = 0.08;
     c.hsl.orange.s = 12; c.hsl.red.s = 10; c.hsl.red.h = 4;
     c.hsl.red.l = 4; c.hsl.green.l = 8;
     p.fx.vignette = 12;
-  })(PRESETS.m9soft);
-  PRESETS.nighthalo = clone(PRESETS.cinestill);
+  })(PRESETS.richsoft);
+  PRESETS.nighthalo = clone(PRESETS.redhalo);
   PRESETS.nighthalo.name = '夜燈柔暈';
   PRESETS.nighthalo.fx.glowType = 'edgeRed';
   PRESETS.nighthalo.fx.grain = 15;
@@ -500,14 +500,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 
   var PRESET_GROUPS = [
     ['原色・我的風格', ['none', 'cine', 'jfilm', 'bwwarm', 'route66']],
-    ['徠卡風・iPhone 調校', ['leica', 'leicav', 'm10r', 'm9', 'm9soft', 'm3']],
-    ['相機風格', ['grpos', 'grneg', 'chrome', 'cneg']],
-    ['底片', ['portra', 'gold', 'cinestill', 'nighthalo', 'expired', 'trix']],
+    ['德味・iPhone 調校', ['classic', 'vivid', 'calm', 'rich', 'richsoft', 'silver']],
+    ['相機風格', ['streetpos', 'streetneg', 'chrome', 'cneg']],
+    ['底片', ['portrait', 'gold', 'redhalo', 'nighthalo', 'expired', 'grainbw']],
     ['數位 CCD', ['ccd', 'ccdflash']]
   ];
-  // 徠卡風 keeps closer to its fitted colours, so its 場景適應 starts lower than the other looks'.
-  var LEICA_LOOKS = PRESET_GROUPS[1][1], ADAPT_LEICA = 25;
-  function adaptDefault(id) { return LEICA_LOOKS.indexOf(id) >= 0 ? ADAPT_LEICA : DEFAULTS.flt.adapt; }
+  // 德味 keeps closer to its fitted colours, so its 場景適應 starts lower than the other looks'.
+  var FITTED_LOOKS = PRESET_GROUPS[1][1], ADAPT_FITTED = 25;
+  function adaptDefault(id) { return FITTED_LOOKS.indexOf(id) >= 0 ? ADAPT_FITTED : DEFAULTS.flt.adapt; }
 
   /* ---------- Photographic Styles (iPhone 16 and later): approximations from Apple's descriptions, not Apple's processing ---------- */
   // Undertones mainly move skin: gains for linear R, G, B on skin and (smaller) on everything, skin saturation and lift.
@@ -1893,16 +1893,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function profileFn(p,s,space) {
     var f=s.flt,fn=buildColorFn(p.color),m=s.scene,strength=(f.adapt||0)/100;
     // Artistic toe and shoulder settings for individual looks, not measured sensitometry.
-    var stock=({portra:[.023,.35,.67],gold:[.014,.26,.56],cinestill:[.018,.45,.48],
-      nighthalo:[.025,.40,.61],cneg:[.010,.25,.43],grneg:[.021,.29,.42],
-      trix:[.005,.22,.32],expired:[.032,.33,.52],jfilm:[.027,.34,.50]})[f.preset];
-    var mono=['trix','m3','bwwarm'].indexOf(f.preset)>=0;
-    // 徠卡風 was fitted on Display P3 values, so on a P3 canvas it runs on them directly, like the B&W looks;
+    var stock=({portrait:[.023,.35,.67],gold:[.014,.26,.56],redhalo:[.018,.45,.48],
+      nighthalo:[.025,.40,.61],cneg:[.010,.25,.43],streetneg:[.021,.29,.42],
+      grainbw:[.005,.22,.32],expired:[.032,.33,.52],jfilm:[.027,.34,.50]})[f.preset];
+    var mono=['grainbw','silver','bwwarm'].indexOf(f.preset)>=0;
+    // 德味 was fitted on Display P3 values, so on a P3 canvas it runs on them directly, like the B&W looks;
     // through sRGB it would come out paler and could not reach P3 colours.
-    var native=mono||LEICA_LOOKS.indexOf(f.preset)>=0;
+    var native=mono||FITTED_LOOKS.indexOf(f.preset)>=0;
     if(!m||!strength)return native?fn:gamutFn(fn,space);
     var night=smooth(.35,.68,1-m.y), highlights=smooth(.04,.38,m.bright+m.hot*.65);
-    var rich=smooth(.12,.33,m.sat), film=['gold','portra','cinestill','nighthalo','cneg','grneg'].includes(f.preset);
+    var rich=smooth(.12,.33,m.sat), film=['gold','portrait','redhalo','nighthalo','cneg','streetneg'].includes(f.preset);
     return gamutFn(function(c) {
       var r=c[0],g=c[1],b=c[2], y=.2126*r+.7152*g+.0722*b;
       if(stock){
@@ -2198,7 +2198,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
     }
   }
-  // 底片: red halation around strong highlights (CineStill-like), a softer highlight shoulder, slightly softer detail.
+  // 底片: red halation around strong highlights (like film without an anti-halation layer), a softer highlight shoulder, slightly softer detail.
   function filmData(d, w, h, a, space) {
     var gr = gridAt(d, w, h, 640), sw = gr.w, sh = gr.h, m = gr.n, L = Math.max(sw, sh), i, x, y;
     // Halation starts at lights and bright edges that stand out from their surroundings, not inside a bright sky;
@@ -2584,7 +2584,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   /* ---------- frame styles: each one places the photo and draws its own border and text ---------- */
   // All sizes are in layout units: the output is 1000 units wide.
-  var FRAME_STYLES = [['blur', '模糊背景'], ['leica', '徠卡風'], ['film', '底片'], ['ccd', 'CCD'], ['polaroid', '拍立得'], ['mat', '簡約邊框']];
+  var FRAME_STYLES = [['blur', '模糊背景'], ['info', '資訊條'], ['film', '底片'], ['ccd', 'CCD'], ['instant', '相紙'], ['mat', '簡約邊框']];
   var FRAME_NAME = {};
   FRAME_STYLES.forEach(function (f) { FRAME_NAME[f[0]] = f[1]; });
   var PAPER = { white: { bg: '#ffffff', ink: '#1c1c1c', edge: 'rgba(0,0,0,0.12)' }, cream: { bg: '#f3efe6', ink: '#2b2622', edge: 'rgba(60,40,20,0.14)' }, black: { bg: '#141414', ink: '#efefef', edge: 'rgba(255,255,255,0.10)' } };
@@ -2607,9 +2607,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var st = frameStyle(s), F = s.frame, W = 1000, L;
     if (st === 'blur') L = layout(iw, ih, s);
     else if (st === 'mat') L = layout(iw, ih, { ratio: F.mat.ratio, side: F.mat.border, top: F.mat.border, bottom: Math.max(F.mat.border, F.mat.bottom) });
-    else if (st === 'polaroid') L = layout(iw, ih, { ratio: 'auto', side: F.polaroid.border, top: F.polaroid.border, bottom: Math.max(F.polaroid.border, F.polaroid.bottom) });
-    else if (st === 'leica') {
-      var m = F.leica.border / 100 * W, pw = W - 2 * m, ph = pw * ih / iw, bar = F.leica.bar / 100 * W;
+    else if (st === 'instant') L = layout(iw, ih, { ratio: 'auto', side: F.instant.border, top: F.instant.border, bottom: Math.max(F.instant.border, F.instant.bottom) });
+    else if (st === 'info') {
+      var m = F.info.border / 100 * W, pw = W - 2 * m, ph = pw * ih / iw, bar = F.info.bar / 100 * W;
       L = { W: W, H: m + ph + bar, photo: { x: m, y: m, w: pw, h: ph }, bar: { x: 0, y: m + ph, w: W, h: bar } };
     } else if (st === 'film') {
       // 35mm film: the picture is 24mm across a 35mm strip, so each sprocket side is 5.5/24 of the picture's short side.
@@ -2637,8 +2637,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     }
     drawTextBlock(ctx, Object.assign({}, s, { textColor: p.ink, textShadow: false }), L, vals, k);
   }
-  function drawLeica(ctx, s, L, vals) {
-    var lc = s.frame.leica, B = L.bar, dark = lc.theme === 'black', ln = s.lines;
+  function drawInfoBar(ctx, s, L, vals) {
+    var lc = s.frame.info, B = L.bar, dark = lc.theme === 'black', ln = s.lines;
     var ink = dark ? '#f2f2f2' : '#121212', sub = dark ? '#9a9a9a' : '#8a8a8a', rule = dark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)';
     var fam = FONT_CSS[lc.font] || FONT_CSS.system, l0 = ln[0];
     var model = lineText(ln[1], vals), params = lineText(ln[2], vals);
@@ -2706,7 +2706,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var f = s.frame.film, fm = L.film, s0 = fm.s0, P = L.photo;
     var len = fm.land ? L.W : L.H, thick = fm.land ? L.H : L.W;
     var u0 = fm.land ? P.x : P.y, u1 = u0 + (fm.land ? P.w : P.h), span = u1 - u0;
-    // Kodak Standard perforations: 1.98 × 2.79 mm, every 4.75 mm, about 2 mm in from the edge.
+    // Standard still-film (KS) perforations: 1.98 × 2.79 mm, every 4.75 mm, about 2 mm in from the edge.
     var hw = s0 * 1.98 / 24, hh = s0 * 2.79 / 24, hr = s0 * 0.45 / 24, pitch = s0 * 4.75 / 24, edge = s0 * 2.05 / 24;
     ctx.save();
     if (!fm.land) { ctx.translate(L.W, 0); ctx.rotate(Math.PI / 2); }
@@ -2795,12 +2795,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       ctx.fillText('100-' + pad4(N), xl + fs * 1.2, yt);
       drawBattery(ctx, xr, yt, fs * 0.72);
     } else {
-      ctx.save();
-      ctx.strokeStyle = '#4be36b';
-      ctx.lineWidth = Math.max(0.5 * u, 0.7);
-      var aw = 15 * u, ah = 11 * u;
-      corners(ctx, P.x + (P.w - aw) / 2, P.y + (P.h - ah) / 2, aw, ah, 3.2 * u);
-      ctx.restore();
+      if (cc.focus) {
+        ctx.save();
+        ctx.strokeStyle = '#4be36b';
+        ctx.lineWidth = Math.max(0.5 * u, 0.7);
+        var aw = 15 * u, ah = 11 * u;
+        corners(ctx, P.x + (P.w - aw) / 2, P.y + (P.h - ah) / 2, aw, ah, 3.2 * u);
+        ctx.restore();
+      }
       var bs = fs * 1.2;
       ctx.lineWidth = Math.max(0.3 * u, 0.6);
       ctx.strokeRect(xl, yt - bs / 2, bs * 1.05, bs);
@@ -2869,10 +2871,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       body.addColorStop(0, '#2c2c2f'); body.addColorStop(1, '#161618');
       ctx.fillStyle = body;
       ctx.fillRect(0, 0, O.w, O.h);
-    } else if (st === 'leica') {
-      ctx.fillStyle = s.frame.leica.theme === 'black' ? '#0f0f0f' : '#ffffff';
+    } else if (st === 'info') {
+      ctx.fillStyle = s.frame.info.theme === 'black' ? '#0f0f0f' : '#ffffff';
       ctx.fillRect(0, 0, O.w, O.h);
-    } else if (st === 'film' || st === 'mat' || st === 'polaroid') {
+    } else if (st === 'film' || st === 'mat' || st === 'instant') {
       ctx.fillStyle = st === 'film' ? '#0f0d0c' : paperOf(s.frame[st].theme).bg;
       ctx.fillRect(0, 0, O.w, O.h);
       drawBgGrain(ctx, O.w, O.h);
@@ -2928,8 +2930,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (photoImg !== base && !opt.cacheKey) releaseCanvas(photoImg);
     if (base !== src) releaseCanvas(base);
     if (st === 'blur') drawTextBlock(ctx, s, L, vals, k);
-    else if (st === 'mat' || st === 'polaroid') drawPaperText(ctx, s, L, vals, k);
-    else if (st === 'leica') drawLeica(ctx, s, L, vals);
+    else if (st === 'mat' || st === 'instant') drawPaperText(ctx, s, L, vals, k);
+    else if (st === 'info') drawInfoBar(ctx, s, L, vals);
     else if (st === 'ccd') drawCcd(ctx, s, L, vals, opt, k);
     drawWatermark(ctx, s, L, vals);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2942,9 +2944,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function fontSpecs(s) {
     var specs = [], st = frameStyle(s);
     function add(w, key) { specs.push(w + ' 40px ' + (FONT_CSS[key] || FONT_CSS.system)); }
-    if (st === 'blur' || st === 'mat' || st === 'polaroid') s.lines.forEach(function (l) { if (l.on) add(l.weight, l.font); });
-    if (st === 'leica') {
-      [400, 600, 700].forEach(function (w) { add(w, s.frame.leica.font); });
+    if (st === 'blur' || st === 'mat' || st === 'instant') s.lines.forEach(function (l) { if (l.on) add(l.weight, l.font); });
+    if (st === 'info') {
+      [400, 600, 700].forEach(function (w) { add(w, s.frame.info.font); });
       if (s.lines[0].on) add(s.lines[0].weight, s.lines[0].font);
     }
     if (st === 'film') add(400, 'bebas');
@@ -5785,7 +5787,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       applyLUT(im.data, lut, 17);
       g.putImageData(im, 0, 0);
     }
-    if (id === 'nighthalo' || id === 'cinestill') drawGlow(g, c, TILE, TILE, fx.glow, fx.glowType, 'srgb');
+    if (id === 'nighthalo' || id === 'redhalo') drawGlow(g, c, TILE, TILE, fx.glow, fx.glowType, 'srgb');
     if (fx.vignette) drawVignette(g, TILE, TILE, fx.vignette);
     return c;
   }
@@ -6046,7 +6048,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         groups,
         showIf(rangeRow('flt.amount', '濾鏡強度', 0, 100, 1, function (v) { return v + '%'; }), function () { return S.flt.preset !== 'none'; }),
         showIf(rangeRow('flt.adapt','場景適應',0,100,1,function(v){return v+'%';}),function(){return S.flt.preset!=='none';}),
-        el('p',{class:'hint',text:'光線判讀 · '+sceneName((currentPhoto()||{}).scene)+'。場景適應會依原圖明暗、色彩與膚色調整配方，設為 0 可用固定配方；徠卡風預設 25%，較貼近原本調好的色調。強度也控制濾鏡質感，手動微調與風格獨立保留。濾鏡疊在「風格」之後，兩者可以一起用。相機和底片均為模擬。'})
+        el('p',{class:'hint',text:'光線判讀 · '+sceneName((currentPhoto()||{}).scene)+'。場景適應會依原圖明暗、色彩與膚色調整配方，設為 0 可用固定配方；「德味」這組預設 25%，較貼近原本調好的色調。強度也控制濾鏡質感，手動微調與風格獨立保留。濾鏡疊在「風格」之後，兩者可以一起用。相機和底片均為模擬。'})
       ]),
       card('微調', [
         rangeRow('flt.exposure', '曝光', -100, 100, 1, function (v) { return (v > 0 ? '+' : '') + (v / 100).toFixed(2) + ' EV'; }),
@@ -6099,16 +6101,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     refreshFilterThumbs();
   }
   // Which text settings each frame style uses: the three free-layout styles use everything,
-  // the others place the lines themselves and only take their content (徠卡風 also uses line 1's lettering).
-  function textFree() { var st = frameStyle(S); return st === 'blur' || st === 'mat' || st === 'polaroid'; }
-  function logoUsed() { var st = frameStyle(S); return st === 'blur' || st === 'mat' || st === 'polaroid' || st === 'leica'; }
+  // the others place the lines themselves and only take their content (資訊條 also uses line 1's lettering).
+  function textFree() { var st = frameStyle(S); return st === 'blur' || st === 'mat' || st === 'instant'; }
+  function logoUsed() { var st = frameStyle(S); return st === 'blur' || st === 'mat' || st === 'instant' || st === 'info'; }
   var TEXT_NOTES = {
     none: '畫框關閉中，照片上不會印這些文字。想在照片上放參數，可以用「浮水印」，它也能插入參數。',
-    leica: '「徠卡風」的位置是固定的：第 1 行是右邊的品牌或 Logo，第 2 行是左邊的機型，第 3 行是右邊的參數。這裡改內容和開關；機型和參數的字體、大小在「版面」調整。',
+    info: '「資訊條」的位置是固定的：第 1 行是右邊的品牌或 Logo，第 2 行是左邊的機型，第 3 行是右邊的參數。這裡改內容和開關；機型和參數的字體、大小在「版面」調整。',
     film: '「底片」把第 1、2 行印在片邊左上，第 3 行印在右上，下方是格數和日期。這裡改內容和開關，片邊字型是固定的。',
     ccd: '「CCD」把第 3 行的參數放在螢幕左下；開著「機身邊框」時，第 1、2 行印在機身上。這裡改內容和開關，字型是固定的。',
     mat: '「簡約邊框」的文字顏色會跟著底色自動調整，其他都照這裡的設定。',
-    polaroid: '「拍立得」的文字顏色會跟著相紙自動調整，其他都照這裡的設定。'
+    instant: '「相紙」的文字顏色會跟著底色自動調整，其他都照這裡的設定。'
   };
   function buildTextPanel() {
     var panel = $('#panel-text');
@@ -6135,7 +6137,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var b = 'lines.' + i;
     function isLogo() { return i === 0 && !!logoImg && !!S.lines[0].logo && logoUsed(); }
     function notLogo() { return !isLogo(); }
-    function lettering() { return notLogo() && (textFree() || (i === 0 && frameStyle(S) === 'leica')); }
+    function lettering() { return notLogo() && (textFree() || (i === 0 && frameStyle(S) === 'info')); }
     function sizing() { return notLogo() && textFree(); }
     var rows = [];
     if (i === 0) {
@@ -6283,16 +6285,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         showIf(colorRow('bgColor', '顏色'), function () { return S.bg === 'solid'; }),
         showIf(el('p', { class: 'hint', text: '純色背景如果選淺色，記得到「文字」把文字顏色改深。' }), function () { return S.bg === 'solid'; })
       ]), is('blur')),
-      showIf(card('徠卡風', [
-        segRow('frame.leica.theme', '底色', [['white', '白'], ['black', '黑']]),
-        rangeRow('frame.leica.bar', '資訊條高度', 6, 20, 0.1, pct),
-        rangeRow('frame.leica.border', '照片外框', 0, 8, 0.1, pct),
-        selectRow('frame.leica.font', '字體', FONT_OPTS),
-        rangeRow('frame.leica.scale', '文字大小', 60, 150, 1, percent),
-        switchRow('frame.leica.date', '顯示拍攝日期時間'),
-        switchRow('frame.leica.lens', '顯示鏡頭型號'),
+      showIf(card('資訊條', [
+        segRow('frame.info.theme', '底色', [['white', '白'], ['black', '黑']]),
+        rangeRow('frame.info.bar', '資訊條高度', 6, 20, 0.1, pct),
+        rangeRow('frame.info.border', '照片外框', 0, 8, 0.1, pct),
+        selectRow('frame.info.font', '字體', FONT_OPTS),
+        rangeRow('frame.info.scale', '文字大小', 60, 150, 1, percent),
+        switchRow('frame.info.date', '顯示拍攝日期時間'),
+        switchRow('frame.info.lens', '顯示鏡頭型號'),
         el('p', { class: 'hint', text: '左邊是機型，右邊是品牌（或你自己的 Logo）和參數。要改內容或放 Logo，到「文字」。' })
-      ]), is('leica')),
+      ]), is('info')),
       showIf(card('底片', [
         segRow('frame.film.ink', '片邊字色', [['orange', '橘'], ['yellow', '黃'], ['white', '白']]),
         switchRow('frame.film.edge', '片邊文字'),
@@ -6301,16 +6303,17 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       ]), is('film')),
       showIf(card('CCD', [
         segRow('frame.ccd.mode', '螢幕畫面', [['shoot', '拍攝中'], ['play', '播放']]),
+        showIf(switchRow('frame.ccd.focus', '中間的對焦框'), function () { return S.frame.ccd.mode === 'shoot'; }),
         switchRow('frame.ccd.bezel', '機身邊框'),
         rangeRow('frame.ccd.scale', '文字大小', 60, 150, 1, percent),
-        el('p', { class: 'hint', text: '像老數位相機的螢幕：拍攝中有對焦框、閃光燈和電池，播放會顯示檔案編號。想要橘色日期，到「濾鏡」打開日期戳記。' })
+        el('p', { class: 'hint', text: '像老數位相機的螢幕：拍攝中有閃光燈和電池圖示，也可以打開中間的綠色對焦框；播放會顯示檔案編號。想要橘色日期，到「濾鏡」打開日期戳記。' })
       ]), is('ccd')),
-      showIf(card('拍立得', [
-        segRow('frame.polaroid.theme', '相紙', paperThemes),
-        rangeRow('frame.polaroid.border', '邊框寬度', 2, 10, 0.1, pct),
-        rangeRow('frame.polaroid.bottom', '下方高度', 10, 40, 0.1, pct),
-        el('p', { class: 'hint', text: '文字的內容、字體和大小在「文字」設定，顏色會跟著相紙自動調整。想要手寫感，可以把字體換成 Snell Roundhand。' })
-      ]), is('polaroid')),
+      showIf(card('相紙', [
+        segRow('frame.instant.theme', '底色', paperThemes),
+        rangeRow('frame.instant.border', '邊框寬度', 2, 10, 0.1, pct),
+        rangeRow('frame.instant.bottom', '下方高度', 10, 40, 0.1, pct),
+        el('p', { class: 'hint', text: '文字的內容、字體和大小在「文字」設定，顏色會跟著底色自動調整。想要手寫感，可以把字體換成 Snell Roundhand。' })
+      ]), is('instant')),
       showIf(card('簡約邊框', [
         segRow('frame.mat.theme', '底色', paperThemes),
         selectRow('frame.mat.ratio', '比例', RATIOS),
