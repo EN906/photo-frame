@@ -278,7 +278,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 .in-app .top>div:first-child,.in-app .tabs,.in-app .actions{display:none}
 .in-app .readout{display:block;flex:1 1 100%;text-align:center;font-size:.72rem;letter-spacing:0}
 .in-app .toast{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
-@media (min-width:920px){.in-app .app{padding-top:14px;grid-template-areas:"stage top" "stage strip" "stage panel";grid-template-rows:auto auto 1fr}}
+@media (min-width:920px){.in-app .app{padding-top:14px;grid-template-areas:"stage top" "stage strip" "stage panel";grid-template-rows:auto auto 1fr}.in-app .stage-inner{height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 28px)}}
 @media(max-width:370px){.tab{font-size:11px}.studio-group .btn{font-size:12px}.actions .btn{font-size:14px;padding-inline:6px}}
 </style>
 </head>

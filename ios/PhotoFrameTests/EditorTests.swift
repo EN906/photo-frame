@@ -188,25 +188,31 @@ final class EditorTests: XCTestCase {
         return kinds.filter { CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, $0.1) != nil }.map(\.0)
     }
 
-    /// From a HEIC with HDR, as the camera writes it, to the finished JPEG: the highlights keep their extra brightness.
-    func testHDRSurvivesFromHEICToTheFinishedFile() async throws {
-        guard #available(iOS 26, *) else { throw XCTSkip("this HEIC can only be made on iOS 26 and later") }
-        let size = CGRect(x: 0, y: 0, width: 1600, height: 1200)
+    /// The highlights keep their extra brightness: from HEIC to the JPEG the page gets, and from there to the finished file.
+    func testHDRSurvives() async throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("these pictures can only be made on iOS 26 and later") }
+        let size = CGRect(x: 0, y: 0, width: 1600, height: 1200), spot = CGRect(x: 500, y: 400, width: 600, height: 400)
         let grey = CIImage(color: CIColor(red: 0.35, green: 0.4, blue: 0.5)).cropped(to: size)
-        let spot = CGRect(x: 500, y: 400, width: 600, height: 400)
         let details: [String: Any] = [kCGImagePropertyExifDictionary as String: [kCGImagePropertyExifDateTimeOriginal as String: "2026:05:04 17:42:30"]]
         let normal = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: spot).composited(over: grey).settingProperties(details)
-        let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!).cropped(to: spot).composited(over: grey).settingContentHeadroom(4)
-        let heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC")
-        try CIContext().writeHEIFRepresentation(of: normal, to: heic, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!, options: [.hdrImage: bright])
-        print("gain maps in the HEIC:", try gainMaps(heic))
-        if try gainMaps(heic).isEmpty { throw XCTSkip("this simulator does not write HDR") }
+        let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!)
+            .cropped(to: spot).composited(over: grey).settingContentHeadroom(4)
+        let p3 = CGColorSpace(name: CGColorSpace.displayP3)!, context = CIContext()
+
+        let heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC"), jpeg = URL.temporaryDirectory.appending(path: "IMG_1007.JPG")
+        try context.writeHEIFRepresentation(of: normal, to: heic, format: .RGBA8, colorSpace: p3, options: [.hdrImage: bright])
+        try? context.writeJPEGRepresentation(of: normal, to: jpeg, colorSpace: p3, options: [.hdrImage: bright])
+        let writes = (heic: try gainMaps(heic), jpeg: (try? gainMaps(jpeg)) ?? [])
+        print("gain maps written here: HEIC", writes.heic, "JPEG", writes.jpeg)
+        print("headroom read back:", CIImage(contentsOf: heic, options: [.expandToHDR: true])?.contentHeadroom ?? -1)
+
         let taken = try PhotoIntake.adopt(heic)
-        print("gain maps in the JPEG:", try gainMaps(taken.file))
+        print("gain maps after HEIC became JPEG:", try gainMaps(taken.file))
+        if writes.jpeg.isEmpty { throw XCTSkip("this simulator cannot write a JPEG with HDR") }
         XCTAssertFalse(try gainMaps(taken.file).isEmpty, "the JPEG made from the HEIC keeps the HDR gain map")
 
         try await removeAll()
-        model.add([taken])
+        model.add([try PhotoIntake.adopt(jpeg)])
         try await wait("photo added") { self.model.photoCount == 1 }
         let job = try await export()
         let finished = try XCTUnwrap(job.photos.first)

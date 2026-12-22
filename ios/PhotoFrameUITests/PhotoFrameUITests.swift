@@ -115,6 +115,7 @@ final class PhotoFrameUITests: XCTestCase {
 
     /// From the Photos app through the share sheet into the editor.
     func testSharingFromPhotos() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("the Photos app hides its grid from tests before iOS 26") }
         launch()
         let library = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
         library.launch()

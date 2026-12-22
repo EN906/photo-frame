@@ -55,6 +55,10 @@ https://en906.github.io/photo-frame/
 
 輸出後按「存到相簿」，再選「儲存影像」。一次輸出多張的話，可以按「全部存到相簿」一起存。
 
+### iOS App（製作中）
+
+`ios` 資料夾是 iPhone 和 iPad 的 App 專案，還沒上架。編輯畫面和網站是同一份網頁，選照片、存相簿、分享和工具列由 App 自己做，編到一半的照片也會留著。打開和安裝的方式在 [`ios/README.md`](ios/README.md)。
+
 ### Android App 版
 
 1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.3 版，約 3 MB）。
@@ -79,7 +83,7 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 完整說明見[隱私權政策](https://en906.github.io/photo-frame/privacy.html)，網頁裡從「輸出」最下面也打得開。
 
 - 網站本身是公開的，有網址的人都能用這個工具，但網站裡沒有你的任何照片或設定。
-- 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你手機上的這個 App 裡；照片和每張照片的調整不會被記下來，關掉 App 就沒了。
+- 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你裝置上的這個 App 裡；網頁版和 Android App 不會記下照片和每張照片的調整，關掉就沒了。iOS App 會把編到一半的照片留在 App 裡，移除照片就會清掉。
 - 輸出的檔案預設會寫入原圖的位置。要公開分享又不想透露地點，到「輸出」把「寫入位置」關掉。
 - 數位放大修復的 AI 模型放在網站裡，修復也是在你的裝置上算的，照片一樣不會上傳。
 - Android App 版平常不需要任何權限：照片從系統的挑選畫面或你按「分享」傳進來，存檔用 Android 的相簿介面，不會讀你其他的照片。只有收到相機接力傳來的照片時，才會問一次能不能發通知（用來提醒你有新照片可以加框）。
@@ -153,6 +157,10 @@ The site is published with GitHub Pages from the `gh-pages` branch. The `main` b
 
 After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If you exported several photos at once, tap 全部存到相簿 (Save All to Photos) to save them together.
 
+### iOS app (in progress)
+
+The `ios` folder holds the app for iPhone and iPad. It is not in the App Store yet. The editor is the same page as on the website, while the app itself takes care of choosing photos, saving to Photos, sharing and the toolbars, and it keeps photos you have not finished. See [`ios/README.md`](ios/README.md) (in Chinese) for how to open and install it.
+
 ### Android app
 
 1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.3, about 3 MB).
@@ -177,7 +185,7 @@ The Android app is built from the same web page; see [`android/README.md`](andro
 See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#english) for details. It also opens from the bottom of the 輸出 (Export) tab.
 
 - The website is public, so anyone with the link can use the tool, but it contains none of your photos or settings.
-- Your export settings, model names, logo and watermark image are stored only in the app on your own phone. Your photos and each photo's adjustments are not kept, and are gone when you close the app.
+- Your export settings, model names, logo and watermark image are stored only in the app on your own device. The website and the Android app do not keep your photos or their adjustments; they are gone when you close them. The iOS app keeps unfinished photos inside the app and clears them when you remove them.
 - By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off 寫入位置 (Write location) in the 輸出 (Export) tab.
 - The AI model for 數位放大修復 (Digital Zoom Repair) is part of the website, and the repair also runs on your device, so photos are still never uploaded.
 - The Android app normally asks for no permissions: photos come in through the system picker or when you share them to it, and saving goes through Android's gallery interface, so it never reads your other photos. Only after a photo arrives from the camera hand-off does it ask, once, whether it may show notifications (to tell you a new photo is ready for a frame).
