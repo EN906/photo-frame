@@ -18,6 +18,9 @@ final class WebEditor: NSObject {
         // The page picks its colour handling by what it runs in, so it has to see the same engine as in Safari.
         configuration.applicationNameForUserAgent = "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1"
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        if let script = Settings.script {
+            configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "pframe")
         view.navigationDelegate = self
@@ -69,6 +72,8 @@ extension WebEditor: WKScriptMessageHandlerWithReply {
             model.update(tab: text("tab"), count: int("count"), room: int("room"), files: body["files"] as? [String], overlay: body["overlay"] as? Bool ?? false)
         case "keep":
             Session.save(text("json"))
+        case "settings":
+            Settings.save(text("json"))
         case "tap":
             tap.selectionChanged()
         case "pick":

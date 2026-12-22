@@ -593,8 +593,15 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function getPath(o, p) { return p.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
   function setPath(o, p, v) { var ks = p.split('.'); var last = ks.pop(); var t = ks.reduce(function (a, k) { return a[k]; }, o); t[last] = v; }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
-  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); keepSettings(k); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); keepSettings(k); } catch (e) { /* ignore */ } }
+  // iOS may clear what a page in an app has stored when space runs low, so the app holds a copy and puts it back.
+  var settingsTimer = 0;
+  function keepSettings(k) {
+    if (!APP || k === LS.tab) return;
+    clearTimeout(settingsTimer);
+    settingsTimer = setTimeout(function () { tell({ t: 'settings', json: JSON.stringify(localStorage) }); }, 800);
+  }
   function pad(n) { return String(n).padStart(2, '0'); }
   function trimNum(v, d) { return String(+Number(v).toFixed(d)); }
   function nextFrame() { return new Promise(function (r) { requestAnimationFrame(function () { r(); }); }); }

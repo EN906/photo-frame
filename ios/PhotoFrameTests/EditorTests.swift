@@ -184,6 +184,28 @@ final class EditorTests: XCTestCase {
         try await wait("files gone", 10) { ((try? FileManager.default.contentsOfDirectory(atPath: PhotoIntake.folder.path))?.count ?? 0) == 0 }
     }
 
+    func testSettingsComeBackAfterIOSClearedThem() async throws {
+        func stored(_ json: String?) -> [String: String] { json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: String] } ?? [:] }
+        let toggle = "document.querySelector('#panel-out input[type=checkbox]').click()"
+        model.select(.out)
+        try await js(toggle)
+        try await Task.sleep(for: .seconds(2))
+        let page = stored(try await js("return JSON.stringify(localStorage)") as? String)
+        XCTAssertFalse(page.isEmpty)
+        XCTAssertEqual(stored(Settings.load()).filter { !$0.key.contains("tab") }, page.filter { !$0.key.contains("tab") }, "the app has a copy of the settings")
+
+        try await js("localStorage.clear()")
+        let fresh = WebEditor()
+        _ = fresh.view
+        var back: [String: String] = [:]
+        for _ in 0..<80 where back.count < page.count - 1 {
+            try await Task.sleep(for: .milliseconds(250))
+            back = stored(try? await fresh.view.callAsyncJavaScript("return JSON.stringify(localStorage)", arguments: [:], in: nil, contentWorld: .page) as? String)
+        }
+        XCTAssertEqual(back.filter { !$0.key.contains("tab") }, page.filter { !$0.key.contains("tab") }, "a new page gets them back")
+        try await js(toggle)
+    }
+
     // MARK: HDR
 
     /// A gain map read back by the system, as it is stored: 0 leaves the picture as it is, 255 brightens it the most.
