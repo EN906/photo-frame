@@ -32,6 +32,7 @@ DEVICES, DEVICES_LICENSE = TOOLS / 'devices.md', TOOLS / 'devices-LICENSE.txt'
 KEY, CERT = KEYS / 'key.pem', KEYS / 'cert.der'
 BUCKETS = 128  # as in DeviceName.java
 WEB_DIRS = ('vendor', 'fonts', 'icons', 'licenses')
+WEB_PAGES = ('privacy.html', 'licenses.html')
 
 
 def rep(s, old, new, count=1):
@@ -122,6 +123,7 @@ WIRE = r'''    $('#resSave').addEventListener('click', function () {
 BACK = r'''  // Android back key: close the tap-to-pick mode or the result sheet first; otherwise let the app go back.
   window.__pfBack = function () {
     if (wbPick) { setWbPick(null); return true; }
+    if (!$('#docSheet').hidden) { closeDoc(); return true; }
     if (sheetOpen) { closeSheet(); return true; }
     return false;
   };
@@ -211,6 +213,8 @@ def main():
     (www / 'index.html').write_text(build_page(), encoding='utf-8')
     for d in WEB_DIRS:
         shutil.copytree(REPO / d, www / d, ignore=shutil.ignore_patterns('og-image.png'))  # link preview: website only
+    for f in WEB_PAGES:
+        shutil.copy(REPO / f, www / f)
     if a.web_only:
         print('web build in', www)
         return

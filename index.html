@@ -267,6 +267,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 #zoomActions{display:flex;gap:8px;flex-wrap:wrap}
 #zoomActions button{min-height:40px;flex:1;white-space:nowrap}
 #inspectMsg{font-variant-numeric:tabular-nums}
+#docFrame{display:block;width:100%;height:min(76vh,860px);border:0;border-radius:10px}
 #resProgress{white-space:normal}
 #panel-fix .card{scroll-margin-top:49vh}
 @media(max-width:530px){.stage-inner{height:min(39svh,410px)}.tabs{gap:0;padding:2px}.tab{min-height:42px}.top p{font-size:.8rem}.readout:empty{display:none}.row{gap:6px;grid-template-columns:6.4em minmax(0,1fr) 3.55em}.row.wide{grid-template-columns:6.4em minmax(0,1fr)}.card{padding:12px}.actions .btn{padding-inline:11px}}
@@ -347,6 +348,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     <div class="btnrow"><button class="btn primary" id="resSave" type="button">存到相簿</button><button class="btn" id="resSaveAll" type="button" hidden>全部存到相簿</button></div>
     <p class="hint" id="resHint"></p>
     <p class="hint" id="resProgress" aria-live="polite"></p>
+  </div>
+</div>
+<div class="sheet" id="docSheet" hidden role="dialog" aria-modal="true" aria-labelledby="docTitle">
+  <div class="sheet-card">
+    <div class="sheet-h"><h2 id="docTitle"></h2><button class="btn small" id="docClose" type="button">關閉</button></div>
+    <iframe id="docFrame" title="文件內容"></iframe>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -509,33 +516,33 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   var FITTED_LOOKS = PRESET_GROUPS[1][1], ADAPT_FITTED = 25;
   function adaptDefault(id) { return FITTED_LOOKS.indexOf(id) >= 0 ? ADAPT_FITTED : DEFAULTS.flt.adapt; }
 
-  /* ---------- Photographic Styles (iPhone 16 and later): approximations from Apple's descriptions, not Apple's processing ---------- */
+  /* ---------- styles: undertones for skin and moods for the whole photo, applied before the filters ---------- */
   // Undertones mainly move skin: gains for linear R, G, B on skin and (smaller) on everything, skin saturation and lift.
   // Moods are looks like the filters above; skin keeps `protect` of its own colour so faces stay natural.
-  // At 強度 (palette) 50 a style looks as designed; 0 removes it, 100 doubles it.
+  // At 強度 (S.sty.palette) 50 a style looks as designed; 0 removes it, 100 doubles it.
   var STYLES = {
-    standard: { name: '標準' },
-    amber: { name: '琥珀色', under: { skin: [1.1, 1.02, 0.86], all: [1.025, 1, 0.965], sat: 1.06, lift: 0 } },
-    gold: { name: '金色', under: { skin: [1.07, 1.055, 0.83], all: [1.02, 1.01, 0.96], sat: 1.04, lift: 0.015 } },
-    rosegold: { name: '玫瑰金色', under: { skin: [1.1, 0.975, 0.94], all: [1.02, 0.99, 0.99], sat: 1.04, lift: 0.005 } },
-    neutral: { name: '中性', under: { skin: [0.975, 1, 1.07], all: [0.99, 1, 1.02], sat: 0.92, lift: 0 } },
-    coolrose: { name: '玫瑰冷色', under: { skin: [1.04, 0.965, 1.06], all: [0.985, 0.995, 1.025], sat: 0.98, lift: 0.005 } },
-    vibrant: { name: '鮮豔', protect: 0.5, mood: { exposure: 0.04, contrast: 10, hi: -6, sh: 6, sat: 14, vib: 24, hsl: { green: { s: 6 }, blue: { s: 8 } } } },
-    natural: { name: '自然', protect: 0.4, mood: { exposure: 0.06, contrast: -10, hi: -12, sh: 12, sat: -10, vib: 6, temp: 2 } },
-    luminous: { name: '夢幻光芒', protect: 0.4, mood: { exposure: 0.14, contrast: -14, hi: -16, sh: 20, sat: -8, vib: 4,
+    standard: { name: '原樣' },
+    amber: { name: '蜂蜜', under: { skin: [1.1, 1.02, 0.86], all: [1.025, 1, 0.965], sat: 1.06, lift: 0 } },
+    gold: { name: '麥芽', under: { skin: [1.07, 1.055, 0.83], all: [1.02, 1.01, 0.96], sat: 1.04, lift: 0.015 } },
+    rosegold: { name: '蜜桃', under: { skin: [1.1, 0.975, 0.94], all: [1.02, 0.99, 0.99], sat: 1.04, lift: 0.005 } },
+    neutral: { name: '素淨', under: { skin: [0.975, 1, 1.07], all: [0.99, 1, 1.02], sat: 0.92, lift: 0 } },
+    coolrose: { name: '冷粉', under: { skin: [1.04, 0.965, 1.06], all: [0.985, 0.995, 1.025], sat: 0.98, lift: 0.005 } },
+    vibrant: { name: '飽滿', protect: 0.5, mood: { exposure: 0.04, contrast: 10, hi: -6, sh: 6, sat: 14, vib: 24, hsl: { green: { s: 6 }, blue: { s: 8 } } } },
+    natural: { name: '淡雅', protect: 0.4, mood: { exposure: 0.06, contrast: -10, hi: -12, sh: 12, sat: -10, vib: 6, temp: 2 } },
+    luminous: { name: '晨光', protect: 0.4, mood: { exposure: 0.14, contrast: -14, hi: -16, sh: 20, sat: -8, vib: 4,
       hsl: { red: { h: -8, s: -6, l: 3 }, orange: { h: -3, s: 6, l: 2 }, yellow: { h: -10, s: -12 }, green: { h: 10, s: -22, l: 6 }, aqua: { h: -6, s: -6, l: 8 }, blue: { h: -16, s: -14, l: 10 }, magenta: { h: -6, s: 6, l: 4 } },
       lift: [0.03, 0.03, 0.035], split: { s: '#7f9cc0', sa: 0.05, h: '#ffd7bd', ha: 0.07 } } },
-    dramatic: { name: '戲劇', protect: 0.4, mood: { exposure: -0.1, contrast: 30, hi: -12, sh: -20, sat: -16, temp: -6, split: { s: '#36536b', sa: 0.08, h: '#ffe2c4', ha: 0.03 } } },
-    quiet: { name: '寧靜', protect: 0.35, mood: { exposure: 0.03, contrast: -18, hi: -10, sh: 6, sat: -38, vib: -8, temp: 6, fade: 24,
+    dramatic: { name: '深邃', protect: 0.4, mood: { exposure: -0.1, contrast: 30, hi: -12, sh: -20, sat: -16, temp: -6, split: { s: '#36536b', sa: 0.08, h: '#ffe2c4', ha: 0.03 } } },
+    quiet: { name: '米灰', protect: 0.35, mood: { exposure: 0.03, contrast: -18, hi: -10, sh: 6, sat: -38, vib: -8, temp: 6, fade: 24,
       lift: [0.06, 0.055, 0.05], gain: [0.98, 0.965, 0.94], split: { s: '#7c7466', sa: 0.06 } } },
-    cozy: { name: '溫馨', protect: 0.3, mood: { exposure: -0.06, contrast: 10, temp: 26, tint: 4, sat: 2, hi: -16, sh: -6,
+    cozy: { name: '暖燈', protect: 0.3, mood: { exposure: -0.06, contrast: 10, temp: 26, tint: 4, sat: 2, hi: -16, sh: -6,
       hsl: { orange: { s: 8, l: 2 }, yellow: { h: -8, s: 4 }, green: { h: -14, s: -18, l: -4 }, aqua: { s: -15 }, blue: { s: -22, l: -8 } },
       split: { s: '#5b3c2a', sa: 0.07, h: '#ffb56e', ha: 0.1 } } },
-    ethereal: { name: '空靈', protect: 0.35, mood: { exposure: 0.12, contrast: -22, hi: -22, sh: 18, sat: -14, vib: 10, tint: 7, temp: -3,
+    ethereal: { name: '粉霧', protect: 0.35, mood: { exposure: 0.12, contrast: -22, hi: -22, sh: 18, sat: -14, vib: 10, tint: 7, temp: -3,
       hsl: { red: { h: -10, s: 6, l: 4 }, orange: { h: -6, s: 4, l: 5 }, yellow: { h: -6, s: -12, l: 4 }, green: { h: 12, s: -28, l: 6 }, aqua: { h: 6, s: -10, l: 8 }, blue: { h: 10, s: -8, l: 10 }, magenta: { s: 14, l: 6 } },
       lift: [0.05, 0.045, 0.065], split: { s: '#8d86b8', sa: 0.07, h: '#ffd3e6', ha: 0.1 } } },
-    mutedbw: { name: '黑白柔和', bw: true, mood: { bw: true, mix: [0.3, 0.59, 0.11], contrast: -16, hi: -14, sh: 14, fade: 18, lift: [0.045, 0.045, 0.045] } },
-    starkbw: { name: '黑白鮮明', bw: true, mood: { bw: true, mix: [0.32, 0.56, 0.12], contrast: 38, hi: 6, sh: -20, gamma: 1.04 } }
+    mutedbw: { name: '軟調黑白', bw: true, mood: { bw: true, mix: [0.3, 0.59, 0.11], contrast: -16, hi: -14, sh: 14, fade: 18, lift: [0.045, 0.045, 0.045] } },
+    starkbw: { name: '硬調黑白', bw: true, mood: { bw: true, mix: [0.32, 0.56, 0.12], contrast: 38, hi: 6, sh: -20, gamma: 1.04 } }
   };
   var STYLE_GROUPS = [
     ['膚色底調', ['standard', 'amber', 'gold', 'rosegold', 'neutral', 'coolrose']],
@@ -2128,7 +2135,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     });
     g.restore();
   }
-  /* ---------- texture (iPhone 18 Pro): 柔膚, 光暈, 底片; approximations from Apple's and reviewers' descriptions ---------- */
+  /* ---------- softening and grain: 磨皮, 柔光, 底片感 ---------- */
   // Area-average onto a grid whose long side is at most `long` (RGB and luminance, 0..1).
   function gridAt(d, w, h, long) {
     var k = Math.min(1, long / Math.max(w, h));
@@ -2173,7 +2180,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     for (i = 0; i < n; i++) M[i] *= smooth(0.1, 0.35, reg[i]);
     return M;
   }
-  // Faces, found with pico.js (Markuš et al., MIT) on a small grey copy, so 柔膚 knows whose skin it is even under
+  // Faces, found with pico.js (Markuš et al., MIT) on a small grey copy, so 磨皮 knows whose skin it is even under
   // coloured light. The cascade loads once in the background; until then the colour-only skin map is used.
   var faceCascade = null, faceLoad = null, faceCache = new Map();
   function loadFaceCascade() {
@@ -2232,7 +2239,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     });
     return boxMean(M, sw, sh, 1);
   }
-  // Where 柔膚 and 光暈 treat skin: by the faces when there are any, otherwise by colour alone and more gently.
+  // Where 磨皮 and 柔光 treat skin: by the faces when there are any, otherwise by colour alone and more gently.
   function skinFor(d, w, h, gr, space) {
     var faces = facesIn(d, w, h);
     if (faces && faces.length) return faceSkinMap(gr, faces);
@@ -2240,7 +2247,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     for (var i = 0; i < M.length; i++) M[i] *= 0.6;
     return M;
   }
-  // 柔膚: smooths fine lines and blotches on skin but keeps pores. Luminance goes through a fast guided filter
+  // 磨皮: smooths fine lines and blotches on skin but keeps pores. Luminance goes through a fast guided filter
   // (He & Sun 2015) worked out on a grid; the mid-size detail is reduced most, the finest (pores) only a little,
   // and the skin colour is evened out towards its local average.
   function softSkinData(d, w, h, a, space) {
@@ -2278,7 +2285,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
     }
   }
-  // 光暈: highlights roll off more softly (shiny spots on skin most) and spread a soft glow around them.
+  // 柔光: highlights roll off more softly (shiny spots on skin most) and spread a soft glow around them.
   function glowData(d, w, h, a, space) {
     var gr = gridAt(d, w, h, 480), sw = gr.w, sh = gr.h, m = gr.n, i, x, y;
     var BR = new Float32Array(m), BG = new Float32Array(m), BB = new Float32Array(m);
@@ -2303,7 +2310,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
     }
   }
-  // 底片: red halation around strong highlights (like film without an anti-halation layer), a softer highlight shoulder, slightly softer detail.
+  // 底片感: red halation around strong highlights (like film without an anti-halation layer), a softer highlight shoulder, slightly softer detail.
   function filmData(d, w, h, a, space) {
     var gr = gridAt(d, w, h, 640), sw = gr.w, sh = gr.h, m = gr.n, L = Math.max(sw, sh), i, x, y;
     // Halation starts at lights and bright edges that stand out from their surroundings, not inside a bright sky;
@@ -2335,7 +2342,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
     }
   }
-  // Style, in iPhone order: skin smoothing on the photo as shot, then the style's colour, then glow or film.
+  // Style, in this order: skin smoothing on the photo as shot, then the style's colour, then glow or film.
   function styleData(d, w, h, s, space, N) {
     var t = s.sty, a = t.texAmt / 100, tex = textureActive(s) ? t.tex : 'none';
     if (tex === 'skin') softSkinData(d, w, h, a, space);
@@ -4017,7 +4024,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function afterChange(path) {
     if (path === 'wm.tile' && S.wm.tile && !S.wm.rotate) { S.wm.rotate = -30; buildWmPanel(); }
     if (path === 'flt.stamp') S.flt.stampAuto = false;
-    // 底片 comes with grain, as on iPhone; grain switched on that way goes off again with another texture.
+    // 底片感 comes with grain; grain switched on that way goes off again with another texture.
     if (path === 'sty.tex') {
       var st = S.sty;
       if (st.tex === 'film' && !st.grain) { st.grain = true; st.grainAuto = true; syncSwitch('sty.grain'); }
@@ -4202,7 +4209,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var info = el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '這張的參數' }), undoOv),
       fields, aliasBox,
-      el('p', { class: 'hint', text: '灰色字是照片裡讀到的資料，按欄位右邊的 × 就改回這個資料。' + (PHONE ? '機型還是顯示代號時' : '機型是代號（例如小米、Sony 常見）時') + '，填上名稱後可以設定以後自動換成這個名字。' }),
+      el('p', { class: 'hint', text: '灰色字是照片裡讀到的資料，按欄位右邊的 × 就改回這個資料。機型顯示的是代號時，填上名稱後可以設定以後自動換成這個名字。' }),
       p.sample ? null : el('p', { class: 'hint keep', text: keepNote(p) })
     );
     // Android app: the phone's own name, to correct if the app got it wrong, and to fill in where a photo has none.
@@ -6107,7 +6114,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (!styleTiles.length || !ensureThumbBase()) return;
     paintTiles(styleTiles, styleThumbCache, styleThumb, ++styleThumbJob, function () { return styleThumbJob; });
   }
-  // Picking a style starts it from its own look, like on iPhone: tone and colour back to the middle, strength 50.
+  // Picking a style starts it from its own look: tone and colour back to the middle, strength 50.
   function setStyle(id) {
     var t = S.sty;
     t.style = id; t.tone = 0; t.color = 0; t.palette = 50;
@@ -6181,12 +6188,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     }));
     function isBW() { return !!(STYLES[S.sty.style] || {}).bw; }
     panel.replaceChildren(
-      card('攝影風格', [
+      card('風格', [
         groups,
-        el('p', { class: 'hint', text: (IS_ANDROID ? '' : '模擬 iPhone 攝影風格。') + '膚色底調主要改變皮膚的底色，氛圍風格會調整整張照片並盡量保住膚色。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，可以一起用。' }),
+        el('p', { class: 'hint', text: '膚色底調主要改變皮膚的底色，氛圍風格會調整整張照片並盡量保住膚色。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，可以一起用。' }),
         switchRow('sty.bg', '模糊背景也套用風格')
       ]),
-      card('調色盤', [
+      card('亮暗與濃淡', [
         stylePad(),
         rangeRow('sty.tone', '色調', -100, 100, 1, signed),
         rangeRow('sty.color', '顏色', -100, 100, 1, signed),
@@ -6194,12 +6201,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         el('p', { class: 'hint', text: '在方塊上拖曳：上下是色調（亮暗），左右是顏色（濃淡），點兩下回到中間。強度控制風格套多少，0 就等於沒套。' }),
         showIf(el('p', { class: 'hint', text: '黑白風格的左右是濾色：往右像加了紅色濾鏡，天空變暗、皮膚變亮；往左相反。' }), isBW)
       ]),
-      card('質感', [
-        segRow('sty.tex', '類型', [['none', '標準'], ['skin', '柔膚'], ['glow', '光暈'], ['film', '底片']]),
+      card('柔化與顆粒', [
+        segRow('sty.tex', '類型', [['none', '無'], ['skin', '磨皮'], ['glow', '柔光'], ['film', '底片感']]),
         showIf(rangeRow('sty.texAmt', '強度', 0, 100, 1, String), function () { return S.sty.tex !== 'none'; }),
         switchRow('sty.grain', '顆粒'),
         showIf(rangeRow('sty.grainAmt', '顆粒強度', 0, 100, 1, String), function () { return S.sty.grain; }),
-        el('p', { class: 'hint', text: '柔膚會減淡細紋與斑點。光暈柔化亮部，底片在強光周圍加入紅色光暈和顆粒。搭配濾鏡時，兩種顆粒會取強度較高者。' })
+        el('p', { class: 'hint', text: '磨皮會減淡細紋與斑點。柔光讓亮部變柔，底片感在強光周圍加入紅色光暈和顆粒。搭配濾鏡時，兩種顆粒會取強度較高者。' })
       ]),
       tabResetRow('style')
     );
@@ -6587,6 +6594,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     refreshVisibility();
     setTimeout(refreshFrameThumbs, 0);
   }
+  // 隱私權政策 and 開源授權 open over the page, so the photos being edited stay loaded.
+  function docLink(file, title) {
+    return el('a', { href: file, target: '_blank', rel: 'noopener', onclick: function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      openDoc(file, title);
+    } }, title);
+  }
   function buildOutPanel() {
     var panel = $('#panel-out');
     var rows = [
@@ -6639,7 +6654,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         IS_ANDROID && !window.PFAndroid ? el('p', { class: 'hint' }, 'Android 手機也可以裝 App 版，存到相簿和分享比較方便：',
           el('a', { href: 'https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk', target: '_blank', rel: 'noopener' }, '下載 APK（約 3 MB）'), '。下載後打開檔案，允許安裝就好。') : null,
         el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。下面的按鈕把這張的風格、濾鏡、修復、文字、浮水印和畫框一次還原。按錯了，馬上按提示裡的「復原」。' }),
-        el('div', { class: 'btnrow' }, reset)
+        el('div', { class: 'btnrow' }, reset),
+        el('p', { class: 'hint' }, docLink('privacy.html', '隱私權政策'), '・', docLink('licenses.html', '開源授權'), '・',
+          el('a', { href: 'https://github.com/EN906/photo-frame/issues', target: '_blank', rel: 'noopener' }, '問題回報'))
       ])
     );
     updateSizeHint();
@@ -6737,6 +6754,19 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function showBusy(msg) { $('#busyText').textContent = msg; $('#busy').hidden = false; }
   function hideBusy() { $('#busy').hidden = true; }
   function pickFiles() { $('#fileInput').click(); }
+
+  function openDoc(file, title) {
+    $('#docTitle').textContent = title;
+    $('#docFrame').src = file;
+    $('#docSheet').hidden = false;
+    document.body.classList.add('noscroll');
+    $('#docClose').focus();
+  }
+  function closeDoc() {
+    $('#docSheet').hidden = true;
+    $('#docFrame').removeAttribute('src');
+    document.body.classList.remove('noscroll');
+  }
 
   /* ---------- export sheet ---------- */
   var results = [], resIdx = 0, sheetOpen = false, exporting = false;
@@ -6867,6 +6897,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     $('#sheetClose').addEventListener('click', closeSheet);
     $('#sheet').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeSheet(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
+    $('#docClose').addEventListener('click', closeDoc);
+    $('#docSheet').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeDoc(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#docSheet').hidden) closeDoc(); });
     $('#resSave').addEventListener('click', function () {
       var r = results[resIdx];
       if (!r) return;

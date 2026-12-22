@@ -1,8 +1,10 @@
 // Offline cache for the photo frame app. Bump CACHE when you change any file.
-const CACHE = 'pframe-studio-58c3c9c653';
+const CACHE = 'pframe-studio-8969063724';
 const ASSETS = [
   "./",
   "./index.html",
+  "./privacy.html",
+  "./licenses.html",
   "./manifest.webmanifest",
   "./fonts/fonts.css",
   "./vendor/exifr.full.umd.js",
@@ -87,7 +89,7 @@ self.addEventListener('fetch', (e) => {
           }
           return res;
         })
-        .catch(() => caches.open(CACHE).then(c=>c.match('./index.html').then(r=>r||c.match('./'))))
+        .catch(() => caches.open(CACHE).then((c) => c.match(isApp ? './index.html' : req, { ignoreSearch: true }).then((r) => r || c.match('./index.html')).then((r) => r || c.match('./'))))
     );
     return;
   }

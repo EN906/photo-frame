@@ -20,10 +20,10 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
 - 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%（「德味」這組為 25%），依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
 - 「德味」這組可選經典、生動、沉穩、濃郁、濃郁柔和與銀鹽黑白。人像可以先試濃郁柔和，夜景招牌可試底片組的夜燈柔暈。各款都是模擬的近似色調，和相機、底片廠商沒有關係。在 iPhone 上會直接用 Display P3 的顏色計算，色彩比較飽滿。
-- 「風格」提供 15 種模擬攝影風格，可獨立調整底調、色彩和強度。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，兩者可以一起用。
+- 「風格」有 14 種色調（另有原樣）：膚色底調主要改變皮膚的底色，氛圍調整整張照片。每種都能再調亮暗、濃淡和強度。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，兩者可以一起用。
 - 「濾鏡」裡的「色彩分級」可以分別替暗部、中間調和亮部加上顏色，亮度不變，像電影調色；青橙、暖陽、冷調電影、復古綠可以一鍵套用再微調。
 - 「濾鏡」裡的「天空與地景」會自動找出天空（連到照片上緣、平滑，而且顏色或亮度像天空的區域，邊緣跟著山稜和屋頂），分開調整天空的曝光、雲層層次、飽和、色溫，以及地景的曝光和暖光；有戲劇天空、黃金時刻、清爽藍天三種起點，按住按鈕可以看天空範圍。室內的亮牆和天花板不算天空，照片裡找不到天空時不會調整，要用可以打開「不像天空也照樣調整」。模糊背景套用濾鏡時，背景裡的天空也會一起調整。
-- 柔膚、光暈、底片和顆粒可自行組合。顆粒按明暗改變強度，與濾鏡顆粒取較強者。重複輸出相同尺寸與設定會保留相同顆粒位置。
+- 磨皮、柔光、底片感可以搭配顆粒使用。顆粒按明暗改變強度，與濾鏡顆粒取較強者。重複輸出相同尺寸與設定會保留相同顆粒位置。
 - 「版面」有 6 種畫框：模糊背景、資訊條、35mm 底片條、CCD 相機螢幕（中間的對焦框可開關）、相紙、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
 - 各張照片在目前工作階段保留自己的調整。按住預覽右下角可查看原圖。「按住看修復前」則保留其他色彩和版面效果。批次套用共通調整時，每張保留自己的反光範圍、AI 主體、修復倍率、筆畫保護、色噪、手震與眩光參數。
 - 「修復」的水面模式抑制反光並加強波紋，鏡面模式水平平滑水波，玻璃模式減輕白霧。先點水岸線指定下方，再塗抹、擦除或退一筆。只要手繪可先「清空範圍」。玻璃預設使用現有選區，沒有選區時套用全圖。無法還原完全過曝或被遮住的景物。
@@ -76,6 +76,8 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 
 ### 隱私
 
+完整說明見[隱私權政策](https://en906.github.io/photo-frame/privacy.html)，網頁裡從「輸出」最下面也打得開。
+
 - 網站本身是公開的，有網址的人都能用這個工具，但網站裡沒有你的任何照片或設定。
 - 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你手機上的這個 App 裡；照片和每張照片的調整不會被記下來，關掉 App 就沒了。
 - 輸出的檔案預設會寫入原圖的位置。要公開分享又不想透露地點，到「輸出」把「寫入位置」關掉。
@@ -94,12 +96,12 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 
 - exifr 7.1.3（MIT）：讀取照片的 EXIF
 - stackblur-canvas 2.7.0（MIT）：背景模糊
-- pico.js 和 facefinder 人臉偵測模型（MIT）：找出照片裡的人臉，讓柔膚只作用在皮膚上
+- pico.js 和 facefinder 人臉偵測模型（MIT）：找出照片裡的人臉，讓磨皮只作用在皮膚上
 - jpeg-js 0.4.4 解碼器（BSD-3-Clause，源自 pdf.js 的 Apache-2.0 程式）：精確讀出照片裡的 HDR 增益圖
 - Real-ESRGAN 的 realesr-general-x4v3 模型權重（BSD-3-Clause，Xintao Wang）：數位放大修復的 AI 超解析；在瀏覽器裡用 WebGL 2 執行的程式是本專案自己寫的
 - Montserrat、Playfair Display、Bebas Neue、IBM Plex Mono：SIL Open Font License 1.1，取自 Fontsource
 
-各元件的授權全文放在 `licenses` 資料夾。
+各元件的授權全文放在 `licenses` 資料夾，也可以看[開源授權頁](https://en906.github.io/photo-frame/licenses.html)。
 
 ---
 
@@ -114,7 +116,7 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - The save button opens the share sheet, so you can save straight to Photos
 - Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the 德味 group) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
 - The 德味 group (classic rangefinder-style colour) includes Classic, Vivid, Calm, Rich, Rich Soft and Silver Monochrome. Try Rich Soft for portraits or Night Halation in the film group for neon. All looks are simulated approximations with no connection to any camera or film maker. On iPhone they work directly in Display P3, so colours stay rich.
-- The Style tab offers 15 photographic styles with separate tone, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the 濾鏡 (Filter) tab go on top, and the two can be combined.
+- The Style tab offers 14 colour styles plus the original: undertones mainly change the base colour of skin, and moods change the whole photo. Each has brightness, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the 濾鏡 (Filter) tab go on top, and the two can be combined.
 - Colour grading in the Filter tab tints the shadows, midtones and highlights separately without changing brightness, like a film grade. Teal & Orange, Warm Sun, Cool Cinema and Vintage Green are one-tap starting points.
 - Sky & Land in the Filter tab finds the sky automatically (smooth, joined to the top edge and sky-like in colour or brightness, with its edge following ridges and rooftops) and adjusts the sky's exposure, cloud detail, saturation and temperature apart from the land's exposure and warm light. Dramatic Sky, Golden Hour and Clear Blue are starting points, and a hold button shows the sky it found. Bright walls and ceilings do not count: a photo without a sky is left alone unless you turn on 不像天空也照樣調整 (Adjust anyway). When the blurred background takes the filter, its sky is adjusted too.
 - Combine skin smoothing, glow or film texture with grain. Grain responds to luminance, uses the stronger of the two settings and stays consistent across repeated exports of the same size.
@@ -172,6 +174,8 @@ The Android app is built from the same web page; see [`android/README.md`](andro
 
 ### Privacy
 
+See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#english) for details. It also opens from the bottom of the 輸出 (Export) tab.
+
 - The website is public, so anyone with the link can use the tool, but it contains none of your photos or settings.
 - Your export settings, model names, logo and watermark image are stored only in the app on your own phone. Your photos and each photo's adjustments are not kept, and are gone when you close the app.
 - By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off 寫入位置 (Write location) in the 輸出 (Export) tab.
@@ -190,9 +194,9 @@ The Android app is built from the same web page; see [`android/README.md`](andro
 
 - exifr 7.1.3 (MIT): reads photo EXIF data
 - stackblur-canvas 2.7.0 (MIT): background blur
-- pico.js and its facefinder face-detection cascade (MIT): find the faces in a photo so Soft Skin works only on skin
+- pico.js and its facefinder face-detection cascade (MIT): find the faces in a photo so skin smoothing works only on skin
 - jpeg-js 0.4.4 decoder (BSD-3-Clause, based on pdf.js code under Apache-2.0): reads the HDR gain map inside a photo exactly
 - Real-ESRGAN's realesr-general-x4v3 model weights (BSD-3-Clause, Xintao Wang): the AI super-resolution behind 數位放大修復 (Digital Zoom Repair); the code that runs it in the browser with WebGL 2 was written for this project
 - Montserrat, Playfair Display, Bebas Neue and IBM Plex Mono: SIL Open Font License 1.1, from Fontsource
 
-The full license text for each component is in the `licenses` folder.
+The full license text for each component is in the `licenses` folder and on the [open-source licences page](https://en906.github.io/photo-frame/licenses.html).
