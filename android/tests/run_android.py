@@ -35,7 +35,9 @@ window.PFAndroid = {
   append: function (id, b64) { var j = this._jobs[id]; if (!j) return false; j.parts.push(b64); return true; },
   commit: function (id, action) { var j = this._jobs[id]; if (!j) return 'error:no job'; j.action = action; __bridgeLog.push(['commit', id, action, j.parts.length]); window.__lastJob = j; return 'ok:' + id; },
   share: function (ids) { __bridgeLog.push(['share', ids]); return 'ok'; },
-  incoming: function () { __bridgeLog.push(['incoming']); return JSON.stringify(window.__incomingSeed || []); }
+  incoming: function () { __bridgeLog.push(['incoming']); return JSON.stringify(window.__incomingSeed || []); },
+  device: function () { return JSON.stringify({ brand: 'Maker', name: 'Maker 5 Pro', code: 'AB-1234' }); },
+  phoneName: function (make, model) { __bridgeLog.push(['phoneName', make, model]); return model === 'CD-5678' ? JSON.stringify({ brand: 'Other', name: 'Other X', code: model }) : ''; }
 };
 window.__incomingSeed = [{ url: '/www/__incoming-test.jpg', name: 'PXL_20261213_101500000.jpg', type: 'image/jpeg', time: 1797150900000 }];
 '''
@@ -59,6 +61,17 @@ def serve():
     httpd = socketserver.TCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(WWW)))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, f'http://127.0.0.1:{httpd.server_address[1]}/www/index.html'
+
+
+def plain_photo(path, make='', model=''):
+    """A small picture, with the maker and model a phone would write, or without any."""
+    im = Image.linear_gradient('L').resize((900, 600)).convert('RGB')
+    ImageDraw.Draw(im).rectangle([200, 150, 500, 420], fill=(200, 90, 60))
+    exif = Image.Exif()
+    if make:
+        exif[0x010F], exif[0x0110] = make, model
+    im.save(path, quality=92, exif=exif)
+    return str(path)
 
 
 def stand_in_photo(path):
@@ -89,6 +102,70 @@ def sharpness(im):
     a = np.asarray(im.convert('L'), np.float32)
     g = np.hypot(np.diff(a, axis=1)[:-1, :], np.diff(a, axis=0)[:, :-1])
     return float(np.percentile(g, 99))
+
+
+def phone_checks(ctx, url, errs):
+    """The phone's own name from the bridge: sample photo, this phone's photos, another phone's, none at all."""
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.add_init_script('window.__incomingSeed = [];')
+    page.goto(url)
+    page.wait_for_timeout(1200)
+
+    def shown():
+        return page.evaluate("() => ({ make: document.getElementById('ov-make').placeholder, model: document.getElementById('ov-model').placeholder, lens: document.getElementById('ov-lens').placeholder, line: document.getElementById('readout').textContent })")
+
+    def add(path, n):
+        page.set_input_files('#fileInput', [path])
+        page.wait_for_function(f"() => document.querySelectorAll('#strip .thumb:not(.add):not([aria-label=\"範例照片\"])').length === {n} && document.getElementById('busy').hidden", timeout=60000)
+        page.evaluate(f"() => document.querySelectorAll('#strip .thumb:not(.add):not([aria-label=\"範例照片\"])')[{n - 1}].click()")
+        page.wait_for_timeout(700)
+
+    page.click('#tab-photo')
+    s = shown()
+    check('the sample photo carries this phone\'s name', s['make'] == 'Maker' and s['model'] == 'Maker 5 Pro' and s['lens'] == '—' and s['line'].startswith('Maker 5 Pro'), s)
+    text = ''
+    for tab in ('photo', 'fix', 'style', 'filter', 'text', 'wm', 'layout', 'out'):
+        page.click('#tab-' + tab)
+        page.wait_for_timeout(150)
+        text += page.evaluate("() => document.body.innerText")
+    check('the app never says iPhone', 'iPhone' not in text and 'Apple' not in text)
+    add(plain_photo(tmp / 'own.jpg', 'maker', 'AB-1234'), 1)
+    page.click('#tab-photo')
+    s = shown()
+    check('a photo from this phone shows its name instead of the code', s['make'] == 'Maker' and s['model'] == 'Maker 5 Pro', s)
+    check('and says so under the fields', '機型代號 AB-1234 自動顯示成「Maker 5 Pro」' in page.evaluate("() => document.getElementById('panel-photo').textContent"))
+    add(plain_photo(tmp / 'other.jpg', 'other', 'CD-5678'), 2)
+    s = shown()
+    check('a photo from a phone the list knows is named too', s['make'] == 'Other' and s['model'] == 'Other X', s)
+    add(plain_photo(tmp / 'camera.jpg', 'Optics', 'X-900'), 3)
+    s = shown()
+    check('a camera the list does not know keeps its own name', s['make'] == 'Optics' and s['model'] == 'X-900', s)
+    add(plain_photo(tmp / 'none.jpg'), 4)
+    s = shown()
+    check('a photo without camera information is left empty', s['make'] == '—' and s['model'] == '—', s)
+    page.click('#fillPhone')
+    page.wait_for_timeout(300)
+    check('and can be filled in with this phone', page.evaluate("() => [document.getElementById('ov-make').value, document.getElementById('ov-model').value]") == ['Maker', 'Maker 5 Pro']
+          and page.evaluate("() => !document.getElementById('fillPhone')"))
+    page.evaluate("() => document.querySelectorAll('#strip .thumb:not(.add):not([aria-label=\"範例照片\"])')[0].click()")
+    page.wait_for_timeout(700)
+    page.fill('#ph-name', 'My Phone')
+    page.wait_for_timeout(700)
+    check('a corrected name is used at once', shown()['model'] == 'My Phone' and shown()['line'].startswith('My Phone'), shown())
+    page.reload()
+    page.wait_for_timeout(1200)
+    page.click('#tab-photo')
+    check('and remembered', shown()['model'] == 'My Phone' and page.input_value('#ph-name') == 'My Phone', shown())
+    page.evaluate("() => { const c = document.querySelector('#phoneCard .clr:not([hidden])'); c.click(); }")
+    page.wait_for_timeout(500)
+    check('and can go back to the detected one', shown()['model'] == 'Maker 5 Pro')
+    page.evaluate("() => document.getElementById('phoneCard').scrollIntoView()")
+    page.wait_for_timeout(200)
+    page.screenshot(path=str(tmp / 'phone-card.png'))
+    print('      picture of the card:', tmp / 'phone-card.png')
+    page.close()
 
 
 def main():
@@ -125,8 +202,10 @@ def main():
         errs[:] = [e for e in errs if 'status of 404' not in e]  # the browser logs that missing file itself
         page.evaluate("() => { document.getElementById('toast').textContent = ''; }")
 
+        phone_checks(ctx, url, errs)
+
         page.set_input_files('#fileInput', [photo])
-        page.wait_for_function("() => !document.getElementById('btnSave').hidden", timeout=60000)
+        page.wait_for_function(f"() => {real} >= 3 && document.getElementById('busy').hidden", timeout=60000)
         page.wait_for_timeout(1500)
 
         def val(k):
@@ -134,13 +213,13 @@ def main():
 
         page.click('#tab-fix'); page.wait_for_timeout(500)
         titles = page.evaluate("() => [...document.querySelectorAll('#panel-fix section.card h2')].map(h => h.textContent)")
-        check('數位放大修復 is the first repair card', titles[1:2] == ['數位放大修復'], titles)
+        check('數位放大修復 is the first repair card', titles[:1] == ['數位放大修復'], titles)
         check('zoom repair available (WebGL 2)', page.evaluate("() => !!window.ZoomSR && ZoomSR.available()"))
 
-        page.evaluate("() => { document.getElementById('toast').textContent = ''; [...document.querySelectorAll('#panel-fix button')].find(b => b.textContent.trim() === '一鍵修復').click(); }")
+        page.evaluate("() => { document.getElementById('toast').textContent = ''; document.querySelector('[data-repair=strong]').click(); }")
         page.wait_for_function("() => document.getElementById('toast').textContent.length > 0", timeout=120000)
         msg = page.evaluate("() => document.getElementById('toast').textContent")
-        check('一鍵修復 turns on zoom repair', val('zr') == 100 and '放大' in msg, (msg, val('zr'), val('zrk')))
+        check('極限望遠 turns on zoom repair for an enlarged photo', val('zr') == 80 and 'AI 細節 80%' in msg, (msg, val('zr'), val('zrk')))
         page.wait_for_function("() => document.getElementById('busy').hidden", timeout=300000)
 
         def export():

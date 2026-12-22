@@ -7,13 +7,16 @@ match exactly once, so a change in the web app makes the build stop instead of s
 thing): saving and sharing go through the PFAndroid bridge, the back key closes sheets first, photos handed
 over by other apps are taken from the bridge, and the offline cache and install manifest are left out because
 everything ships inside the APK. Every feature, including 數位放大修復, is the same as on the website.
+The public list of certified devices goes in as well, so the app can tell what a model code is called.
 
-Tools (not committed; see README.md): tools/aapt2, tools/android.jar, tools/dx.jar, or set PF_ANDROID_TOOLS.
+Tools (not committed; see README.md): tools/aapt2, tools/android.jar, tools/dx.jar, tools/devices.md and
+tools/devices-LICENSE.txt, or set PF_ANDROID_TOOLS.
 Signing key (never committed): keys/key.pem and keys/cert.der, or set PF_ANDROID_KEYS.
 """
 import argparse
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -25,7 +28,9 @@ OUT = HERE / 'out'
 TOOLS = pathlib.Path(os.environ.get('PF_ANDROID_TOOLS', HERE / 'tools'))
 KEYS = pathlib.Path(os.environ.get('PF_ANDROID_KEYS', HERE / 'keys'))
 AAPT2, ANDROID_JAR, DX_JAR = TOOLS / 'aapt2', TOOLS / 'android.jar', TOOLS / 'dx.jar'
+DEVICES, DEVICES_LICENSE = TOOLS / 'devices.md', TOOLS / 'devices-LICENSE.txt'
 KEY, CERT = KEYS / 'key.pem', KEYS / 'cert.der'
+BUCKETS = 128  # as in DeviceName.java
 WEB_DIRS = ('vendor', 'fonts', 'icons', 'licenses')
 
 
@@ -152,6 +157,38 @@ if ('serviceWorker' in navigator) {
     return h
 
 
+def bucket(code):
+    """Java's String.hashCode() of the code, folded like DeviceName.bucket()."""
+    n = 0
+    for unit in memoryview(code.encode('utf-16-le')).cast('H'):
+        n = (31 * n + unit) & 0xffffffff
+    return (n & 0x7fffffff) % BUCKETS
+
+
+def device_files(table):
+    """The table | brand | name | device | code | as {file name: text}: only codes that have another name, the
+    shortest name first, one line per code and device: code TAB device TAB brand TAB name."""
+    names = {}
+    for line in table.splitlines():
+        cells = [re.sub(r'\s+', ' ', c).strip() for c in line[1:-1].split('|')] if line.startswith('|') else []
+        if len(cells) != 4 or cells[0] in ('Retail Branding', '---'):
+            continue
+        brand, name, device, code = cells
+        name = re.sub(r'[ _]EEA$', '', name).replace('_', ' ').strip()
+        code = code.lower()
+        if brand and name and code and name.lower() != code:
+            names.setdefault(code, []).append((len(name), name, brand, device))
+    files = {}
+    for code in sorted(names):
+        seen = set()
+        for _, name, brand, device in sorted(names[code], key=lambda e: e[0]):
+            if device not in seen:
+                seen.add(device)
+                files.setdefault(f'{bucket(code):02x}.txt', []).append('\t'.join((code, device, brand, name)))
+    assert sum(map(len, files.values())) > 20000 and len(files) == BUCKETS, 'device list looks wrong'
+    return {name: '\n'.join(lines) + '\n' for name, lines in files.items()}
+
+
 def run(cmd, **kw):
     r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, **kw)
     out = '\n'.join(l for l in (r.stdout + r.stderr).splitlines() if '_OPTIONS' not in l)
@@ -177,9 +214,13 @@ def main():
     if a.web_only:
         print('web build in', www)
         return
-    for t in (AAPT2, ANDROID_JAR, DX_JAR, KEY, CERT):
+    for t in (AAPT2, ANDROID_JAR, DX_JAR, DEVICES, DEVICES_LICENSE, KEY, CERT):
         if not t.exists():
             raise SystemExit(f'missing {t} (see android/README.md)')
+    (OUT / 'assets/devices').mkdir()
+    for name, text in device_files(DEVICES.read_text(encoding='utf-8')).items():
+        (OUT / 'assets/devices' / name).write_text(text, encoding='utf-8')
+    shutil.copy(DEVICES_LICENSE, www / 'licenses/certified-android-devices-MIT.txt')
     # resources and manifest
     run([AAPT2, 'compile', '--dir', APP / 'res', '-o', OUT / 'res.zip'])
     run([AAPT2, 'link', '-o', OUT / 'base.apk', '-I', ANDROID_JAR, '--manifest', APP / 'AndroidManifest.xml',

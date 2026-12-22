@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
@@ -34,16 +35,19 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -89,10 +93,15 @@ public class MainActivity extends Activity {
     boolean pageListening;
     int inSeq;
 
+    /** What this phone is called, as JSON {brand, name, code}. Worked out by the thread, then remembered. */
+    volatile String phone;
+    Thread naming;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         clearStaged();
+        namePhone();
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -196,6 +205,82 @@ public class MainActivity extends Activity {
                     BridgeReceiver.notifyPhotos(getApplicationContext());
                 }
             }, "pf-notify").start();
+        }
+    }
+
+    /** Finds out what this phone is called: once per app and system version, as reading every property takes a moment. */
+    void namePhone() {
+        final SharedPreferences p = getSharedPreferences("phone", MODE_PRIVATE);
+        final String stamp = appVersion() + " " + Build.FINGERPRINT;
+        if (stamp.equals(p.getString("stamp", null))) phone = p.getString("json", null);
+        if (phone != null) return;
+        naming = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String model = DeviceName.tidy(Build.MODEL), name = "";
+                DeviceName.Entry listed = null;
+                try {
+                    listed = listed(Build.MODEL, Build.DEVICE);
+                    name = propertyName();
+                    if (listed != null && (name.isEmpty() || !DeviceName.latin(name))) name = DeviceName.saysMore(model, listed.name) ? model : listed.name;
+                    if (name.isEmpty()) name = settingsName();
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "phone name", e);
+                }
+                String brand = DeviceName.brand(Build.BRAND, Build.MANUFACTURER, listed == null ? null : listed.brand);
+                phone = json(brand, name.isEmpty() ? model : name, Build.MODEL);
+                p.edit().putString("stamp", stamp).putString("json", phone).apply();
+            }
+        }, "pf-phone");
+        naming.start();
+    }
+
+    long appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+        } catch (PackageManager.NameNotFoundException e) {
+            return 0;
+        }
+    }
+
+    static String json(String brand, String name, String code) {
+        try {
+            return new JSONObject().put("brand", brand).put("name", name).put("code", code).toString();
+        } catch (JSONException e) {
+            return "";
+        }
+    }
+
+    /** The name the maker left in the system properties. An app sees only the properties it may read. */
+    static String propertyName() {
+        Process ps = null;
+        try {
+            ps = new ProcessBuilder("/system/bin/getprop").redirectErrorStream(true).start();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(ps.getInputStream(), "UTF-8"))) {
+                return DeviceName.fromProperties(r, Build.MODEL);
+            }
+        } catch (IOException e) {
+            Log.w(TAG, "getprop", e);
+            return "";
+        } finally {
+            if (ps != null) ps.destroy();
+        }
+    }
+
+    /** The name in the phone's own settings: the market name until the owner changes it, perhaps to a person's name. */
+    String settingsName() {
+        String s = DeviceName.tidy(Settings.Global.getString(getContentResolver(), "device_name"));
+        return DeviceName.isName(s, Build.MODEL) && DeviceName.unchanged(s, Build.BRAND, Build.MANUFACTURER) ? s : "";
+    }
+
+    /** A model code in the list of certified devices packed into the app, or null. */
+    DeviceName.Entry listed(String model, String device) {
+        String file = String.format(Locale.ROOT, "devices/%02x.txt", DeviceName.bucket(model));
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open(file), "UTF-8"))) {
+            return DeviceName.fromList(r, model, device);
+        } catch (IOException e) {
+            Log.w(TAG, "device list", e);
+            return null;
         }
     }
 
@@ -482,6 +567,29 @@ public class MainActivity extends Activity {
                 pageListening = true;
             }
             return a.toString();
+        }
+
+        /** What this phone is called: {brand, name, code}. */
+        @JavascriptInterface
+        public String device() {
+            Thread t = naming;
+            if (phone == null && t != null) {
+                try {
+                    t.join(3000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            String s = phone;
+            return s != null ? s : json(DeviceName.brand(Build.BRAND, Build.MANUFACTURER, null), DeviceName.tidy(Build.MODEL), Build.MODEL);
+        }
+
+        /** The same for the phone that took a photo, from the maker and model code in its EXIF; "" if unknown. */
+        @JavascriptInterface
+        public String phoneName(String make, String model) {
+            if (make == null || model == null || model.trim().isEmpty() || model.length() > 80) return "";
+            DeviceName.Entry e = listed(model, null);
+            return DeviceName.fits(e, make, model) ? json(e.brand, e.name, model) : "";
         }
 
         @JavascriptInterface

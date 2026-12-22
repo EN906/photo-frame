@@ -418,7 +418,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       grain: 0, vignette: 0, glow: 0, sharpen: 0, leak: 0, bg: true,
       stamp: false, stampAuto: false, stampColor: '#ff7a1a', stampPos: 'br', stampSize: 3.6,
       grade: false, gShH: 200, gShS: 0, gMiH: 35, gMiS: 0, gHiH: 40, gHiS: 0, gBal: 0,
-      sky: false, skyEv: 0, skyCon: 0, skySat: 0, skyTemp: 0, landEv: 0, landWarm: 0 },
+      sky: false, skyEv: 0, skyCon: 0, skySat: 0, skyTemp: 0, landEv: 0, landWarm: 0, skyAny: false },
     sty: { style: 'standard', tone: 0, color: 0, palette: 50, tex: 'none', texAmt: 50, grain: false, grainAmt: 35, grainAuto: false, bg: true },
     aliases: {}
   };
@@ -613,7 +613,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var out = merge(clone(DEFAULTS.out), saved.out || {});
     // 長邊 used to default to 3072, which shrinks big photos; that untouched default becomes 原圖 (0) once.
     if (!saved.v && out.long === 3072) out.long = 0;
-    return { v: 2, out: out, aliases: isObj(saved.aliases) ? saved.aliases : {} };
+    return { v: 2, out: out, aliases: isObj(saved.aliases) ? saved.aliases : {}, phone: merge({ brand: '', name: '' }, saved.phone) };
   }
   var PREFS = loadPrefs();
   if (lsGet(LS.prefs) !== JSON.stringify(PREFS)) setTimeout(function () { saveSoon(); }, 0); // keep what was carried over
@@ -787,8 +787,33 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       time: d ? pad(d.getHours()) + ':' + pad(d.getMinutes()) : ''
     };
   }
+  // Android app only (null on the website): what this phone is called, as the app found it out. The sample photo and
+  // the photos this phone took carry that name from the start; a name typed into 這支手機 goes first.
+  var PHONE = (function () {
+    var b = window.PFAndroid, d = null;
+    if (!b || !b.device) return null;
+    try { d = JSON.parse(String(b.device())); } catch (e) { console.warn('device', e); }
+    return isObj(d) && d.name ? { brand: String(d.brand || ''), name: String(d.name), code: String(d.code || '') } : null;
+  })();
+  function phoneShown() { return { make: PREFS.phone.brand || PHONE.brand, model: PREFS.phone.name || PHONE.name }; }
+  // Other phones write a model code as well; the app's list knows most of them.
+  function phoneByCode(make, model) {
+    if (!PHONE || !model || !window.PFAndroid.phoneName || /^Apple$/i.test(make)) return null;
+    var d = null;
+    try { d = JSON.parse(String(window.PFAndroid.phoneName(make, model))); } catch (e) { console.warn('phoneName', e); }
+    return isObj(d) && d.name ? { make: String(d.brand || make), model: String(d.name) } : null;
+  }
+  // The brand and model to show for a photo from a phone the app can name, null for the rest.
+  function phoneOf(p) {
+    function plain(s) { return String(s).toLowerCase().replace(/[\s_.-]+/g, ''); }
+    if (!PHONE) return null;
+    if (p.sample) return phoneShown();
+    if (!p.rawModel) return null;
+    return [PHONE.code, PHONE.name, PHONE.brand + PHONE.code, PHONE.brand + PHONE.name].map(plain).indexOf(plain(p.rawModel)) >= 0 ? phoneShown() : p.named || null;
+  }
   function exifShown(p) {
-    var v = Object.assign({}, p.exif);
+    var v = Object.assign({}, p.exif), named = phoneOf(p);
+    if (named) { v.make = named.make || v.make; v.model = named.model; }
     if (p.rawModel && PREFS.aliases[p.rawModel]) v.model = PREFS.aliases[p.rawModel];
     return v;
   }
@@ -1036,37 +1061,104 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   /* ---------- 天空與地景: the sky is found automatically, then adjusted apart from the land below it ---------- */
   var SKY_KEYS = ['skyEv', 'skyCon', 'skySat', 'skyTemp', 'landEv', 'landWarm'];
   function skyOn(s) { var f = s.flt; return !!f.sky && SKY_KEYS.some(function (k) { return !!f[k]; }); }
-  function skySig(s) { return skyOn(s) ? SKY_KEYS.map(function (k) { return s.flt[k]; }).join(':') : ''; }
-  // Found on a grid of about 300 px: sky is bright or blue, smooth, and joined to the top edge through small steps
-  // in brightness and blueness, so it stops at a ridge, a roofline or a tree. Whatever the sky closes around (birds,
-  // wires, cloud detail, a sun) counts as sky. The edge then follows the photo's own brightness on a 900 px grid
-  // (a guided filter), and the local sky and land brightness are kept for a sharper edge at full size.
-  var skyMaskCache = { key: '', m: null }, skyView = null;
-  function skyMask(d, w, h) {
-    var g = gridAt(d, w, h, 900), W = g.w, H = g.h, N = g.n, key = W + 'x' + H + ':', i, j, x, y;
-    for (i = 0; i < 151; i++) { j = Math.floor((i + 0.5) / 151 * N); key += Math.round(g.Y[j] * 255).toString(36) + Math.round(g.B[j] * 63).toString(36); }
-    if (skyMaskCache.key === key) return skyMaskCache.m;
+  function skySig(s) { return skyOn(s) ? SKY_KEYS.map(function (k) { return s.flt[k]; }).join(':') + (s.flt.skyAny ? ':any' : '') : ''; }
+  // Found on a grid of about 300 px: smooth areas joined to the top edge through small steps in brightness and
+  // blueness, so they stop at a ridge, a roofline or a tree; something thin (a power line, a twig) is stepped over.
+  // Each area is then checked for looking like sky (skyLike), because a plain wall or a ceiling is just as smooth.
+  // Whatever the sky closes around (birds, cloud detail, a sun) counts as sky. The edge then follows the photo's own
+  // brightness on a 900 px grid (a guided filter), and the local sky and land brightness are kept for a sharper edge
+  // at full size. like is false when nothing looked like sky: the area is only used if the person asks for it.
+  var skyAreaCache = [], skyMaskCache = [], skyView = null, SKY_WIRE = 2;
+  // The last three results are kept: moving a slider asks for the same photo again.
+  function keepLast(list, key, make) {
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i].v;
+    var v = make();
+    list.push({ key: key, v: v });
+    if (list.length > 3) list.shift();
+    return v;
+  }
+  function gridKey(g) {
+    for (var i = 0, key = g.w + 'x' + g.h + ':'; i < 151; i++) {
+      var j = Math.floor((i + 0.5) / 151 * g.n);
+      key += Math.round(g.Y[j] * 255).toString(36) + Math.round(g.B[j] * 63).toString(36);
+    }
+    return key;
+  }
+  // c: mean brightness y (rest = the rest of the photo), blue minus red br, blue minus green bg, br of the top rows
+  // (top) and of the warmest rows below them (warm), and across = how much of the br change goes with height (0..1).
+  // ev: the scene's light level from the photo's own exposure, if known (rooms stay below about 9).
+  function skyLike(c, ev) {
+    var lift = c.y - c.rest;
+    if (c.br >= 0.07 && c.bg >= -0.005 && lift >= -0.1 && (c.y >= 0.4 || c.br >= 0.15)) return true; // blue
+    if (c.br >= 0.2 && c.bg >= 0.05 && lift >= -0.35) return true; // deep blue, darker than sunlit walls or clouds
+    if (c.bg >= 0.03 && c.y >= 0.35 && lift >= 0.05) return true; // purple or pink
+    if (c.br >= 0.03 && c.bg >= 0.015 && c.y >= 0.5) return true; // blue-grey cloud
+    if (ev >= 11 && c.br >= 0.02 && c.bg >= 0 && c.y >= 0.45 && lift >= -0.05) return true; // a paler one, by day
+    // Overcast or blown out: neutral and clearly the brightest part. Or orange all over, around a low sun. A wall can
+    // look like either, so the light decides.
+    if (c.br >= -0.015 && c.bg >= -0.05 && c.y >= 0.55 && lift >= 0.15 || c.br <= -0.25 && lift >= 0.4) return !(ev < 9.5);
+    // Sunset: cool or neutral at the top and clearly warmer lower down, the same all the way across.
+    return c.across >= 0.6 && c.top >= -0.14 && c.top - c.warm >= 0.1 && lift >= 0.08;
+  }
+  // g: the photo on a 900 px grid, before any style (a black-and-white one hides the colours skyLike looks at).
+  function skyArea(g, ev) {
+    var key = gridKey(g) + ':' + (ev === undefined ? '' : ev);
+    return keepLast(skyAreaCache, key, function () { return findSky(g, ev, key); });
+  }
+  function findSky(g, ev, key) {
+    var W = g.w, H = g.h, i, j, x, y;
     var k = Math.max(1, Math.round(Math.max(W, H) / 300)), sw = Math.ceil(W / k), sh = Math.ceil(H / k), n = sw * sh;
-    var Y = new Float32Array(n), BR = new Float32Array(n), cnt = new Float32Array(n);
+    var Y = new Float32Array(n), BR = new Float32Array(n), BG = new Float32Array(n), cnt = new Float32Array(n), sumY = 0;
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       j = Math.floor(y / k) * sw + Math.floor(x / k); i = y * W + x;
-      Y[j] += g.Y[i]; BR[j] += g.B[i] - g.R[i]; cnt[j]++;
+      Y[j] += g.Y[i]; BR[j] += g.B[i] - g.R[i]; BG[j] += g.B[i] - g.G[i]; cnt[j]++;
     }
-    for (j = 0; j < n; j++) { Y[j] /= cnt[j]; BR[j] /= cnt[j]; }
+    for (j = 0; j < n; j++) { Y[j] /= cnt[j]; BR[j] /= cnt[j]; BG[j] /= cnt[j]; sumY += Y[j]; }
     var grad = new Float32Array(n);
     for (y = 0; y < sh; y++) for (x = 0; x < sw; x++) {
       j = y * sw + x;
       grad[j] = Math.abs(Y[y * sw + Math.min(sw - 1, x + 1)] - Y[y * sw + Math.max(0, x - 1)]) +
         Math.abs(Y[Math.min(sh - 1, y + 1) * sw + x] - Y[Math.max(0, y - 1) * sw + x]);
     }
-    var tex = boxMean(grad, sw, sh, 1), sky = new Uint8Array(n), q = new Int32Array(n), qh = 0, qt = 0;
+    var tex = boxMean(grad, sw, sh, 1), part = new Int32Array(n), sky = new Uint8Array(n), q = new Int32Array(n), qh = 0, qt = 0, parts = 0, liked = [];
     function cand(c) { return Y[c] > 0.2 && tex[c] < 0.085; }
-    for (y = 0; y < Math.max(1, Math.round(sh * 0.04)); y++) for (x = 0; x < sw; x++) { j = y * sw + x; if (cand(j)) { sky[j] = 1; q[qt++] = j; } }
-    function grow(a, b) { if (!sky[b] && cand(b) && Math.abs(Y[b] - Y[a]) < 0.05 && Math.abs(BR[b] - BR[a]) < 0.05) { sky[b] = 1; q[qt++] = b; } }
-    while (qh < qt) {
-      var a = q[qh++], ax = a % sw, ay = (a - ax) / sw;
-      if (ax > 0) grow(a, a - 1); if (ax < sw - 1) grow(a, a + 1); if (ay > 0) grow(a, a - sw); if (ay < sh - 1) grow(a, a + sw);
+    // From a, to the next cell in one direction, or past something up to SKY_WIRE cells thick to more of the same.
+    function grow(a, step, room) {
+      for (var t = 1; t <= Math.min(room, 1 + SKY_WIRE); t++) {
+        var b = a + step * t;
+        if (part[b]) return;
+        if (!cand(b)) continue;
+        if (Math.abs(Y[b] - Y[a]) < 0.05 && Math.abs(BR[b] - BR[a]) < 0.05) { part[b] = parts; q[qt++] = b; }
+        return;
+      }
     }
+    // What skyLike looks at, for the area whose cells are q[from..to].
+    function describe(from, to) {
+      var rN = new Float32Array(sh), rB = new Float32Array(sh), m = to - from, c = { y: 0, br: 0, bg: 0 }, sq = 0, r, t, rows = [];
+      for (t = from; t < to; t++) { r = Math.floor(q[t] / sw); c.y += Y[q[t]]; c.br += BR[q[t]]; c.bg += BG[q[t]]; sq += BR[q[t]] * BR[q[t]]; rN[r]++; rB[r] += BR[q[t]]; }
+      c.rest = m < n ? (sumY - c.y) / (n - m) : 0; c.y /= m; c.br /= m; c.bg /= m;
+      var all = sq / m - c.br * c.br, between = 0;
+      for (r = 0; r < sh; r++) if (rN[r]) { rows.push(r); between += rN[r] * Math.pow(rB[r] / rN[r] - c.br, 2) / m; }
+      c.across = all > 1e-6 ? between / all : 0;
+      function band(at, len) { var a = 0, b = 0; for (var z = at; z < Math.min(rows.length, at + len); z++) { a += rB[rows[z]]; b += rN[rows[z]]; } return a / b; }
+      var len = Math.max(1, Math.round(rows.length * 0.12));
+      c.top = band(0, len); c.warm = c.top;
+      for (r = len; r + len <= rows.length; r += len) c.warm = Math.min(c.warm, band(r, len));
+      return c;
+    }
+    for (y = 0; y < Math.max(1, Math.round(sh * 0.04)); y++) for (x = 0; x < sw; x++) {
+      j = y * sw + x;
+      if (part[j] || !cand(j)) continue;
+      var from = qt; parts++; part[j] = parts; q[qt++] = j;
+      while (qh < qt) {
+        var a = q[qh++], ax = a % sw, ay = (a - ax) / sw;
+        grow(a, -1, ax); grow(a, 1, sw - 1 - ax); grow(a, -sw, ay); grow(a, sw, sh - 1 - ay);
+      }
+      liked[parts] = qt - from >= n * 0.004 && skyLike(describe(from, qt), ev);
+    }
+    // Areas that look like sky; if none does, all of them, marked as unlikely.
+    var like = liked.some(Boolean);
+    for (j = 0; j < n; j++) sky[j] = part[j] && (!like || liked[part[j]]) ? 1 : 0;
     // Land is what can be reached from the bottom, left or right edges without crossing sky; the rest is sky.
     var land = new Uint8Array(n); qh = qt = 0;
     function seed(c) { if (!sky[c] && !land[c]) { land[c] = 1; q[qt++] = c; } }
@@ -1076,9 +1168,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var b = q[qh++], bx = b % sw, by = (b - bx) / sw;
       if (bx > 0) seed(b - 1); if (bx < sw - 1) seed(b + 1); if (by > 0) seed(b - sw); if (by < sh - 1) seed(b + sw);
     }
-    var share = 0, p = new Float32Array(N), U = upAxis(W, sw), V = upAxis(H, sh);
-    for (j = 0; j < n; j++) share += land[j] ? 0 : 1;
-    if (share < n * 0.02) { skyMaskCache = { key: key, m: null }; return null; }
+    for (j = 0, x = 0; j < n; j++) x += land[j] ? 0 : 1;
+    return x < n * 0.02 ? null : { key: key, w: sw, h: sh, land: land, like: like };
+  }
+  // The area with its soft edge. g is the photo as it is about to be adjusted (after the style).
+  function skyMask(g, area) {
+    return keepLast(skyMaskCache, area.key + '|' + gridKey(g), function () { return softSky(g, area); });
+  }
+  function softSky(g, area) {
+    var W = g.w, H = g.h, N = g.n, sw = area.w, sh = area.h, land = area.land, i, x, y;
+    var p = new Float32Array(N), U = upAxis(W, sw), V = upAxis(H, sh);
     for (y = 0; y < H; y++) {
       var r0 = V.i0[y] * sw, r1 = V.i1[y] * sw, fy = V.f[y];
       for (x = 0; x < W; x++) {
@@ -1100,15 +1199,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var R2 = Math.max(3, Math.round(Math.max(W, H) * 0.02)), sA = boxMean(al, W, H, R2), sS = boxMean(ws, W, H, R2), sL = boxMean(wl, W, H, R2);
     var ys = new Float32Array(N), yl = new Float32Array(N);
     for (i = 0; i < N; i++) { ys[i] = sA[i] > 0.02 ? sS[i] / sA[i] : -1; yl[i] = sA[i] < 0.98 ? sL[i] / (1 - sA[i]) : -1; }
-    var m = { w: W, h: H, a: al, ys: ys, yl: yl, bl: boxMean(boxMean(I, W, H, R2), W, H, R2) };
-    skyMaskCache = { key: key, m: m };
-    return m;
+    return { w: W, h: H, a: al, ys: ys, yl: yl, bl: boxMean(boxMean(I, W, H, R2), W, H, R2), like: area.like };
   }
-  function skyData(d, w, h, f, view) {
-    var m = skyMask(d, w, h);
-    if (view) skyView = m;
-    if (!m) return;
-    var sam = gridRows([m.a, m.ys, m.yl, m.bl], m.w, m.h, w, h), ux = sam.ux, R = sam.rows;
+  function skyUsable(m, s) { return !!m && (m.like || s.flt.skyAny); }
+  // m is the mask of the whole photo; part says which share of it d shows (a blurred background), all if left out.
+  function skyData(d, w, h, f, m, part) {
+    var sam = gridRows([m.a, m.ys, m.yl, m.bl], m.w, m.h, w, h, part), ux = sam.ux, R = sam.rows;
     function ev(stops) {
       var t = new Uint8ClampedArray(256), gain = Math.pow(2, stops);
       for (var v = 0; v < 256; v++) t[v] = ENC[Math.min(4096, Math.round(LIN8[v] * gain * 4096))];
@@ -1387,10 +1483,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     c[0] = r; c[1] = g; c[2] = b;
     return c;
   }
-  function upAxis(n, sn) {
-    var i0 = new Int32Array(n), i1 = new Int32Array(n), fr = new Float32Array(n), k = sn / n;
+  // from, span: the share of the small axis the n steps cover, all of it if left out.
+  function upAxis(n, sn, from, span) {
+    var i0 = new Int32Array(n), i1 = new Int32Array(n), fr = new Float32Array(n), k = sn * (span || 1) / n, o = sn * (from || 0);
     for (var x = 0; x < n; x++) {
-      var u = (x + 0.5) * k - 0.5;
+      var u = (x + 0.5) * k + o - 0.5;
       if (u < 0) u = 0;
       var a = Math.min(sn - 1, Math.floor(u));
       i0[x] = a; i1[x] = Math.min(sn - 1, a + 1); fr[x] = Math.min(1, u - a);
@@ -1853,6 +1950,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     g.fillRect(0, 0, w, h);
     g.restore();
   }
+  // The light level the photo was taken at (EV at ISO 100): about 15 in the sun, 3 to 7 in a room.
+  function sceneEv(x) {
+    var f = Number(x.FNumber), iso = Number(Array.isArray(x.ISO) ? x.ISO[0] : x.ISO);
+    var ev = Math.log(f * f * 100 / (Number(x.ExposureTime) * iso)) / Math.LN2;
+    return isFinite(ev) ? Math.round(ev * 10) / 10 : undefined;
+  }
   // Scene statistics are measured once per photo, before any look or frame.
   function readScene(src){
     var c=scaledCopy(src,96,72,'srgb'), d=c.getContext('2d').getImageData(0,0,96,72).data;
@@ -2046,10 +2149,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function blur3(a, w, h, r) { return boxMean(boxMean(boxMean(a, w, h, r), w, h, r), w, h, r); }
   // Bilinear rows of several grid maps, for walking a full-size picture row by row.
-  function gridRows(maps, sw, sh, w, h) {
-    var uy = upAxis(h, sh), rows = maps.map(function () { return new Float32Array(sw); });
+  // part: which share of the maps the picture shows ({ x, y, w, h }, 0..1), all of them if left out.
+  function gridRows(maps, sw, sh, w, h, part) {
+    part = part || { x: 0, y: 0, w: 1, h: 1 };
+    var uy = upAxis(h, sh, part.y, part.h), rows = maps.map(function () { return new Float32Array(sw); });
     return {
-      ux: upAxis(w, sw), rows: rows,
+      ux: upAxis(w, sw, part.x, part.w), rows: rows,
       at: function (y) {
         var o0 = uy.i0[y] * sw, o1 = uy.i1[y] * sw, fy = uy.f[y];
         for (var m = 0; m < maps.length; m++) {
@@ -2245,9 +2350,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (lut || f.sharpen > 0 || doFix || doStyle || doSky) {
       var id = g.getImageData(0,0,w,h,{colorSpace:space||'srgb'});
       if (doFix) fixData(id.data, w, h, fix, space, false, scope);
+      var grid = doSky ? gridAt(id.data, w, h, 900) : null, area = doSky ? skyArea(grid, s.scene && s.scene.ev) : null;
       if (doStyle) styleData(id.data, w, h, s, space, N);
       // 天空與地景 before the look, so the look grades the new sky like the rest of the photo.
-      if (doSky) skyData(id.data, w, h, s.flt, !!scope);
+      if (doSky) {
+        var sky = area ? skyMask(doStyle ? gridAt(id.data, w, h, 900) : grid, area) : null;
+        if (scope) skyView = sky;
+        if (skyUsable(sky, s)) skyData(id.data, w, h, s.flt, sky);
+      }
       if (lut) applyLUT(id.data, lut, N);
       if (f.sharpen > 0) sharpenData(id.data, w, h, f.sharpen / 100 * 0.6);
       g.putImageData(id, 0, 0);
@@ -2266,7 +2376,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // own: src is a canvas of exactly pw × ph that the caller made for this, so it is processed in place.
   function filteredPhoto(src, pw, ph, s, vals, opt, own) {
     var key = opt.cacheKey ? opt.cacheKey + '|' + opt.space + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') + '|' + fixSig(opt.fix) : '';
-    if (key) for (var j = 0; j < photoCache.length; j++) if (photoCache[j].key === key) return photoCache[j].canvas;
+    if (key) for (var j = 0; j < photoCache.length; j++) if (photoCache[j].key === key) { skyView = photoCache[j].sky; return photoCache[j].canvas; }
     var c, g;
     if (own && !key && src.width === pw && src.height === ph) { c = src; g = ctx2d(c, opt.space); }
     else {
@@ -2278,7 +2388,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     }
     applyFilter(c, g, pw, ph, s, vals, opt.space, 33, opt.fix, opt.cacheKey ? opt.cacheKey + '|' + opt.space : '');
     if (key) {
-      photoCache.unshift({ key: key, canvas: c });
+      photoCache.unshift({ key: key, canvas: c, sky: skyView });
       while (photoCache.length > 2) releaseCanvas(photoCache.pop().canvas);
     }
     return c;
@@ -2333,7 +2443,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (!sampleCanvas) sampleCanvas = makeSample();
     photos = [{
       id: ++uid, name: '', sample: true, file: null, w: 1600, h: 1200, rawModel: '', hasExif: true, ov: {},
-      exif: { make: 'Apple', model: 'iPhone 15 Pro Max', f: 'F1.78', iso: 'ISO 80', ss: '1/120s', fl: '24mm', lens: 'iPhone 15 Pro Max back triple camera 6.765mm f/1.78', date: '2026.11.21', time: '17:42' },
+      exif: Object.assign({ f: 'F1.78', iso: 'ISO 80', ss: '1/120s', fl: '24mm', date: '2026.11.21', time: '17:42' }, PHONE ? { make: '', model: '', lens: '' }
+        : { make: 'Apple', model: 'iPhone 15 Pro Max', lens: 'iPhone 15 Pro Max back triple camera 6.765mm f/1.78' }),
       thumb: makeThumb(sampleCanvas, 180), scene:readScene(sampleCanvas), s: startSettings(true)
     }];
     currentId = photos[0].id;
@@ -2396,21 +2507,33 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     g.drawImage(t, 0, 0, c.width, c.height);
     releaseCanvas(t);
   }
+  // The sky of the whole photo from a small copy, for a background that shows only part of it.
+  function skyOfPhoto(src, s, opt, styLut) {
+    var d0 = dims(src), k = Math.min(1, 900 / Math.max(d0.w, d0.h)), w = Math.max(1, Math.round(d0.w * k)), h = Math.max(1, Math.round(d0.h * k));
+    var c = scaledCopy(src, w, h, opt.space), d = ctx2d(c, opt.space).getImageData(0, 0, w, h, { colorSpace: opt.space || 'srgb' }).data;
+    releaseCanvas(c);
+    if (fixActive(opt.fix)) fixData(d, w, h, opt.fix, opt.space, true);
+    var g = gridAt(d, w, h, 900), area = skyArea(g, s.scene && s.scene.ev);
+    if (!area) return null;
+    if (styLut) { applyLUT(d, styLut, 17); g = gridAt(d, w, h, 900); }
+    return skyMask(g, area);
+  }
   function drawBlurBg(ctx, bgSrc, fullSrc, w, h, s, opt) {
     var R = s.blur / 100 * 0.07 * Math.min(w, h);
-    var bgLut = s.flt && s.flt.bg ? getLUT(s, 17, opt.space) : null, bgFix = fixActive(opt.fix);
+    var bgLut = s.flt && s.flt.bg ? getLUT(s, 17, opt.space) : null, bgFix = fixActive(opt.fix), bgSky = !!(s.flt && s.flt.bg) && skyOn(s);
     var styLut = s.sty && s.sty.bg ? getStyleLUT(s, 17, opt.space) : null;
     var src = R < 1 ? fullSrc : bgSrc;
     var d0 = dims(src);
     var cover = Math.max(w / d0.w, h / d0.h) * s.zoom;
     var dw = d0.w * cover, dh = d0.h * cover, dx = (w - dw) / 2, dy = (h - dh) / 2;
+    var whole = src, part = { x: -dx / dw, y: -dy / dh, w: w / dw, h: h / dh };
     // With no blur the original photo shows: resize just the part in view, sharply (see scaledCopy).
     var sharp = R < 1 && isImgEl(src) && cover < 1 ? scaledCopy(src, w, h, opt.space, { x: -dx / cover, y: -dy / cover, w: w / cover, h: h / cover }) : null;
     if (sharp) { src = sharp; dx = 0; dy = 0; dw = w; dh = h; }
-    if (R < 1 && !bgLut && !bgFix && !styLut) { ctx.drawImage(src, dx, dy, dw, dh); if (sharp) releaseCanvas(sharp); return; }
+    if (R < 1 && !bgLut && !bgFix && !styLut && !bgSky) { ctx.drawImage(src, dx, dy, dw, dh); if (sharp) releaseCanvas(sharp); return; }
     var f = Math.max(1, R / 10);
     var sw = Math.max(4, Math.round(w / f)), sh = Math.max(4, Math.round(h / f));
-    var key = opt.cacheKey ? opt.cacheKey + '|' + opt.space + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + (styLut ? styleColorSig(s) : '') + '|' + fixSig(opt.fix) : '';
+    var key = opt.cacheKey ? opt.cacheKey + '|' + opt.space + '|' + sw + 'x' + sh + '|' + s.blur + '|' + s.zoom + '|' + (bgLut ? colorSig(s) : '') + '|' + (styLut ? styleColorSig(s) : '') + '|' + (bgSky ? skySig(s) : '') + '|' + fixSig(opt.fix) : '';
     var small = key ? blurCache.get(key) : null;
     if (!small) {
       small = makeCanvas(sw, sh);
@@ -2421,10 +2544,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       g.drawImage(src, dx * fx, dy * fy, dw * fx, dh * fy);
       var r = Math.max(1, Math.min(200, Math.round(R / f)));
       var canBlur = !!(window.StackBlur && window.StackBlur.imageDataRGB);
-      if (bgLut || bgFix || styLut || (canBlur && R >= 1)) {
+      if (bgLut || bgFix || styLut || bgSky || (canBlur && R >= 1)) {
         var id = g.getImageData(0,0,sw,sh,{colorSpace:opt.space||'srgb'});
         if (bgFix) fixData(id.data, sw, sh, opt.fix, opt.space, true);
         if (styLut) applyLUT(id.data, styLut, 17);
+        var sky = bgSky ? skyOfPhoto(whole, s, opt, styLut) : null;
+        if (skyUsable(sky, s)) skyData(id.data, sw, sh, s.flt, sky, part);
         if (bgLut) applyLUT(id.data, bgLut, 17);
         if (canBlur && R >= 1) window.StackBlur.imageDataRGB(id, 0, 0, sw, sh, r);
         g.putImageData(id, 0, 0);
@@ -3001,6 +3126,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         previewCanvas.style.width = fit ? fit.w + 'px' : '';
         previewCanvas.style.height = fit ? fit.h + 'px' : '';
         if(tool)renderMask();
+        updateSkyNote();
       } catch (e) { console.error(e); }
     });
   }
@@ -3566,7 +3692,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var k = Math.min(1, PREV_LONG / Math.max(dd.w, dd.h));
       var c = scaledCopy(d.img, Math.max(1, Math.round(dd.w * k)), Math.max(1, Math.round(dd.h * k)), WORK_SPACE);
       dropImg(d);
-      var thumb = makeThumb(c, 180), scene=readScene(c);
+      var thumb = makeThumb(c, 180), scene=readScene(c), ev=sceneEv(exifRaw);
+      if(ev!==undefined)scene.ev=ev;
       return canvasToBlob(c, 'image/jpeg', 0.95).then(function (blob) {
         releaseCanvas(c);
         return {
@@ -3574,6 +3701,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           eqMM:Number(exifRaw.FocalLengthIn35mmFormat)||0,
           lensMM:Number(exifRaw.FocalLength)||0,
           rawModel: String(exifRaw.Model || '').trim(),
+          named: phoneByCode(String(exifRaw.Make || '').trim(), String(exifRaw.Model || '').trim()),
           hasExif: !!(exifRaw.FNumber || exifRaw.ExposureTime || exifRaw.ISO || exifRaw.Model),
           exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb, scene:scene, dzr: Number(exifRaw.DigitalZoomRatio) || 0,
           s: startSettings(false), meta: meta
@@ -3599,6 +3727,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if (old && old !== sampleCanvas && old !== prev) closeBitmap(old);
       clearBlurCache();
       clearPhotoCache();
+      skyView = null; skyMissing = false;
       setCompare(false);
       rebuildPanels();
       refreshFilterThumbs();
@@ -4036,6 +4165,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if (alias) {
         aliasBox.append(el('span', { text: '機型代號 ' + p.rawModel + ' 會顯示成「' + alias + '」' }),
           el('button', { type: 'button', class: 'linkbtn', onclick: function () { delete PREFS.aliases[p.rawModel]; saveSoon(); buildPhotoPanel(); updateReadout(); requestRender(); } }, '取消'));
+      } else if (!typed && phoneOf(p) && exifShown(p).model !== p.rawModel) {
+        aliasBox.append(el('span', { text: '機型代號 ' + p.rawModel + ' 自動顯示成「' + exifShown(p).model + '」' }));
       } else if (typed && typed !== p.rawModel) {
         aliasBox.append(el('button', { type: 'button', class: 'btn small', onclick: function () {
           PREFS.aliases[p.rawModel] = typed; p.ov.model = ''; saveSoon(); buildPhotoPanel(); updateReadout(); requestRender();
@@ -4071,15 +4202,44 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var info = el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '這張的參數' }), undoOv),
       fields, aliasBox,
-      el('p', { class: 'hint', text: '灰色字是照片裡讀到的資料，按欄位右邊的 × 就改回這個資料。機型是代號（例如小米、Sony 常見）時，填上名稱後可以設定以後自動換成這個名字。' }),
+      el('p', { class: 'hint', text: '灰色字是照片裡讀到的資料，按欄位右邊的 × 就改回這個資料。' + (PHONE ? '機型還是顯示代號時' : '機型是代號（例如小米、Sony 常見）時') + '，填上名稱後可以設定以後自動換成這個名字。' }),
       p.sample ? null : el('p', { class: 'hint keep', text: keepNote(p) })
     );
+    // Android app: the phone's own name, to correct if the app got it wrong, and to fill in where a photo has none.
+    var phone = null;
+    if (PHONE) {
+      if (!p.sample && !p.rawModel && !p.exif.make && !p.ov.make && !p.ov.model) {
+        aliasBox.append(el('button', { type: 'button', class: 'btn small', id: 'fillPhone', onclick: function () {
+          var mine = phoneShown();
+          p.ov.make = mine.make; p.ov.model = mine.model;
+          buildPhotoPanel(); updateReadout(); requestRender(); refreshVisibility();
+        } }, '填入這支手機的品牌和機型'));
+      }
+      phone = el('section', { class: 'card', id: 'phoneCard' },
+        el('div', { class: 'card-h' }, el('h2', { text: '這支手機' })),
+        el('div', { class: 'fields' }, [['brand', '品牌'], ['name', '機型']].map(function (t) {
+          var input = el('input', { type: 'text', id: 'ph-' + t[0], placeholder: PHONE[t[0]] || '—', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done' });
+          var clr = el('button', { type: 'button', class: 'clr', 'aria-label': '清除「' + t[1] + '」，改回偵測到的' }, '×');
+          input.value = PREFS.phone[t[0]];
+          clr.hidden = !input.value;
+          function store() {
+            PREFS.phone[t[0]] = input.value.trim(); clr.hidden = !input.value;
+            var now = exifShown(p);
+            ['make', 'model'].forEach(function (k) { var f = $('#ov-' + k); if (f) f.placeholder = now[k] || '—'; });
+            saveSoon(); updateReadout(); requestRender();
+          }
+          input.addEventListener('input', store);
+          clr.addEventListener('click', function () { input.value = ''; store(); });
+          return el('div', { class: 'field' }, el('label', { for: input.id, text: t[1] }), el('div', { class: 'inwrap' }, input, clr));
+        })),
+        el('p', { class: 'hint', text: '灰色字是自動偵測到的名稱，這支手機拍的照片會顯示成這樣。不對的話在這裡改，改過會記住。' }));
+    }
     var others = p.sample ? [] : photos.filter(function (x) { return !x.sample && x !== p; });
     var multi = others.length ? el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '多張照片' })),
       el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、文字、浮水印和畫框都會照這張，各自保留拍攝參數、放大修復、手震、眩光及反光選區。' }),
       el('div', { class: 'btnrow' }, el('button', { type: 'button', class: 'btn small', onclick: applyToOthers }, '把這張的調整套用到其他 ' + others.length + ' 張'))) : null;
-    panel.replaceChildren.apply(panel, [head, info, multi].filter(Boolean));
+    panel.replaceChildren.apply(panel, [head, info, phone, multi].filter(Boolean));
   }
   // Copies this photo's adjustments (and repair) to every other photo; undo gives each its own back.
   function applyToOthers() {
@@ -4088,7 +4248,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var others = photos.filter(function (x) { return !x.sample && x !== p; });
     if (!others.length) return;
     var snap = others.map(function (x) { return [x, x.s, x.fix]; });
-    others.forEach(function (x) { x.s = linkPrefs(clone(p.s)); copySharedFix(p, x); });
+    // Whether a wall may pass for sky is up to each photo.
+    others.forEach(function (x) { x.s = linkPrefs(clone(p.s)); x.s.flt.skyAny = false; copySharedFix(p, x); });
     toastUndo('已把這張的調整套用到其他 ' + others.length + ' 張', function () {
       snap.forEach(function (e) { e[0].s = e[1]; e[0].fix = e[2]; });
       var cp = currentPhoto();
@@ -4591,7 +4752,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // pxg 去眩光 %, pxk veil scale ×100. zrk/zrl, pxa/pxl and pxk are measured per photo and stay with it.
   var PX_KEYS = ['pxt','pxn','roi','zr', 'zrk', 'zrl', 'pxd', 'pxs', 'pxa', 'pxl', 'pxg', 'pxk'];
   var PX_GLARE = [[0.035, 0.081], [0.05, 0.156], [0.12, 0.417], [0.18, 0.346]];
-  // realesr-general-x4v3 at full denoise: on iPhone digital zoom (15x and up) it came closest to the optical 5x shot.
+  // realesr-general-x4v3 at full denoise: on iPhone digital zoom (11x to 25x) it came closest to the optical 5x shot.
   var ZR_URL = 'vendor/zoomsr-x4.bin?v=2';
   function zrOn(f) { return !!f && f.zr > 0 && f.zrk > 0; }
   function pxActive(f) { return !!f && (zrOn(f) || f.pxt > 0 || f.pxn > 0 || f.pxd > 0 || (f.pxs > 0 && f.pxl > 0) || (f.pxg > 0 && f.pxk > 0)); }
@@ -4818,7 +4979,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
     }
   }
-  // Shake on the preview: { theta (deg), aniso, L (px at this size) }.
+  // Shake on the preview: { theta (deg), aniso, L (px at this size), even }. even is how much of the picture agrees:
+  // the share of a 4 x 4 grid of tiles that show most of that length in that direction on their own.
   function pxShakeFind(Y, w, h) {
     var n = w * h, i, x, y;
     var B = pxGauss(Y, w, h, 2), H = new Float32Array(n);
@@ -4832,18 +4994,30 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         Exx += gx * gx; Eyy += gy * gy; Exy += gx * gy; cnt++;
       }
     }
-    if (!cnt) return { theta: 0, aniso: 1, L: 0 };
+    if (!cnt) return { theta: 0, aniso: 1, L: 0, even: 0 };
     Exx /= cnt; Eyy /= cnt; Exy /= cnt;
     var tr = Exx + Eyy, det = Exx * Eyy - Exy * Exy, disc = Math.sqrt(Math.max(tr * tr / 4 - det, 0));
     var l1 = tr / 2 + disc, l2 = tr / 2 - disc;
     var tmax = 0.5 * Math.atan2(2 * Exy, Exx - Eyy) * 180 / Math.PI, theta = ((tmax + 90) % 180 + 180) % 180;
     var aniso = l1 / Math.max(l2, 1e-12);
-    if (aniso < 1.12) return { theta: theta, aniso: aniso, L: 0 };
+    if (aniso < 1.12) return { theta: theta, aniso: aniso, L: 0, even: 0 };
     // Power along the shake vs across it, by frequency band, from 64-px windows.
     var N = 64, re = new Float64Array(N * N), im = new Float64Array(N * N), cr = new Float64Array(N), ci = new Float64Array(N);
     var han = new Float64Array(N), P = new Float64Array(N * N), stepX = Math.max(32, Math.floor((w - N) / 24)), stepY = Math.max(32, Math.floor((h - N) / 24));
     for (i = 0; i < N; i++) han[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
-    var used = 0, u, v;
+    var used = 0, u, v, b;
+    // Bins of the 0.05–0.17 cycles/px ring: band index, direction and place, so any angle can be scored cheaply.
+    var bands = [0.05, 0.08, 0.11, 0.14, 0.17], fc = [0.065, 0.095, 0.125, 0.155], bins = [], tiles = [];
+    for (v = 0; v < N; v++) {
+      var fy = (v < N / 2 ? v : v - N) / N;
+      for (u = 0; u < N; u++) {
+        var fx = (u < N / 2 ? u : u - N) / N, r = Math.sqrt(fx * fx + fy * fy);
+        if (r < bands[0] || r >= bands[4]) continue;
+        for (b = 0; b < 4; b++) if (r < bands[b + 1]) break;
+        bins.push([b, ((Math.atan2(fy, fx) * 180 / Math.PI) % 180 + 180) % 180, v * N + u]);
+      }
+    }
+    var win = new Float64Array(bins.length);
     for (var y0 = 0; y0 + N <= h; y0 += stepY) {
       for (var x0 = 0; x0 + N <= w; x0 += stepX) {
         var mean = 0, sq = 0;
@@ -4859,29 +5033,25 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         for (u = 0; u < N; u++) {
           for (v = 0; v < N; v++) { cr[v] = re[v * N + u]; ci[v] = im[v * N + u]; }
           pxFFT(cr, ci, N);
-          for (v = 0; v < N; v++) P[v * N + u] += cr[v] * cr[v] + ci[v] * ci[v];
+          for (v = 0; v < N; v++) { re[v * N + u] = cr[v] * cr[v] + ci[v] * ci[v]; P[v * N + u] += re[v * N + u]; }
         }
         used++;
+        // In its tile every window counts the same, however strong its contrast.
+        var sum = 0, tile = Math.min(3, Math.floor((y0 + 32) / h * 4)) * 4 + Math.min(3, Math.floor((x0 + 32) / w * 4));
+        tile = tiles[tile] || (tiles[tile] = { n: 0, p: new Float64Array(bins.length) });
+        for (i = 0; i < bins.length; i++) sum += win[i] = re[bins[i][2]];
+        for (i = 0; i < bins.length && sum > 0; i++) tile.p[i] += win[i] / sum;
+        tile.n++;
       }
     }
-    if (used < 6) return { theta: theta, aniso: aniso, L: 0 };
-    // Bins of the 0.05–0.17 cycles/px ring: band index and direction, so any angle can be scored cheaply.
-    var bands = [0.05, 0.08, 0.11, 0.14, 0.17], fc = [0.065, 0.095, 0.125, 0.155], bins = [], b;
-    for (v = 0; v < N; v++) {
-      var fy = (v < N / 2 ? v : v - N) / N;
-      for (u = 0; u < N; u++) {
-        var fx = (u < N / 2 ? u : u - N) / N, r = Math.sqrt(fx * fx + fy * fy);
-        if (r < bands[0] || r >= bands[4]) continue;
-        for (b = 0; b < 4; b++) if (r < bands[b + 1]) break;
-        bins.push([b, ((Math.atan2(fy, fx) * 180 / Math.PI) % 180 + 180) % 180, P[v * N + u]]);
-      }
-    }
+    if (used < 6) return { theta: theta, aniso: aniso, L: 0, even: 0 };
+    var ring = bins.map(function (q) { return P[q[2]]; });
     // Power along direction th over power across it, per band.
-    function ratiosAt(th) {
+    function ratiosAt(th, power) {
       var al = [0, 0, 0, 0], ac = [0, 0, 0, 0];
-      bins.forEach(function (q) {
+      bins.forEach(function (q, k) {
         var da = Math.abs(((q[1] - th) % 180 + 270) % 180 - 90);
-        if (da < 20) al[q[0]] += q[2]; else if (da > 70) ac[q[0]] += q[2];
+        if (da < 20) al[q[0]] += power[k]; else if (da > 70) ac[q[0]] += power[k];
       });
       return al.map(function (x, k) { return x / Math.max(ac[k], 1e-12); });
     }
@@ -4898,16 +5068,69 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
       return bestL;
     }
-    var rs0 = ratiosAt(theta), L0 = blurLen(rs0), slope = rs0[0] / ((rs0[2] + rs0[3]) / 2);
-    if (L0 < 1 || slope < 1.15) return { theta: theta, aniso: aniso, L: 0 };
+    var rs0 = ratiosAt(theta, ring), L0 = blurLen(rs0), slope = rs0[0] / ((rs0[2] + rs0[3]) / 2);
+    if (L0 < 1 || slope < 1.15) return { theta: theta, aniso: aniso, L: 0, even: 0 };
     // The weakest-detail direction leans toward the scene's own lines; look nearby for the strongest blur.
     var bestL = L0, bestT = theta;
     for (var dt = -24; dt <= 24; dt += 3) {
-      var th = ((theta + dt) % 180 + 180) % 180, Lt = blurLen(ratiosAt(th));
+      var th = ((theta + dt) % 180 + 180) % 180, Lt = blurLen(ratiosAt(th, ring));
       if (Lt > bestL) { bestL = Lt; bestT = th; }
     }
     if (bestL <= 1.1 * L0) { bestL = L0; bestT = theta; }
-    return { theta: bestT, aniso: aniso, L: bestL * 1.08 };
+    bestL *= 1.08;
+    var some = tiles.filter(function (q) { return q.n >= 6; });
+    var agree = some.filter(function (q) { return blurLen(ratiosAt(bestT, q.p)) >= 0.6 * bestL; });
+    return { theta: bestT, aniso: aniso, L: bestL, even: some.length < 6 ? 0 : agree.length / some.length };
+  }
+  // Width in px of the clean step edges (flat on both sides, so a line or a leaf does not count) whose brightness
+  // changes along theta and across it, both ±22°. Added to along and across.
+  function pxEdgeWidths(Y, w, h, theta, reach, along, across) {
+    var H = Math.max(6, Math.ceil(reach)), m = H + 2, n = w * h, GX = new Float32Array(n), GY = new Float32Array(n), M = new Float32Array(n);
+    var x, y, i, k, t = theta * Math.PI / 180, tx = Math.cos(t), ty = Math.sin(t), P = new Float32Array(2 * H + 1);
+    for (y = 1; y < h - 1; y++) {
+      for (x = 1; x < w - 1; x++) {
+        i = y * w + x;
+        GX[i] = (Y[i - w + 1] + 2 * Y[i + 1] + Y[i + w + 1] - Y[i - w - 1] - 2 * Y[i - 1] - Y[i + w - 1]) / 8;
+        GY[i] = (Y[i + w - 1] + 2 * Y[i + w] + Y[i + w + 1] - Y[i - w - 1] - 2 * Y[i - w] - Y[i - w + 1]) / 8;
+        M[i] = Math.sqrt(GX[i] * GX[i] + GY[i] * GY[i]);
+      }
+    }
+    for (y = m; y < h - m; y++) {
+      for (x = m; x < w - m; x++) {
+        i = y * w + x;
+        if (M[i] < 0.008) continue;
+        var cx = GX[i] / M[i], cy = GY[i] / M[i], dir = Math.abs(cx * tx + cy * ty), out = dir > 0.924 ? along : dir < 0.383 ? across : null;
+        if (!out) continue;
+        // The steepest point across the edge.
+        if (M[i] < M[Math.round(y + cy) * w + Math.round(x + cx)] || M[i] <= M[Math.round(y - cy) * w + Math.round(x - cx)]) continue;
+        var way = 0, steep = 0;
+        for (k = -H; k <= H; k++) {
+          var px = x + k * cx, py = y + k * cy, x0 = px | 0, y0 = py | 0, j = y0 * w + x0, u = px - x0, v = py - y0;
+          P[k + H] = (Y[j] * (1 - u) + Y[j + 1] * u) * (1 - v) + (Y[j + w] * (1 - u) + Y[j + w + 1] * u) * v;
+          if (k === -H) continue;
+          var step = Math.abs(P[k + H] - P[k + H - 1]);
+          way += step;
+          if (k >= -2 && k <= 3 && step > steep) steep = step;
+        }
+        var rise = Math.abs(P[0] + P[1] + P[2] - P[2 * H] - P[2 * H - 1] - P[2 * H - 2]) / 3;
+        if (rise >= 0.1 && way <= 1.35 * rise) out.push(rise / steep);
+      }
+    }
+  }
+  // pxShakeFind also answers to the scene's own lines (leaves, tiles, hair), but on sharp photos nearly always with
+  // less than SHAKE_MIN px. A longer one has to show in most of the picture, and is checked at original size: a shake
+  // of L px leaves no edge along it much narrower than L, and those edges are wider than the ones across it; the
+  // sharpest tenth of each tells. Where they are nearly as wide as L, fewer tiles have to agree (a turning shake).
+  var SHAKE_MIN = 3.6, SHAKE_HINT = 2.2;
+  function pxShakeReal(p, hit) {
+    if (!hit || hit.px < SHAKE_MIN || hit.even < 0.3) return Promise.resolve(false);
+    return photoCrops(p).then(function (crops) {
+      var L = hit.pxl / 1e5 * Math.max(p.w, p.h), along = [], across = [];
+      crops.list.forEach(function (Y) { pxEdgeWidths(Y, crops.n, crops.n, hit.pxa / 10, 1.25 * L + 2, along, across); });
+      function sharpest(v) { return v.length < 30 ? 0 : v.sort(function (a, b) { return a - b; })[Math.floor(0.1 * (v.length - 1))]; }
+      var edge = sharpest(along);
+      return edge >= Math.max((hit.even >= 0.65 ? 0.45 : 0.85) * L, 1.05 * sharpest(across));
+    });
   }
 
   /* 細節還原 */
@@ -5072,16 +5295,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     }
     return sum;
   }
-  // Keep only the two strongest patches. A single empty crop must not
-  // suppress the other measurement. A flat frame cannot suggest a scale.
-  var zoomMeasurements=new WeakMap();
-  function zrMeasure(p) {
-    if(zoomMeasurements.has(p))return zoomMeasurements.get(p);
+  // Up to nine 512 px crops of the original, as luminance: { n: side, list: [Float32Array] }. Kept for a few
+  // seconds, so the zoom estimate and the shake check decode the photo once.
+  var cropJob=null;
+  function photoCrops(p) {
+    if(cropJob && cropJob.p===p)return cropJob.job;
     var get=p.sample?Promise.resolve({img:sampleCanvas}):decodeBlob(p.file);
     var job=get.then(function(o){
-      var dd=dims(o.img), n=Math.min(512,dd.w,dd.h), c=makeCanvas(n,n), best=[];
+      var dd=dims(o.img), n=Math.min(512,dd.w,dd.h), c=makeCanvas(n,n), list=[];
       try{
-        if(n<32)return null;
+        if(n<32)return {n:n,list:list};
         var g=c.getContext('2d',{willReadFrequently:true});
         var nx=dd.w===n?1:3,ny=dd.h===n?1:3;
         for(var gy=0;gy<ny;gy++)for(var gx=0;gx<nx;gx++){
@@ -5089,14 +5312,31 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           g.drawImage(o.img,Math.round(gx*(dd.w-n)/2),Math.round(gy*(dd.h-n)/2),n,n,0,0,n,n);
           var data=g.getImageData(0,0,n,n).data,Y=new Float32Array(n*n);
           for(var i=0,q=0;i<Y.length;i++,q+=4)Y[i]=(.2126*data[q]+.7152*data[q+1]+.0722*data[q+2])/255;
-          var score=zoomStructure(Y,n);
-          if(score>0){
-            best.push({Y:Y,score:score});
-            best.sort(function(a,b){return b.score-a.score;});
-            if(best.length>2)best.pop();
-          }
+          list.push(Y);
         }
       }finally{releaseCanvas(c);if(o.url)dropImg(o);}
+      return {n:n,list:list};
+    });
+    cropJob={p:p,job:job};
+    function forget(){if(cropJob && cropJob.job===job)cropJob=null;}
+    job.then(function(){setTimeout(forget,5000);},forget);
+    return job;
+  }
+  // Keep only the two strongest patches. A single empty crop must not
+  // suppress the other measurement. A flat frame cannot suggest a scale.
+  var zoomMeasurements=new WeakMap();
+  function zrMeasure(p) {
+    if(zoomMeasurements.has(p))return zoomMeasurements.get(p);
+    var job=photoCrops(p).then(function(crops){
+      var n=crops.n, best=[];
+      crops.list.forEach(function(Y){
+        var score=zoomStructure(Y,n);
+        if(score>0){
+          best.push({Y:Y,score:score});
+          best.sort(function(a,b){return b.score-a.score;});
+          if(best.length>2)best.pop();
+        }
+      });
       var values=best.map(function(b){return zrSoftness(b.Y,n,n);}).filter(Boolean);
       return values.length?zoomEstimate(p,Math.min.apply(Math,values)):null;
     });
@@ -5567,8 +5807,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (what !== 'glare') {
       var n = pv.w * pv.h, Y = new Float32Array(n);
       for (var i = 0, p = 0; i < n; i++, p += 4) Y[i] = (0.2126 * pv.d[p] + 0.7152 * pv.d[p + 1] + 0.0722 * pv.d[p + 2]) / 255;
-      var s = pxShakeFind(Y, pv.w, pv.h), Lrel = s.L / Math.max(pv.w, pv.h);
-      res.shake = Lrel >= 0.00055 ? { pxa: Math.round(s.theta * 10), pxl: Math.round(Lrel * 1e5) } : null;
+      var s = pxShakeFind(Y, pv.w, pv.h);
+      res.shake = s.L >= SHAKE_HINT ? { pxa: Math.round(s.theta * 10), pxl: Math.round(s.L / Math.max(pv.w, pv.h) * 1e5), px: s.L, even: s.even } : null;
     }
     if (what !== 'shake') {
       var model=pxGlareModel(pv.d,pv.w,pv.h);
@@ -5620,21 +5860,25 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if(stale())return;
       var a=pxAnalyse('both'), z=await zrMeasure(p).catch(function(){return null;});
       if(!a||stale())return;
-      var wanted=!z||mode==='faithful'?0:mode==='strong'?80:naturalStrength(p,z);
+      if(!await pxShakeReal(p,a.shake).catch(function(){return false;}))a.shake=null;
+      if(stale())return;
+      // 極限望遠 on a photo that was not enlarged: at 80 % the AI bends fine print that was already right.
+      var soft=z?naturalStrength(p,z):0, eased=mode==='strong' && !!z && !soft;
+      var wanted=!z||mode==='faithful'?0:mode==='strong'?(soft?80:30):soft;
       var ai=wanted && await zrReady()?wanted:0;
-      return {a:a,z:z,ai:ai,wanted:wanted};
+      return {a:a,z:z,ai:ai,wanted:wanted,eased:eased};
     }).then(function(r){
       if(!r||stale())return;
       var a=r.a,z=r.z,ai=r.ai;
       if(!z&&!a.shake&&!a.glare){toast('細節不足，已保留目前調整');return;}
-      var parts=[ai?'AI 細節 '+ai+'%':r.wanted?'AI 無法使用，改用細節還原':'細節還原'];
+      var parts=[ai?(r.eased?'照片沒有放大過，AI 細節只用 ':'AI 細節 ')+ai+'%':r.wanted?'AI 無法使用，改用細節還原':'細節還原'];
       if(a.shake)parts.push('修正'+pxDirWord(a.shake.pxa/10)+'的手震');
       if(a.glare)parts.push('減輕燈光霧暈');
       commitFix(parts.join('、')+'，可以再微調',function(f){
         f.zrk=z?Math.round(z.k*10):0;f.zrl=z?z.L:0;f.zr=ai;f.pxt=0;f.roi=null;
         var iso=Number((p.exif.iso||'').replace(/[^0-9]/g,''));
         f.pxn=iso>=1000?60:iso>=400||p.scene&&p.scene.dark>.33?40:18;
-        f.pxd=ai?(mode==='strong'?0:Math.round(15-ai*.2)):(mode==='faithful'?25:32);
+        f.pxd=ai?Math.max(0,Math.round(15-ai*.2)):(mode==='faithful'?25:32);
         f.pxa=a.shake?a.shake.pxa:0;f.pxl=a.shake?a.shake.pxl:0;
         f.pxs=a.shake?(mode==='strong'?85:55):0;
         f.pxk=a.glare?a.glare.pxk:0;f.pxg=a.glare?100:0;
@@ -5690,7 +5934,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     input.addEventListener('change', function () {
       var p = currentPhoto(), f = fixOf(p);
       if (!p || +input.value === 0 || f[need]) return;
-      pxBusy(function () { return pxAnalyse(what); }).then(function (a) {
+      pxBusy(async function () {
+        var found = pxAnalyse(what);
+        if (found && found.shake) found.sure = await pxShakeReal(p, found.shake).catch(function () { return false; });
+        return found;
+      }).then(function (a) {
         if (!a || currentPhoto() !== p || fixOf(p)!==f) return;
         var hit = a[what];
         if (!hit) {
@@ -5701,8 +5949,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           toast(what === 'shake' ? '這張沒有偵測到明顯的手震' : '這張沒有明顯的燈光霧光');
           return;
         }
-        commitFix(what === 'shake' ? '偵測到' + pxDirWord(hit.pxa / 10) + '的手震，已修正' : '已去掉燈旁的霧光', function (nf) {
-          Object.keys(hit).forEach(function (k) { nf[k] = hit[k]; });
+        var way = what === 'shake' ? pxDirWord(hit.pxa / 10) : '';
+        commitFix(!way ? '已去掉燈旁的霧光' : a.sure ? '偵測到' + way + '的手震，已修正' : '看不出明顯手震，先照最接近的' + way + '修正，沒有變清楚就調回 0', function (nf) {
+          if (way) { nf.pxa = hit.pxa; nf.pxl = hit.pxl; } else nf.pxk = hit.pxk;
           nf[key] = +input.value;
         });
       });
@@ -5715,7 +5964,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       el('div',{class:'studio-group'},[['faithful','保真'],['natural','自然'],['strong','極限望遠'],['print','文字保真']].map(function(pair){
         return el('button',{type:'button',class:'btn small'+(pair[0]==='natural'?' primary':''),'data-repair':pair[0],disabled:pair[0]==='strong'&&!gpu,onclick:function(){runPxAuto(pair[0]);}},pair[1]);
       })),
-      el('p',{class:'hint',text:'自然依鏡頭與模糊程度調整 AI 用量，極限望遠使用 80%。保真與文字保真不啟用 AI。拍招牌或文件時，建議先試文字保真。'}),
+      el('p',{class:'hint',text:'自然依鏡頭與模糊程度調整 AI 用量。極限望遠使用 80%，照片沒有放大過時降為 30%。保真與文字保真不啟用 AI。拍招牌或文件時，建議先試文字保真。'}),
       el('div',{id:'zoomActions'},el('button',{type:'button',id:'inspectStart',class:'btn small',onclick:function(){setTool('inspect');}},'點選主體看原尺寸'),
         f.roi?el('button',{type:'button',class:'btn small',onclick:function(){commitFix('已恢復全圖 AI',function(v){v.roi=null;});}},'恢復全圖 AI'):null),
       el('p', { class: 'hint', id: 'pxNote', text: note, hidden:!note }),
@@ -5934,7 +6183,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     panel.replaceChildren(
       card('攝影風格', [
         groups,
-        el('p', { class: 'hint', text: '模擬 iPhone 攝影風格。膚色底調主要改變皮膚的底色，氛圍風格會調整整張照片並盡量保住膚色。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，可以一起用。' }),
+        el('p', { class: 'hint', text: (IS_ANDROID ? '' : '模擬 iPhone 攝影風格。') + '膚色底調主要改變皮膚的底色，氛圍風格會調整整張照片並盡量保住膚色。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，可以一起用。' }),
         switchRow('sty.bg', '模糊背景也套用風格')
       ]),
       card('調色盤', [
@@ -6003,6 +6252,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     input.addEventListener('input', paint); paint();
     return row;
   }
+  // After each preview: 天空與地景 is on, but nothing in this photo looks like sky, so nothing was adjusted.
+  var skyMissing = false, skyToldId = null;
+  function updateSkyNote() {
+    if (rawView) return;
+    var p = currentPhoto(), none = skyOn(S) && !skyUsable(skyView, S);
+    if (none === skyMissing) return;
+    skyMissing = none;
+    refreshVisibility();
+    if (none && p && skyToldId !== p.id) { skyToldId = p.id; toast('這張照片找不到像天空的區域，所以沒有調整'); }
+  }
   // Held down, the sky that 天空與地景 found is shown in cyan over the photo.
   function skyHoldButton() {
     var b = el('button', { type: 'button', class: 'btn small hold' }, '按住看天空範圍');
@@ -6018,7 +6277,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var overlay = $('#zoneMask');
     if (!on) { overlay.hidden = true; if (tool) renderMask(); return; }
     if (!skyOn(S) || !currentPrev) { toast('先選一個天空效果或拉一個滑桿'); return; }
-    if (!skyView) { toast('這張照片找不到明顯的天空'); return; }
+    if (!skyUsable(skyView, S)) { toast('這張照片找不到像天空的區域'); return; }
     var r = previewCanvas.getBoundingClientRect(), origin = stageInner.getBoundingClientRect();
     var sd = dims(currentPrev), L = frameLayout(sd.w, sd.h, S), P = L.photo, m = skyView;
     var W = r.width * P.w / L.W, H = r.height * P.h / L.H;
@@ -6035,7 +6294,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     thumbTiles = [];
     var groups = el('div', { class: 'fgroups', 'data-path': 'flt.preset' }, PRESET_GROUPS.map(function (grp) {
       return el('div', { class: 'fgroup' },
-        el('div', { class: 'fgroup-h', text: grp[0] }),
+        el('div', { class: 'fgroup-h', text: IS_ANDROID ? grp[0].replace('・iPhone 調校', '') : grp[0] }),
         el('div', { class: 'ftiles' }, grp[1].map(function (id) {
           var cv = el('canvas', { width: String(TILE), height: String(TILE), 'aria-hidden': 'true' });
           thumbTiles.push([id, cv]);
@@ -6073,13 +6332,15 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           return el('button', { type: 'button', class: 'btn small', 'data-sky': g[0], onclick: function () { applyLook('sky', g[1], '已套用' + g[0] + '，可再微調'); } }, g[0]);
         })),
         el('div', { class: 'btnrow' }, skyHoldButton()),
+        showIf(el('p', { class: 'hint', id: 'skyNone', text: '這張照片找不到像天空的區域，所以沒有調整。' }), function () { return skyMissing; }),
+        showIf(switchRow('flt.skyAny', '不像天空也照樣調整'), function () { return !!S.flt.skyAny || skyMissing && !!skyView; }),
         rangeRow('flt.skyEv', '天空曝光', -100, 50, 1, evText),
         rangeRow('flt.skyCon', '雲層層次', 0, 100, 1, String),
         rangeRow('flt.skySat', '天空飽和', -50, 60, 1, signed),
         rangeRow('flt.skyTemp', '天空色溫', -50, 50, 1, signed),
         rangeRow('flt.landEv', '地景曝光', -60, 60, 1, evText),
         rangeRow('flt.landWarm', '地景暖光', 0, 100, 1, String),
-        el('p', { class: 'hint', text: '自動找出天空：明亮或偏藍、平滑、連到照片上緣的區域，邊緣跟著山稜和屋頂。天空不明顯或被大面積擋住時效果會變弱，可以按住上面的按鈕看範圍。' })
+        el('p', { class: 'hint', text: '自動找出天空：連到照片上緣、平滑，而且顏色或亮度像天空的區域，邊緣跟著山稜和屋頂。牆面和天花板不算。天空不明顯或被大面積擋住時效果會變弱，可以按住上面的按鈕看範圍。' })
       ], 'flt.sky'),
       card('質感', [
         rangeRow('flt.grain', '顆粒', 0, 100, 1, String),
