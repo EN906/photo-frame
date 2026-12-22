@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: ios26-iphone, os: macos-15, xcode: '26.3', runtime: iOS-26-1, device: 'iPhone 17 Pro' }
-          - { name: ios27-iphone, os: xcode-27, xcode: '27.2', runtime: iOS-27-2, device: 'iPhone 18 Pro' }
+          - { name: ios26-iphone, os: macos-26-intel, arch: x86_64, xcode: '26.6', runtime: iOS-26-5, device: 'iPhone 17 Pro' }
+          - { name: ios27-iphone, os: xcode-27, arch: arm64, xcode: '27.2', runtime: iOS-27-2, device: 'iPhone 18 Pro' }
     name: test-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -30,7 +30,7 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 2>&1 | tee build.log | grep -E "error|warning: |BUILD|SUCCEEDED|FAILED" | head -100
+          xcodebuild build-for-testing -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=${{ matrix.arch }} 2>&1 | tee build.log | grep -E "error|warning: |BUILD|SUCCEEDED|FAILED" | head -100
       - name: Simulator
         run: |
           cat > pick.py <<'PY'
