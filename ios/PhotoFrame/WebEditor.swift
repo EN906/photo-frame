@@ -1,0 +1,117 @@
+import SwiftUI
+import WebKit
+
+/// The editor page and the messages between it and the app.
+/// The page is the one on the website (index.html in this repo); in the app it leaves its bars, the photo picker,
+/// saving and sharing to the code here.
+@MainActor
+final class WebEditor: NSObject {
+    let view: WKWebView
+    weak var model: EditorModel?
+    private let tap = UISelectionFeedbackGenerator()
+
+    override init() {
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(PageServer(), forURLScheme: PageServer.scheme)
+        // The page picks its colour handling by what it runs in, so it has to see the same engine as in Safari.
+        configuration.applicationNameForUserAgent = "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1"
+        configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        view = WKWebView(frame: UIScreen.main.bounds, configuration: configuration)
+        super.init()
+        view.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "pframe")
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.allowsLinkPreview = false
+        view.isOpaque = false
+        view.backgroundColor = UIColor(named: "Stage")
+        view.underPageBackgroundColor = UIColor(named: "Stage")
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.keyboardDismissMode = .interactive
+        #if DEBUG
+        view.isInspectable = true
+        #endif
+        view.load(URLRequest(url: PageServer.page))
+    }
+
+    func call(_ script: String, _ arguments: [String: Any] = [:]) {
+        view.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .page) { result in
+            if case .failure(let error) = result { print("page:", script, error) }
+        }
+    }
+
+    func add(_ photos: [IncomingPhoto]) {
+        call("window.pframe.add(items)", ["items": photos.map(\.message)])
+    }
+
+    func restore(_ session: [String: Any]) {
+        call("window.pframe.restore(session)", ["session": session])
+    }
+}
+
+extension WebEditor: WKScriptMessageHandlerWithReply {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard message.frameInfo.isMainFrame, let model,
+              let body = message.body as? [String: Any], let kind = body["t"] as? String
+        else { return (nil, nil) }
+        func int(_ key: String) -> Int { (body[key] as? NSNumber)?.intValue ?? 0 }
+        func text(_ key: String) -> String { body[key] as? String ?? "" }
+
+        switch kind {
+        case "ready":
+            model.pageIsReady()
+        case "state":
+            model.update(tab: text("tab"), count: int("count"), room: int("room"), files: body["files"] as? [String])
+        case "keep":
+            Session.save(text("json"))
+        case "tap":
+            tap.selectionChanged()
+        case "pick":
+            let photos = text("kind") == "photos"
+            let chosen = await model.pick(photos: photos, max: int("max"))
+            return photos ? (chosen.map(\.message), nil) : (chosen.first?.message, nil)
+        case "export":
+            model.exportBegan(int("n"))
+        case "progress":
+            model.job?.current = int("i")
+            model.job?.note = ""
+        case "note":
+            model.job?.note = text("text")
+        case "result":
+            model.exportFinished(text("id"), name: text("name"), width: int("w"), height: int("h"), bytes: int("bytes"), kept: body["kept"] as? [String] ?? [])
+        case "failed":
+            model.job?.failed += 1
+        case "done":
+            model.job?.isFinished = true
+        default:
+            break
+        }
+        return (nil, nil)
+    }
+}
+
+extension WebEditor: WKNavigationDelegate, WKUIDelegate {
+    /// Only the app's own pages open here. Web links go to Safari.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        if url.scheme == PageServer.scheme || url.scheme == "about" { return .allow }
+        if action.navigationType == .linkActivated { await UIApplication.shared.open(url) }
+        return .cancel
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
+        return nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        model?.pageWentAway()
+        webView.load(URLRequest(url: PageServer.page))
+    }
+}
+
+struct WebEditorView: UIViewRepresentable {
+    let editor: WebEditor
+
+    func makeUIView(context: Context) -> WKWebView { editor.view }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+}

@@ -32,7 +32,7 @@ pre{margin:0;padding:0 16px 16px;white-space:pre-wrap;overflow-wrap:anywhere;fon
 </style>
 <script>
 // Shown over the app instead of as its own page: no link back, and Esc closes it.
-if (window.top !== window) {
+if (window.top !== window || location.search === '?app') {
   document.documentElement.className = 'embed';
   addEventListener('keydown', function (e) {
     if (e.key === 'Escape') try { parent.document.getElementById('docClose').click(); } catch (err) { /* not inside the app */ }

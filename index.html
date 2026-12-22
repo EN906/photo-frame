@@ -271,6 +271,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 #resProgress{white-space:normal}
 #panel-fix .card{scroll-margin-top:49vh}
 @media(max-width:530px){.stage-inner{height:min(39svh,410px)}.tabs{gap:0;padding:2px}.tab{min-height:42px}.top p{font-size:.8rem}.readout:empty{display:none}.row{gap:6px;grid-template-columns:6.4em minmax(0,1fr) 3.55em}.row.wide{grid-template-columns:6.4em minmax(0,1fr)}.card{padding:12px}.actions .btn{padding-inline:11px}}
+/* iOS app (ios/): the app's own bars take the place of the title, tabs and action bar */
+.in-app body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.in-app input[type=text]{-webkit-user-select:text;user-select:text}
+.in-app .app{padding-block:0 calc(18px + env(safe-area-inset-bottom,0px));gap:12px;grid-template-areas:"stage" "top" "strip" "panel"}
+.in-app .top>div:first-child,.in-app .tabs,.in-app .actions{display:none}
+.in-app .readout{display:block;flex:1 1 100%;text-align:center}
+.in-app .toast{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+@media (min-width:920px){.in-app .app{padding-top:14px;grid-template-areas:"stage top" "stage strip" "stage panel";grid-template-rows:auto auto 1fr}}
 @media(max-width:370px){.tab{font-size:11px}.studio-group .btn{font-size:12px}.actions .btn{font-size:14px;padding-inline:6px}}
 </style>
 </head>
@@ -590,6 +598,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function pad(n) { return String(n).padStart(2, '0'); }
   function trimNum(v, d) { return String(+Number(v).toFixed(d)); }
   function nextFrame() { return new Promise(function (r) { requestAnimationFrame(function () { r(); }); }); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function pct(v) { return (+v).toFixed(1) + '%'; }
   function uniq(a) { return a.filter(function (v, i) { return a.indexOf(v) === i; }); }
   var SVGNS = 'http://www.w3.org/2000/svg';
@@ -647,6 +656,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   var IS_WEBKIT = /AppleWebKit/.test(UA) && !/Chrome\/|Chromium|Edg\/|Android/.test(UA);
   var IS_ANDROID = /Android/.test(UA);
   var WORK_SPACE = P3_OK && IS_WEBKIT ? 'display-p3' : 'srgb';
+  // The iOS app (ios/ in this repo) shows this page between its own bars and picks, saves and shares the photos.
+  // On the website APP is null and none of its parts run.
+  var APP = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pframe) || null;
+  if (APP) document.documentElement.classList.add('in-app');
+  function tell(msg) {
+    return APP ? Promise.resolve(APP.postMessage(msg)).catch(function (e) { console.warn('app', msg.t, e); return null; }) : Promise.resolve(null);
+  }
   function outSpace() {
     var v = PREFS.out.space;
     if (!P3_OK || v === 'srgb') return 'srgb';
@@ -3099,6 +3115,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   /* ---------- preview rendering ---------- */
   var rq = false, gen = 0, compareOrig = false, rawView = false;
   function requestRender() {
+    appKeep();
     if (rq) return;
     rq = true;
     requestAnimationFrame(function () { rq = false; renderPreview(); });
@@ -3657,13 +3674,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function keepNote(p) {
     if(!p)return '';
     var m = p.meta, o = PREFS.out, png = o.format === 'png', list = keepList(p, png), notes = [];
-    if(m&&m.heif&&!m.exif)return '這張是 HEIC，無可用拍攝資訊，網頁版會輸出 SDR。';
+    if(m&&m.heif&&!m.exif)return '這張是 HEIC，沒有可用的拍攝資訊，會輸出 SDR。';
     if (!m || (!m.exif && !m.gainmaps.length)) return '這張沒有拍攝資訊或 HDR 可以存進輸出的檔案。';
     var s = list.length ? '輸出的檔案會帶上：' + list.join('、') + '。' : '輸出的檔案不會帶拍攝資訊（在「輸出」裡關掉了）。';
     if (o.exif && o.gps && m.exif && !m.gps) notes.push(IS_ANDROID
       ? '這張沒有位置。Android 挑照片時，系統通常會先把位置拿掉，所以這裡帶不出位置。'
       : '這張沒有位置。如果原照片有地點，重新挑一次這張，挑的時候點畫面上的「選項」，確認「位置」是打開的。');
-    if (o.hdr && !m.gainmaps.length) notes.push(m.heif ? '這張是 HEIC 檔，裡面的 HDR 在網頁裡讀不出來。' : '這張沒有 HDR 資訊。');
+    if (o.hdr && !m.gainmaps.length) notes.push(m.heif ? '這張是 HEIC 檔，裡面的 HDR 讀不出來。' : '這張沒有 HDR 資訊。');
     if(o.hdr&&!png&&m.gainmaps.length&&!hdrAllowed(p))notes.push('修圖後會輸出 SDR，避免舊的 HDR 增益圖改變亮度。');
     if (o.hdr && png && m.gainmaps.length) notes.push('PNG 存不了 HDR，要保留請用 JPG。');
     return s + notes.join('');
@@ -3744,11 +3761,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       requestRender();
     }).catch(function (e) { console.error(e); toast('這張照片的預覽開不起來'); });
   }
+  function photoRoom() { return MAX_PHOTOS - photos.filter(function (p) { return !p.sample; }).length; }
   function addFiles(files) {
     files = Array.prototype.slice.call(files || []);
     if (!files.length) return Promise.resolve();
-    var real = photos.filter(function (p) { return !p.sample; }).length;
-    var room = MAX_PHOTOS - real;
+    var room = photoRoom();
     if (files.length > room) { toast('一次最多 ' + MAX_PHOTOS + ' 張，多的先略過'); files = files.slice(0, Math.max(0, room)); }
     if (!files.length) return Promise.resolve();
     var firstDone = false, failed = 0;
@@ -3767,31 +3784,39 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     return chain.then(function () {
       hideBusy();
       updateActions();
-      if (failed) toast(failed + ' 張照片開不起來，可能是這個瀏覽器不支援它的格式');
+      if (failed) toast(failed + ' 張照片開不起來，可能是' + (APP ? '不支援的格式' : '這個瀏覽器不支援它的格式'));
     });
   }
-  // Photos handed over by another app: the Android app's share sheet, 編輯 and camera hand-off.
-  // items: [{ url, name, type, time }], fetched one at a time, then added like picked photos.
+  // One picture handed over by the app this page runs in: { url, name, type, time }.
+  function fetchHanded(it, i) {
+    return fetch(it.url).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    }).then(function (b) {
+      return new File([b], it.name || ('photo-' + ((i || 0) + 1) + '.jpg'), { type: it.type || b.type || 'image/jpeg', lastModified: +it.time || Date.now() });
+    });
+  }
+  // Photos handed over by another app (share sheets, 編輯, the camera hand-off) or picked in the iOS app,
+  // fetched one at a time, then added like picked photos.
+  var handed = new WeakMap(); // file -> the address the app served it at
+  var taking = 0;
   function addIncoming(items) {
     items = Array.prototype.slice.call(items || []).filter(function (it) { return it && it.url; });
     if (!items.length) return Promise.resolve();
     var files = [], missing = 0, chain = Promise.resolve();
+    taking++;
     items.forEach(function (it, i) {
       chain = chain.then(function () {
         showBusy('接收 ' + (i + 1) + ' / ' + items.length);
-        return fetch(it.url).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.blob();
-        }).then(function (b) {
-          files.push(new File([b], it.name || ('photo-' + (i + 1) + '.jpg'), { type: it.type || b.type || 'image/jpeg', lastModified: +it.time || Date.now() }));
-        }).catch(function (e) { console.warn('incoming photo', e); missing++; });
+        return fetchHanded(it, i).then(function (f) { handed.set(f, it.url); files.push(f); })
+          .catch(function (e) { console.warn('incoming photo', e); missing++; });
       });
     });
     return chain.then(function () {
       hideBusy();
       if (missing) toast(missing + ' 張照片沒收到，可以改用「選照片」加入');
       return addFiles(files);
-    });
+    }).finally(function () { taking--; appState(); });
   }
   // Installed web app: photos shared from other apps come in through the share target. sw.js keeps them in
   // the SHARE_BOX cache and opens ./?shared=<id>; they are read from there once and removed.
@@ -3862,7 +3887,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         if(zrOn(fix)){
           var r=outputRect(src,s,long);
           var plane=await detailPlane(src,r.w,r.h,repairScale(fix,r.w,r.h),cancelled,function(i,n){
-            if(task && sheetOpen)$('#resProgress').textContent=task+' · AI 分塊 '+i+' / '+n;
+            if(task && sheetOpen)exportNote(task,'AI 分塊 '+i+' / '+n);
           },fix.roi);
           fix=Object.assign({},fix,{_sr:plane,_srK:repairScale(fix,r.w,r.h)});
         }
@@ -4142,7 +4167,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       input.value = '';
       if (f) onFile(f);
     });
-    var btn = el('button', { type: 'button', class: 'btn small', onclick: function () { input.click(); } }, label);
+    var btn = el('button', { type: 'button', class: 'btn small', onclick: function () {
+      if (!APP) { input.click(); return; }
+      tell({ t: 'pick', kind: 'image' }).then(function (it) { return it ? fetchHanded(it).then(onFile) : null; }).catch(function (e) { console.warn(e); toast('這張圖沒收到，再選一次試試'); });
+    } }, label);
     return [btn, input];
   }
 
@@ -4157,7 +4185,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         el('h2', { text: p.sample ? '範例照片' : (p.name || '這張照片') }),
         p.sample ? null : el('button', { type: 'button', class: 'btn small', onclick: function () { removePhoto(p.id); } }, '移除這張')),
       el('p', { class: 'hint', text: p.sample
-        ? '這是畫出來的範例。按下方「選擇照片」從相簿挑原始照片，可以一次選多張。每張照片的調整是分開的，加進來時都是原圖、沒有畫框。'
+        ? '這是畫出來的範例。按「選擇照片」從相簿挑原始照片，可以一次選多張。每張照片的調整是分開的，加進來時都是原圖、沒有畫框。'
         : (p.hasExif
           ? '已讀到拍攝參數。下面欄位留空就用照片裡的資料，填了只改這一張。'
           : '這張沒讀到拍攝參數。截圖，或經過 LINE、IG、Messenger 傳過的照片常被拿掉，可以在下面手動填。') })
@@ -5975,7 +6003,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       el('div',{id:'zoomActions'},el('button',{type:'button',id:'inspectStart',class:'btn small',onclick:function(){setTool('inspect');}},'點選主體看原尺寸'),
         f.roi?el('button',{type:'button',class:'btn small',onclick:function(){commitFix('已恢復全圖 AI',function(v){v.roi=null;});}},'恢復全圖 AI'):null),
       el('p', { class: 'hint', id: 'pxNote', text: note, hidden:!note }),
-      gpu ? zrRow() : el('p', { class: 'hint', text: '這個瀏覽器不能用放大修復（需要 WebGL 2），仍可使用下方的修復工具。' }),
+      gpu ? zrRow() : el('p', { class: 'hint', text: (APP ? '這台裝置' : '這個瀏覽器') + '不能用放大修復（需要 WebGL 2），仍可使用下方的修復工具。' }),
       gpu && f.zrk ? zrkRow() : null,
       fixRow('pxt','筆畫保護',0,100,String),
       fixRow('pxn','色噪抑制',0,100,String),
@@ -6643,14 +6671,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         showIf(switchRow('out.gps', '寫入位置'), function () { return !!PREFS.out.exif; }),
         switchRow('out.hdr', '保留相容的 JPG HDR'),
         showIf(switchRow('out.editedHDR','修圖後仍沿用原 HDR 增益圖'),function(){return PREFS.out.hdr&&PREFS.out.format==='jpg';}),
-        el('p',{class:'hint',id:'hdrNotice',text:'有調色、修復或浮水印時預設使用 SDR。強制沿用 HDR 可能引起亮度偏差。HEIC 的 HDR 增益圖目前無法讀取。'}),
+        el('p',{class:'hint',id:'hdrNotice',text:'有調色、修復或浮水印時預設使用 SDR。強制沿用 HDR 可能引起亮度偏差。'+(APP?'':'HEIC 的 HDR 增益圖目前無法讀取。')}),
         el('p',{class:'hint',id:'actualMeta',text:keepNote(currentPhoto())}),
         el('p', { class: 'hint', text: IS_ANDROID
           ? '照片本來有的才會寫入。Android 挑照片時，系統通常會先把位置拿掉，所以多半帶不出位置。HDR 只能存在 JPG 裡。每張照片帶得出什麼，「照片」裡會寫。'
           : '照片本來有的才會寫入，存進相簿後會照拍攝時間排。挑照片畫面上的「選項」可以拿掉位置，要帶位置就讓「位置」保持打開。HDR 只能存在 JPG 裡，iPhone 照片的 HDR 也要拍攝資訊一起寫入才有效。每張照片帶得出什麼，「照片」裡會寫。' })
       ]),
       card('設定', [
-        el('p', { class: 'hint', text: '每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。輸出設定、機型名稱，還有上傳的 Logo 和浮水印圖片會記在這支手機的這個 App 裡，下次打開還在。' + (IS_ANDROID ? '' : '自動色彩在 iPhone 上會保留 P3 廣色域。') + '照片只在手機上處理，不會上傳到任何地方。' }),
+        el('p', { class: 'hint', text: '每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。輸出設定、機型名稱，還有上傳的 Logo 和浮水印圖片會記在這台裝置的這個 App 裡，下次打開還在。' + (IS_ANDROID ? '' : '自動色彩在 iPhone 上會保留 P3 廣色域。') + '照片只在裝置上處理，不會上傳到任何地方。' }),
         IS_ANDROID && !window.PFAndroid ? el('p', { class: 'hint' }, 'Android 手機也可以裝 App 版，存到相簿和分享比較方便：',
           el('a', { href: 'https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk', target: '_blank', rel: 'noopener' }, '下載 APK（約 3 MB）'), '。下載後打開檔案，允許安裝就好。') : null,
         el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。下面的按鈕把這張的風格、濾鏡、修復、文字、浮水印和畫框一次還原。按錯了，馬上按提示裡的「復原」。' }),
@@ -6680,14 +6708,57 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (!e || !p) return;
     if($('#actualMeta'))$('#actualMeta').textContent=keepNote(p);
     var O = outSize(frameLayout(p.w, p.h, S), outLong(p));
-    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（照片太大，已縮到瀏覽器能處理的上限）'
+    e.textContent = '這張輸出約 ' + O.w + ' × ' + O.h + ' 像素' + (O.capped ? '（照片太大，已縮到能處理的上限）'
       : nativeOut(p) ? (frameStyle(S) === 'none' ? '（沒有畫框，跟原圖一樣大）' : '（照片保持原圖的 ' + p.w + ' × ' + p.h + '）') : '') + '。';
   }
 
   /* ---------- chrome ---------- */
   var TABS = ['photo', 'fix', 'style', 'filter', 'text', 'wm', 'layout', 'out'];
+  // iOS app: what its bars show. Sent once per turn, however many parts of the page changed.
+  var appTimer = 0;
+  function appState() {
+    if (!APP || appTimer) return;
+    appTimer = setTimeout(function () {
+      appTimer = 0;
+      var real = photos.filter(function (p) { return !p.sample; });
+      tell({ t: 'state', tab: activeTab, count: real.length, room: photoRoom(),
+        files: taking ? null : real.map(function (p) { return handed.get(p.file) || ''; }).filter(Boolean) });
+    }, 0);
+  }
+  // iOS app: which photos are open and what was done to them, so the app can put it all back after iOS has closed
+  // the page to free memory, or when the app is opened again.
+  var keepTimer = 0, hadPhotos = false;
+  function appKeep() {
+    if (!APP) return;
+    clearTimeout(keepTimer);
+    keepTimer = setTimeout(function () {
+      var real = photos.filter(function (p) { return !p.sample && handed.has(p.file); });
+      if (!real.length && !hadPhotos) return;
+      hadPhotos = true;
+      tell({ t: 'keep', json: JSON.stringify({ current: Math.max(0, real.indexOf(currentPhoto())), photos: real.map(function (p) {
+        return { url: handed.get(p.file), name: p.name, type: p.file.type, s: p.s, ov: p.ov, fix: p.fix || null };
+      }) }) });
+    }, 700);
+  }
+  function restoreSession(session) {
+    var kept = (session && session.photos) || [];
+    return addIncoming(kept).then(function () {
+      kept.forEach(function (it) {
+        photos.forEach(function (p) {
+          if (p.sample || handed.get(p.file) !== it.url) return;
+          if (isObj(it.s)) p.s = linkPrefs(merge(clone(DEFAULTS), it.s));
+          if (isObj(it.ov)) p.ov = it.ov;
+          p.fix = isObj(it.fix) ? Object.assign({}, FIX_DEF, it.fix) : null;
+        });
+      });
+      var it = kept[session.current] || kept[0], back = photos.filter(function (p) { return !p.sample && it && handed.get(p.file) === it.url; })[0] || currentPhoto();
+      return back ? setCurrent(back.id) : null;
+    });
+  }
+  var activeTab = '';
   function selectTab(name) {
     if (TABS.indexOf(name) < 0) name = 'text';
+    activeTab = name;
     if (name !== 'fix') {setWbPick(null);setTool('');setCompare(false);}
     if(name==='photo') buildPhotoPanel();
     if (name === 'style') setTimeout(refreshStyleThumbs, 0);
@@ -6702,6 +6773,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     });
     lsSet(LS.tab, name);
     if (name === 'out') {buildOutPanel();refreshVisibility();updateSizeHint();}
+    appState();
   }
   function renderStrip() {
     var strip = $('#strip');
@@ -6733,6 +6805,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     all.textContent = '全部 ' + real.length + ' 張';
     var cp = currentPhoto();
     $('#sampleBadge').hidden = !(cp && cp.sample);
+    appState();
   }
   var toastTimer = 0;
   function toast(msg) {
@@ -6753,7 +6826,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function showBusy(msg) { $('#busyText').textContent = msg; $('#busy').hidden = false; }
   function hideBusy() { $('#busy').hidden = true; }
-  function pickFiles() { $('#fileInput').click(); }
+  function pickFiles() {
+    if (!APP) { $('#fileInput').click(); return; }
+    tell({ t: 'pick', kind: 'photos', max: photoRoom() }).then(function (items) { return addIncoming(items); });
+  }
 
   function openDoc(file, title) {
     $('#docTitle').textContent = title;
@@ -6838,6 +6914,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     document.body.appendChild(a); a.click(); a.remove();
   }
   function exportList(list) {
+    if (APP) return appExport(list);
     if (!list.length || exporting) return;
     exporting = true;stopZoomPreview();clearPhotoCache();clearBlurCache();pxCache={key:'',data:null};
     openSheet(list.length);
@@ -6869,6 +6946,42 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if (!sheetOpen) {requestRender();return;}
       $('#resProgress').textContent = failures ? '完成 '+results.length+' 張，失敗 '+failures+' 張。可關閉 AI 或縮小尺寸後重試。' : results.length > 1 ? '完成，共 ' + results.length + ' 張。' : '';
       refreshSheetButtons();
+    });
+  }
+
+  function exportNote(task, text) {
+    if (APP) tell({ t: 'note', text: text });
+    else $('#resProgress').textContent = task + ' · ' + text;
+  }
+  // iOS app: every finished file goes to the app, which shows, saves and shares them on its own result screen.
+  // sheetOpen stays true while the app still wants the files, so 取消 also stops the AI between tiles.
+  function appExport(list) {
+    if (!list.length || exporting) return;
+    exporting = true; sheetOpen = true;
+    stopZoomPreview(); clearPhotoCache(); clearBlurCache(); pxCache = { key: '', data: null };
+    var n = list.length, chain = tell({ t: 'export', n: n });
+    list.forEach(function (p, i) {
+      chain = chain.then(function () {
+        if (!sheetOpen) return null;
+        tell({ t: 'progress', i: i });
+        return pause(40).then(function () { return exportPhoto(p, (i + 1) + ' / ' + n); }).then(function (r) {
+          if (!sheetOpen) return null;
+          var id = i + '-' + p.id;
+          return r.blob.arrayBuffer().then(function (ab) { return fetch('out/' + id, { method: 'POST', body: ab }); }).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return tell({ t: 'result', id: id, name: r.name, type: r.blob.type || 'image/jpeg', w: r.size.w, h: r.size.h, bytes: r.blob.size, kept: r.kept || [] });
+          });
+        }).catch(function (e) {
+          if (!sheetOpen || (e && e.name === 'AbortError')) return;
+          console.error(e);
+          tell({ t: 'failed', i: i, name: p.name || '' });
+        });
+      });
+    });
+    return chain.then(function () {
+      exporting = false; sheetOpen = false;
+      tell({ t: 'done' });
+      requestRender();
     });
   }
 
@@ -6922,6 +7035,32 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     window.addEventListener('resize', requestRender);
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', requestRender);
   }
+  // iOS app: the app calls these from its own buttons.
+  function wireApp() {
+    var vp = document.querySelector('meta[name=viewport]');
+    if (vp) vp.content += ',maximum-scale=1,user-scalable=no';
+    window.pframe = {
+      add: function (items) { return addIncoming(items); },
+      restore: restoreSession,
+      tab: function (name) { if (name !== activeTab) { selectTab(name); window.scrollTo(0, 0); } },
+      export: function (all) {
+        var cp = currentPhoto();
+        appExport(all ? photos.filter(function (p) { return !p.sample; }) : cp && !cp.sample ? [cp] : []);
+      },
+      cancel: function () { sheetOpen = false; }
+    };
+    // A light tap when a slider reaches its middle or an end, and when a choice changes.
+    document.addEventListener('input', function (e) {
+      var r = e.target;
+      if (!r || r.type !== 'range') return;
+      var v = +r.value, was = r._was === undefined ? v : r._was;
+      r._was = v;
+      if (v === was) return;
+      if (v === +r.min || v === +r.max || (+r.min < 0 && (v === 0 || (v < 0) !== (was < 0)))) tell({ t: 'tap' });
+    }, true);
+    document.addEventListener('change', function (e) { if (e.target && /^(radio|checkbox)$/.test(e.target.type)) tell({ t: 'tap' }); }, true);
+    document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.ftile,.thumb:not(.add)')) tell({ t: 'tap' }); }, true);
+  }
   function init() {
     previewCanvas = $('#preview');
     stageInner = $('#stageInner');
@@ -6939,6 +7078,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     initDownloads();
     takeShared();
     setTimeout(loadFaceCascade, 1500);
+    if (APP) { wireApp(); tell({ t: 'ready' }); }
   }
   init();
 })();
