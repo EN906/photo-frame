@@ -34,7 +34,7 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - AI 需要可用的 WebGL 2 與本機模型。點「點選主體看原尺寸」比較局部細節，或限制 AI 作用範圍。處理結果可能含有錯誤紋理，重要文字請對照原圖。關閉輸出面板可在分塊之間停止 AI。
 - 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，風格、濾鏡、文字、版面也能一次還原整頁，「輸出」裡也能把這張的所有調整一次還原；按錯了可以馬上按「復原」
 - 預覽以縮圖即時運算，原尺寸比較只顯示望遠處理。大圖匯出時，細節還原和去手震會分段計算。原尺寸受瀏覽器可用畫布和記憶體限制，遇到輸出失敗可降低長邊或先關閉放大修復。
-- 原圖具備相容資料時，輸出可保留拍攝資訊與位置。JPG 在調色、修復、加浮水印或 CCD 畫框後預設輸出 SDR。手動開啟沿用原 HDR 增益圖可能造成亮度不符。未重算 HDR，HEIC 增益圖也不支援。儲存前請確認成品列出的實際資訊。
+- 原圖具備相容資料時，輸出可保留拍攝資訊與位置。JPG 在調色、修復、加浮水印或 CCD 畫框後預設輸出 SDR。手動開啟沿用原 HDR 增益圖可能造成亮度不符。未重算 HDR，在網頁裡直接打開的 HEIC 檔也讀不到增益圖（iOS App 可以）。儲存前請確認成品列出的實際資訊。
 - 長邊預設原圖。無框也可選 2048、3072 或 4096 像素，小於指定尺寸的無框照片維持原大小。加框時指定的尺寸包含外框。
 
 照片只在手機上處理，不會上傳到任何地方。
@@ -57,7 +57,7 @@ https://en906.github.io/photo-frame/
 
 ### iOS App（製作中）
 
-`ios` 資料夾是 iPhone 和 iPad 的 App 專案，還沒上架。編輯畫面和網站是同一份網頁，選照片、存相簿、分享和工具列由 App 自己做，編到一半的照片也會留著。打開和安裝的方式在 [`ios/README.md`](ios/README.md)。
+`ios` 資料夾是 iPhone 和 iPad 的 App 專案，還沒上架。編輯畫面和網站是同一份網頁，選照片、存相簿、分享和工具列由 App 自己做，編到一半的照片也會留著，HEIC 照片的 HDR 也帶得進來。打開和安裝的方式在 [`ios/README.md`](ios/README.md)。
 
 ### Android App 版
 
@@ -134,7 +134,7 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - AI needs WebGL 2 and local model weights. Tap the subject for a full-size comparison or limit AI to the selected region. Check important text against the original, since AI can invent details. Closing the export panel stops AI between tiles.
 - Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, the style, filter, text and layout tabs can each be reset as a whole, and the 輸出 (Export) tab can reset all of one photo's adjustments at once. If you reset something by mistake, tap 復原 (Undo) right away
 - The preview uses a smaller copy. The detail comparison isolates telephoto repairs. Large exports process detail and shake in strips. Canvas and memory limits vary by device. Reduce the long edge or disable AI if needed.
-- Compatible inputs can retain EXIF and location. JPEG exports with edits, watermarks or CCD frames default to SDR. Reusing an original gain map after edits may change luminance. HDR is not recomputed. HEIC gain maps are unsupported. Check the actual metadata listed at export.
+- Compatible inputs can retain EXIF and location. JPEG exports with edits, watermarks or CCD frames default to SDR. Reusing an original gain map after edits may change luminance. HDR is not recomputed. The website cannot read the gain map of a HEIC file; the iOS app can. Check the actual metadata listed at export.
 - The long edge defaults to the original photo size. Unframed photos can be reduced to 2048, 3072 or 4096 pixels. Smaller unframed originals keep their size. For framed photos a selected long edge includes the frame.
 
 Photos are processed only on your device and are never uploaded.
@@ -159,7 +159,7 @@ After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If y
 
 ### iOS app (in progress)
 
-The `ios` folder holds the app for iPhone and iPad. It is not in the App Store yet. The editor is the same page as on the website, while the app itself takes care of choosing photos, saving to Photos, sharing and the toolbars, and it keeps photos you have not finished. See [`ios/README.md`](ios/README.md) (in Chinese) for how to open and install it.
+The `ios` folder holds the app for iPhone and iPad. It is not in the App Store yet. The editor is the same page as on the website, while the app itself takes care of choosing photos, saving to Photos, sharing and the toolbars, it keeps photos you have not finished, and it brings in the HDR of HEIC photos. See [`ios/README.md`](ios/README.md) (in Chinese) for how to open and install it.
 
 ### Android app
 

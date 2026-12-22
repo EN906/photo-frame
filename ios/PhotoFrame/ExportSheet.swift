@@ -208,7 +208,10 @@ struct ZoomablePhoto: UIViewRepresentable {
             // Sharp when zoomed in, without holding a 40-megapixel picture in memory.
             options.preferredThumbnailSize = CGSize(width: 4096, height: 4096)
             let reader = UIImageReader(configuration: options)
-            Task { [weak self] in self?.picture.image = await reader.image(contentsOf: file) }
+            Task { [weak self] in
+                let image = await reader.image(contentsOf: file)
+                self?.picture.image = image ?? UIImage(contentsOfFile: file.path)
+            }
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { nil }

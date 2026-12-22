@@ -239,6 +239,7 @@ final class EditorTests: XCTestCase {
     /// From the HEIC to the JPEG the page gets, and from there to the finished file.
     private func followHDR(_ heic: URL, _ kind: String) async throws {
         try checkBoost(heic, kind, "HEIC")
+        XCTAssertEqual(try properties(heic)[kCGImagePropertyOrientation] as? Int, 6)
         let taken = try PhotoIntake.adopt(heic)
         XCTAssertEqual(taken.type, .jpeg)
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(taken.file as CFURL, nil))
@@ -274,12 +275,15 @@ final class EditorTests: XCTestCase {
         guard #available(iOS 26, *) else { throw XCTSkip("these pictures can only be made on iOS 26 and later") }
         let size = CGRect(x: 0, y: 0, width: 1600, height: 1200), p3 = CGColorSpace(name: CGColorSpace.displayP3)!
         let grey = CIImage(color: CIColor(red: 0.35, green: 0.4, blue: 0.5)).cropped(to: size)
-        let normal = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: spot).composited(over: grey)
+        let details: [String: Any] = [
+            kCGImagePropertyOrientation as String: 6,
+            kCGImagePropertyExifDictionary as String: [kCGImagePropertyExifDateTimeOriginal as String: "2026:05:04 17:42:30"],
+        ]
+        let normal = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: spot).composited(over: grey).settingProperties(details)
         let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!)
             .cropped(to: spot).composited(over: grey).settingContentHeadroom(4)
-        let straight = URL.temporaryDirectory.appending(path: "straight.HEIC"), heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC")
-        try CIContext().writeHEIFRepresentation(of: normal, to: straight, format: .RGBA8, colorSpace: p3, options: [.hdrImage: bright])
-        try turn(straight, to: heic)
+        let heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC")
+        try CIContext().writeHEIFRepresentation(of: normal, to: heic, format: .RGBA8, colorSpace: p3, options: [.hdrImage: bright])
         try await followHDR(heic, "ISO")
     }
 
@@ -301,36 +305,20 @@ final class EditorTests: XCTestCase {
         let layout: [CFString: Any] = [kCGImagePropertyPixelFormat: 1278226488, kCGImagePropertyWidth: width / 2, kCGImagePropertyHeight: height / 2, kCGImagePropertyBytesPerRow: width / 2]
         let map: [CFString: Any] = [kCGImageAuxiliaryDataInfoData: gains, kCGImageAuxiliaryDataInfoDataDescription: layout, kCGImageAuxiliaryDataInfoMetadata: tags]
         let details: [CFString: Any] = [
+            kCGImagePropertyOrientation: 6,
             kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2023:05:04 17:42:30"],
             kCGImagePropertyMakerAppleDictionary: ["33": 0.8, "48": 0.01],
         ]
-        let straight = URL.temporaryDirectory.appending(path: "straight.HEIC"), heic = URL.temporaryDirectory.appending(path: "IMG_1007.HEIC")
-        try? FileManager.default.removeItem(at: straight)
-        let target = try XCTUnwrap(CGImageDestinationCreateWithURL(straight as CFURL, UTType.heic.identifier as CFString, 1, nil))
+        let heic = URL.temporaryDirectory.appending(path: "IMG_1007.HEIC")
+        try? FileManager.default.removeItem(at: heic)
+        let target = try XCTUnwrap(CGImageDestinationCreateWithURL(heic as CFURL, UTType.heic.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(target, context.makeImage()!, details as CFDictionary)
         CGImageDestinationAddAuxiliaryDataInfo(target, kCGImageAuxiliaryDataTypeHDRGainMap, map as CFDictionary)
-        guard CGImageDestinationFinalize(target), try boost(straight) != nil else { throw XCTSkip("this simulator cannot make such a picture") }
-        try turn(straight, to: heic)
-        print("camera's own notes in the HEIC:", try properties(heic)[kCGImagePropertyMakerAppleDictionary] ?? "-")
+        guard CGImageDestinationFinalize(target), try boost(heic) != nil else { throw XCTSkip("this simulator cannot make such a picture") }
+        // How bright this kind may get is written in the camera's own notes.
         let taken = try PhotoIntake.adopt(heic)
-        print("camera's own notes in the JPEG:", try properties(taken.file)[kCGImagePropertyMakerAppleDictionary] ?? "-")
+        XCTAssertEqual((try properties(taken.file)[kCGImagePropertyMakerAppleDictionary] as? [String: Any])?["33"] as? Double ?? 0, 0.8, accuracy: 0.001)
         try await followHDR(heic, "Apple")
-    }
-
-    /// The same file, marked as taken with the phone upright.
-    private func turn(_ file: URL, to other: URL) throws {
-        try? FileManager.default.removeItem(at: other)
-        let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
-        let target = try XCTUnwrap(CGImageDestinationCreateWithURL(other as CFURL, UTType.heic.identifier as CFString, 1, nil))
-        var error: Unmanaged<CFError>?
-        let ok = CGImageDestinationCopyImageSource(target, source, [kCGImageDestinationOrientation: 6] as CFDictionary, &error)
-        if !ok {
-            print("turning by copying failed:", error?.takeRetainedValue() as Any)
-            let again = try XCTUnwrap(CGImageDestinationCreateWithURL(other as CFURL, UTType.heic.identifier as CFString, 1, nil))
-            CGImageDestinationAddImageFromSource(again, source, 0, [kCGImagePropertyOrientation: 6, kCGImageDestinationPreserveGainMap: true] as CFDictionary)
-            XCTAssertTrue(CGImageDestinationFinalize(again))
-        }
-        XCTAssertEqual(try properties(other)[kCGImagePropertyOrientation] as? Int, 6)
     }
 
     func testZoomRepairRuns() async throws {
