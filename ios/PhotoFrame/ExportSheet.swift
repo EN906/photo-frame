@@ -117,25 +117,30 @@ struct ExportSheet: View {
 
     private var actions: some View {
         VStack(spacing: 10) {
-            Button { save(job.photos) } label: {
-                Group {
-                    if isSaving {
-                        ProgressView()
-                    } else if allSaved {
-                        Label("已存到相簿", systemImage: "checkmark")
-                    } else {
-                        Label(job.photos.count > 1 ? "全部存到相簿（\(job.photos.count) 張）" : "存到相簿", systemImage: "square.and.arrow.down")
+            if allSaved {
+                Label("已存到相簿", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(.green)
+                    .padding(.vertical, 12)
+            } else {
+                Button { save(job.photos) } label: {
+                    Group {
+                        if isSaving {
+                            ProgressView()
+                        } else {
+                            Label(job.photos.count > 1 ? "全部存到相簿（\(job.photos.count) 張）" : "存到相簿", systemImage: "square.and.arrow.down")
+                        }
                     }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
                 }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+                .prominentButton()
+                .disabled(!job.isFinished || isSaving)
+                .accessibilityIdentifier("save")
             }
-            .prominentButton()
-            .disabled(!job.isFinished || isSaving || allSaved)
-            .accessibilityIdentifier("save")
 
             HStack(spacing: 10) {
-                if job.photos.count > 1, let current {
+                if job.photos.count > 1, !allSaved, let current {
                     Button { save([current]) } label: {
                         Label(current.isSaved ? "這張已存" : "只存這張", systemImage: current.isSaved ? "checkmark" : "photo").frame(maxWidth: .infinity)
                     }

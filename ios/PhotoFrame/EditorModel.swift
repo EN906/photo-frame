@@ -58,9 +58,12 @@ final class EditorModel {
     private(set) var pickerLimit = 30
 
     @ObservationIgnored let web = WebEditor()
+    /// Kept until the next time photos are chosen.
+    @ObservationIgnored var picker: PhotoPicker.Coordinator?
     @ObservationIgnored private var reply: CheckedContinuation<[IncomingPhoto], Never>?
     @ObservationIgnored private var waiting: [IncomingPhoto] = []
-    @ObservationIgnored private var opened: [IncomingPhoto] = []
+    @ObservationIgnored private var opened: [URL] = []
+    @ObservationIgnored private var takesInbox = false
     /// What was open when iOS closed the page.
     @ObservationIgnored private var lost: [String: Any]?
     /// Handed to the page but not yet open in it, so their files have to stay.
@@ -206,31 +209,48 @@ final class EditorModel {
 
     // MARK: Photos from other apps
 
+    /// A photo opened from Files, or the share extension calling the app.
     func open(_ url: URL) {
         guard url.isFileURL else { takeInbox(); return }
-        let allowed = url.startAccessingSecurityScopedResource()
-        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
-        guard let photo = try? PhotoIntake.adopt(url) else { notice = "這個檔案打不開，可能不是照片。"; return }
-        // Several photos arrive one by one; they are added together.
-        if opened.isEmpty {
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                add(opened)
-                opened = []
+        opened.append(url)
+        // Several photos arrive one by one; they are taken in together.
+        guard opened.count == 1 else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            let files = opened
+            opened = []
+            await takeIn(files) { file in
+                let allowed = file.startAccessingSecurityScopedResource()
+                defer { if allowed { file.stopAccessingSecurityScopedResource() } }
+                return try PhotoIntake.adopt(file)
             }
         }
-        opened.append(photo)
     }
 
     func takeInbox() {
+        guard !takesInbox else { return }
         let files = Inbox.waiting()
         guard !files.isEmpty else { return }
+        takesInbox = true
+        Task {
+            await takeIn(files) { file in
+                defer { try? FileManager.default.removeItem(at: file) }
+                return try PhotoIntake.adopt(file, name: Inbox.name(of: file))
+            }
+            takesInbox = false
+        }
+    }
+
+    /// Converting HEIC and RAW takes a moment, so it happens in the background with a note on the screen.
+    private func takeIn(_ files: [URL], _ adopt: @escaping @Sendable (URL) throws -> IncomingPhoto) async {
+        beginReading(files.count)
         var photos: [IncomingPhoto] = [], failed = 0
         for file in files {
-            if let photo = try? PhotoIntake.adopt(file, name: Inbox.name(of: file)) { photos.append(photo) } else { failed += 1 }
-            try? FileManager.default.removeItem(at: file)
+            if let photo = await Task.detached(operation: { try? adopt(file) }).value { photos.append(photo) } else { failed += 1 }
+            readOne()
         }
-        if failed > 0 { notice = "有 \(failed) 張照片讀不出來。" }
+        reading = nil
+        if failed > 0 { notice = "有 \(failed) 個檔案打不開，可能不是照片。" }
         add(photos)
     }
 

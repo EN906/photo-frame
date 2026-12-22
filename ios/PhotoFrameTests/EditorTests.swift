@@ -166,8 +166,12 @@ final class EditorTests: XCTestCase {
         try await wait("page back") { self.model.isReady }
         try await wait("photos back") { self.model.photoCount == 2 }
         try await Task.sleep(for: .seconds(1))
-        let framed = try await js("document.getElementById('tab-layout').click(); return document.getElementById('c-frame-on').checked") as? Bool
-        XCTAssertEqual(framed, true, "the first photo has its frame again")
+        var framed = false
+        for _ in 0..<40 where !framed {
+            framed = try await js("document.getElementById('tab-layout').click(); return document.getElementById('c-frame-on').checked") as? Bool ?? false
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        XCTAssertTrue(framed, "the first photo has its frame again")
         try await removeAll()
         try await wait("session emptied", 30) { Session.load() == nil }
         PhotoIntake.grace = 0

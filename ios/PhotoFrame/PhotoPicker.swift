@@ -16,6 +16,8 @@ struct PhotoPicker: UIViewControllerRepresentable {
         configuration.preferredAssetRepresentationMode = .compatible
         let picker = PHPickerViewController(configuration: configuration)
         picker.delegate = context.coordinator
+        // The choice can arrive after the picker has left the screen, when SwiftUI has let go of the coordinator.
+        model.picker = context.coordinator
         return picker
     }
 
@@ -30,13 +32,13 @@ struct PhotoPicker: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, PHPickerViewControllerDelegate {
         private let model: EditorModel
-        private var isDone = false
+        private var hasChoice = false
 
         init(model: EditorModel) { self.model = model }
 
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            guard !isDone else { return }
-            isDone = true
+            guard !hasChoice else { return }
+            hasChoice = true
             model.showsPhotoPicker = false
             guard !results.isEmpty else { model.picked([]); return }
             model.beginReading(results.count)
@@ -51,11 +53,12 @@ struct PhotoPicker: UIViewControllerRepresentable {
             }
         }
 
-        /// Swiping the picker away counts as choosing nothing.
+        /// Swiping the picker away counts as choosing nothing, unless a choice still comes in.
         func closed() {
-            guard !isDone else { return }
-            isDone = true
-            model.picked([])
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                if !hasChoice { model.picked([]) }
+            }
         }
 
         private static func load(_ provider: NSItemProvider) async throws -> IncomingPhoto {

@@ -3820,7 +3820,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     items = Array.prototype.slice.call(items || []).filter(function (it) { return it && it.url; });
     if (!items.length) return Promise.resolve();
     var files = [], missing = 0, chain = Promise.resolve();
-    taking++;
+    taking++; hadPhotos = true;
     items.forEach(function (it, i) {
       chain = chain.then(function () {
         showBusy('接收 ' + (i + 1) + ' / ' + items.length);
@@ -6756,6 +6756,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (!APP) return;
     clearTimeout(keepTimer);
     keepTimer = setTimeout(function () {
+      if (taking) { appKeep(); return; } // not before restored photos have their settings back
       var real = photos.filter(function (p) { return !p.sample && handed.has(p.file); });
       if (!real.length && !hadPhotos) return;
       hadPhotos = true;
@@ -6766,6 +6767,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function restoreSession(session) {
     var kept = (session && session.photos) || [];
+    taking++;
     return addIncoming(kept).then(function () {
       kept.forEach(function (it) {
         photos.forEach(function (p) {
@@ -6777,7 +6779,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       });
       var it = kept[session.current] || kept[0], back = photos.filter(function (p) { return !p.sample && it && handed.get(p.file) === it.url; })[0] || currentPhoto();
       return back ? setCurrent(back.id) : null;
-    });
+    }).finally(function () { taking--; appState(); appKeep(); });
   }
   var activeTab = '';
   function selectTab(name) {

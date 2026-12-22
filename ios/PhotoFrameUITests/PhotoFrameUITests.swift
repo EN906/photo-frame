@@ -37,7 +37,7 @@ final class PhotoFrameUITests: XCTestCase {
     }
 
     private func photos(in place: XCUIApplication) -> XCUIElementQuery {
-        place.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
+        place.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info' OR label BEGINSWITH '照片，' OR label BEGINSWITH '照片, '"))
     }
 
     private func choose(_ indexes: [Int]) {
@@ -71,14 +71,14 @@ final class PhotoFrameUITests: XCTestCase {
 
         // Touch things on the page itself.
         tab("style")
-        XCTAssertTrue(onPage("晨光").waitForExistence(timeout: 15))
-        onPage("晨光").tap()
+        XCTAssertTrue(onPage("蜂蜜").waitForExistence(timeout: 15))
+        onPage("蜂蜜").tap()
         pause(2)
         XCTAssertEqual(app.state, .runningForeground, "still running after a tap on the page")
         shot("look")
         tab("layout")
         onPage("顯示：畫框").tap()
-        pause(2.5)
+        pause(5)
         XCTAssertEqual(app.state, .runningForeground, "still running after switching the frame on")
         shot("framed")
         guard app.state == .runningForeground else { return }
@@ -125,7 +125,7 @@ final class PhotoFrameUITests: XCTestCase {
             if go.waitForExistence(timeout: 4) { go.tap(); pause(2) }
         }
         answerSystemQuestions()
-        guard photos(in: library).firstMatch.waitForExistence(timeout: 15) else { shot("library"); XCTFail("no photo to share"); return }
+        guard photos(in: library).firstMatch.waitForExistence(timeout: 15) else { shot("library"); print("LIBRARY", library.debugDescription); XCTFail("no photo to share"); return }
         photos(in: library).firstMatch.tap()
         pause(3)
         if button("繼續", "Continue", in: library).exists { button("繼續", "Continue", in: library).tap(); pause(2) }
