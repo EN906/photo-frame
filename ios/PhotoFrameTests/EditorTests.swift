@@ -84,6 +84,11 @@ final class EditorTests: XCTestCase {
         return job
     }
 
+    private func setFrame(_ on: Bool) async throws {
+        model.select(.layout)
+        try await js("const c = document.getElementById('c-frame-on'); if (c.checked !== \(on)) c.click();")
+    }
+
     // MARK: Tests
 
     func testPageLeavesItsBarsToTheApp() async throws {
@@ -130,8 +135,7 @@ final class EditorTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(info.location).coordinate.longitude, 121.5645, accuracy: 0.001)
 
         // With a frame the picture grows and keeps every pixel of the photo.
-        model.select(.layout)
-        try await js("if (!document.getElementById('c-frame-on').checked) document.getElementById('c-frame-on').click()")
+        try await setFrame(true)
         let second = try await export()
         let framed = try XCTUnwrap(second.photos.first)
         XCTAssertGreaterThan(framed.height, 1600)
@@ -157,8 +161,7 @@ final class EditorTests: XCTestCase {
         try await removeAll()
         model.add([try PhotoIntake.adopt(try photo(.jpeg, name: "IMG_1003.JPG")), try PhotoIntake.adopt(try photo(.jpeg, width: 1200, height: 1600, name: "IMG_1004.JPG"))])
         try await wait("both added") { self.model.photoCount == 2 }
-        model.select(.layout)
-        try await js("if (!document.getElementById('c-frame-on').checked) document.getElementById('c-frame-on').click()")
+        try await setFrame(true)
         try await Task.sleep(for: .seconds(2))
 
         model.web.webViewWebContentProcessDidTerminate(model.web.view)
@@ -181,94 +184,153 @@ final class EditorTests: XCTestCase {
         try await wait("files gone", 10) { ((try? FileManager.default.contentsOfDirectory(atPath: PhotoIntake.folder.path))?.count ?? 0) == 0 }
     }
 
-    private func gainMaps(_ file: URL) throws -> [String] {
+    // MARK: HDR
+
+    /// A gain map read back by the system, as it is stored: 0 leaves the picture as it is, 255 brightens it the most.
+    private struct Boost {
+        let kind: String, width: Int, height: Int, row: Int, values: Data
+
+        func at(_ x: Double, _ y: Double) -> Int { Int(values[min(height - 1, Int(y * Double(height))) * row + min(width - 1, Int(x * Double(width)))]) }
+    }
+
+    private func boost(_ file: URL) throws -> Boost? {
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
         var kinds = [("Apple", kCGImageAuxiliaryDataTypeHDRGainMap)]
-        if #available(iOS 18, *) { kinds.append(("ISO", kCGImageAuxiliaryDataTypeISOGainMap)) }
-        return kinds.filter { CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, $0.1) != nil }.map(\.0)
+        if #available(iOS 18, *) { kinds.insert(("ISO", kCGImageAuxiliaryDataTypeISOGainMap), at: 0) }
+        for (name, type) in kinds {
+            guard let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, type) as? [CFString: Any], let values = info[kCGImageAuxiliaryDataInfoData] as? Data,
+                  let layout = info[kCGImageAuxiliaryDataInfoDataDescription] as? [CFString: Any] else { continue }
+            print("gain map in", file.lastPathComponent, name, layout, "description:", info[kCGImageAuxiliaryDataInfoMetadata] ?? "-")
+            return Boost(kind: name, width: layout[kCGImagePropertyWidth] as! Int, height: layout[kCGImagePropertyHeight] as! Int, row: layout[kCGImagePropertyBytesPerRow] as! Int, values: values)
+        }
+        return nil
     }
 
-    /// The highlights keep their extra brightness: from HEIC to the JPEG the page gets, and from there to the finished file.
-    func testHDRSurvives() async throws {
-        guard #available(iOS 26, *) else { throw XCTSkip("these pictures can only be made on iOS 26 and later") }
-        let size = CGRect(x: 0, y: 0, width: 1600, height: 1200), spot = CGRect(x: 500, y: 400, width: 600, height: 400)
-        let grey = CIImage(color: CIColor(red: 0.35, green: 0.4, blue: 0.5)).cropped(to: size)
-        let details: [String: Any] = [kCGImagePropertyExifDictionary as String: [kCGImagePropertyExifDateTimeOriginal as String: "2026:05:04 17:42:30"]]
-        let normal = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: spot).composited(over: grey).settingProperties(details)
-        let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!)
-            .cropped(to: spot).composited(over: grey).settingContentHeadroom(4)
-        let p3 = CGColorSpace(name: CGColorSpace.displayP3)!, context = CIContext()
+    /// How bright the picture itself is, 0…255, not turned, like the gain map.
+    private func brightness(_ file: URL) throws -> (Double, Double) -> Int {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: false, kCGImageSourceThumbnailMaxPixelSize: 400]
+        let image = try XCTUnwrap(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary))
+        let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let values = [UInt8](Data(bytes: context.data!, count: image.width * image.height)), width = image.width, height = image.height
+        return { x, y in Int(values[min(height - 1, Int(y * Double(height))) * width + min(width - 1, Int(x * Double(width)))]) }
+    }
 
-        let heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC"), jpeg = URL.temporaryDirectory.appending(path: "IMG_1007.JPG")
-        try context.writeHEIFRepresentation(of: normal, to: heic, format: .RGBA8, colorSpace: p3, options: [.hdrImage: bright])
-        try? context.writeJPEGRepresentation(of: normal, to: jpeg, colorSpace: p3, options: [.hdrImage: bright])
-        let writes = (heic: try gainMaps(heic), jpeg: (try? gainMaps(jpeg)) ?? [])
-        print("gain maps written here: HEIC", writes.heic, "JPEG", writes.jpeg)
-        print("headroom read back:", CIImage(contentsOf: heic, options: [.expandToHDR: true])?.contentHeadroom ?? -1)
+    /// Every place where the picture is white has to be brightened, and no other.
+    private func checkBoost(_ file: URL, _ kind: String, _ what: String) throws {
+        let map = try XCTUnwrap(try boost(file), what + ": iOS finds no gain map"), light = try brightness(file)
+        XCTAssertEqual(map.kind, kind, what)
+        var wrong = 0, bright = 0, darkest = 255, lightest = 0
+        for row in 0..<24 {
+            for column in 0..<24 {
+                let x = (Double(column) + 0.5) / 24, y = (Double(row) + 0.5) / 24, value = map.at(x, y)
+                let isWhite = light(x, y) > 215
+                bright += isWhite ? 1 : 0
+                wrong += isWhite == (value > 128) ? 0 : 1
+                if isWhite { darkest = min(darkest, value) } else { lightest = max(lightest, value) }
+            }
+        }
+        print("HDR", what, map.kind, "\(map.width)x\(map.height)", "bright places:", bright, "wrong:", wrong, "gain in them from", darkest, "elsewhere up to", lightest)
+        XCTAssertGreaterThan(bright, 20, what)
+        XCTAssertEqual(wrong, 0, what)
+    }
 
-        tryWays(heic, jpeg, bright)
+    /// From the HEIC to the JPEG the page gets, and from there to the finished file.
+    private func followHDR(_ heic: URL, _ kind: String) async throws {
+        try checkBoost(heic, kind, "HEIC")
         let taken = try PhotoIntake.adopt(heic)
-        print("gain maps after HEIC became JPEG:", try gainMaps(taken.file))
-        if writes.jpeg.isEmpty { throw XCTSkip("this simulator cannot write a JPEG with HDR") }
-        XCTAssertFalse(try gainMaps(taken.file).isEmpty, "the JPEG made from the HEIC keeps the HDR gain map")
+        XCTAssertEqual(taken.type, .jpeg)
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(taken.file as CFURL, nil))
+        XCTAssertNotNil(CGImageSourceCreateImageAtIndex(source, 0, nil), "the JPEG opens")
+        XCTAssertNotNil(try boost(taken.file), "the JPEG made from the HEIC has the gain map")
 
         try await removeAll()
-        model.add([try PhotoIntake.adopt(jpeg)])
+        model.add([taken])
         try await wait("photo added") { self.model.photoCount == 1 }
+        // Without a frame, so the whole picture can be compared.
+        try await setFrame(false)
         let job = try await export()
         let finished = try XCTUnwrap(job.photos.first)
-        print("kept:", finished.kept, "gain maps in the finished file:", try gainMaps(finished.file))
-        describe("finished", finished.file)
+        print("kept:", finished.kept)
         XCTAssertTrue(finished.kept.contains("HDR"))
-        XCTAssertFalse(try gainMaps(finished.file).isEmpty, "iOS finds the gain map in the finished file")
+        XCTAssertEqual([finished.width, finished.height], [1200, 1600])
+        try checkBoost(finished.file, kind, "finished")
+
+        try await setFrame(true)
+        let second = try await export()
+        let framed = try XCTUnwrap(second.photos.first)
+        XCTAssertTrue(framed.kept.contains("HDR"))
+        let map = try XCTUnwrap(try boost(framed.file))
+        XCTAssertEqual(Double(map.width) / Double(map.height), Double(framed.width) / Double(framed.height), accuracy: 0.02, "the gain map covers the frame too")
+        XCTAssertLessThan(map.at(0.5, 0.99), 20, "the frame stays as it is")
     }
 
-    @available(iOS 26, *)
-    private func describe(_ name: String, _ file: URL) {
-        let source = CGImageSourceCreateWithURL(file as CFURL, nil)!
-        print("WAY properties", name, CGImageSourceCopyPropertiesAtIndex(source, 0, nil) ?? [:] as CFDictionary)
-        if let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) as? [CFString: Any] {
-            print("WAY aux", name, info[kCGImageAuxiliaryDataInfoDataDescription] ?? "-")
-            if let meta = info[kCGImageAuxiliaryDataInfoMetadata], let xmp = CGImageMetadataCreateXMPData(meta as! CGImageMetadata, nil) { print("WAY meta", name, String(decoding: xmp as Data, as: UTF8.self)) }
-        }
-        for request in [kCGImageSourceDecodeToHDR, kCGImageSourceDecodeToSDR] {
-            let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceDecodeRequest: request] as CFDictionary)
-            print("WAY decode", name, request, image.map { "\($0.width)x\($0.height) \($0.bitsPerComponent) bit \($0.colorSpace?.name as String? ?? "-") headroom \($0.contentHeadroom)" } ?? "nil")
-        }
+    /// Turned by the camera, with one bright place away from the middle: any mix-up of sides shows.
+    private let spot = CGRect(x: 200, y: 700, width: 500, height: 300)
+
+    /// The ISO 21496-1 kind, made by the system itself.
+    func testHDRSurvives() async throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("these pictures can only be made on iOS 26 and later") }
+        let size = CGRect(x: 0, y: 0, width: 1600, height: 1200), p3 = CGColorSpace(name: CGColorSpace.displayP3)!
+        let grey = CIImage(color: CIColor(red: 0.35, green: 0.4, blue: 0.5)).cropped(to: size)
+        let normal = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: spot).composited(over: grey)
+        let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!)
+            .cropped(to: spot).composited(over: grey).settingContentHeadroom(4)
+        let straight = URL.temporaryDirectory.appending(path: "straight.HEIC"), heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC")
+        try CIContext().writeHEIFRepresentation(of: normal, to: straight, format: .RGBA8, colorSpace: p3, options: [.hdrImage: bright])
+        try turn(straight, to: heic)
+        try await followHDR(heic, "ISO")
     }
 
-    @available(iOS 26, *)
-    private func tryWays(_ heic: URL, _ jpeg: URL, _ bright: CIImage) {
-        let p3 = CGColorSpace(name: CGColorSpace.displayP3)!, context = CIContext()
-        func out(_ n: String) -> URL { URL.temporaryDirectory.appending(path: "way-\(n).jpg") }
-        func report(_ n: String, _ ok: Bool) { print("WAY", n, ok, (try? gainMaps(out(n))) ?? [], "headroom", CIImage(contentsOf: out(n), options: [.expandToHDR: true])?.contentHeadroom ?? -1) }
-        print("WAY source headroom", bright.contentHeadroom, "jpeg", CIImage(contentsOf: jpeg, options: [.expandToHDR: true])?.contentHeadroom ?? -1)
-        describe("heic", heic)
-        describe("jpeg", jpeg)
-        let source = CGImageSourceCreateWithURL(heic as CFURL, nil)!
-        // 1: the gain map as auxiliary data beside the decoded picture
-        if let target = CGImageDestinationCreateWithURL(out("aux") as CFURL, UTType.jpeg.identifier as CFString, 1, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-           let info = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) {
-            CGImageDestinationAddImage(target, image, CGImageSourceCopyPropertiesAtIndex(source, 0, nil))
-            CGImageDestinationAddAuxiliaryDataInfo(target, kCGImageAuxiliaryDataTypeISOGainMap, info)
-            report("aux", CGImageDestinationFinalize(target))
+    /// Apple's own kind, as in photos from before iOS 18.
+    func testOlderHDRSurvives() async throws {
+        let width = 1600, height = 1200, space = CGColorSpace(name: CGColorSpace.displayP3)!
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(CGColor(colorSpace: space, components: [0.35, 0.4, 0.5, 1])!)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(CGColor(colorSpace: space, components: [1, 1, 1, 1])!)
+        context.fill(spot)
+        var gains = Data(count: width / 2 * height / 2)
+        for row in 0..<height / 2 {
+            for column in 0..<width / 2 where spot.contains(CGPoint(x: 2 * column, y: height - 1 - 2 * row)) { gains[row * width / 2 + column] = 255 }
         }
-        // 2: Core Image with the HDR version decoded by ImageIO
-        if let hdr = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR] as CFDictionary), let normal = CIImage(contentsOf: heic) {
-            let ok = (try? context.writeJPEGRepresentation(of: normal, to: out("ci"), colorSpace: p3, options: [.hdrImage: CIImage(cgImage: hdr)])) != nil
-            report("ci", ok)
+        let tags = CGImageMetadataCreateMutable()
+        XCTAssertTrue(CGImageMetadataRegisterNamespaceForPrefix(tags, "http://ns.apple.com/HDRGainMap/1.0/" as CFString, "HDRGainMap" as CFString, nil))
+        XCTAssertTrue(CGImageMetadataSetValueWithPath(tags, nil, "HDRGainMap:HDRGainMapVersion" as CFString, "65536" as CFString))
+        let layout: [CFString: Any] = [kCGImagePropertyPixelFormat: 1278226488, kCGImagePropertyWidth: width / 2, kCGImagePropertyHeight: height / 2, kCGImagePropertyBytesPerRow: width / 2]
+        let map: [CFString: Any] = [kCGImageAuxiliaryDataInfoData: gains, kCGImageAuxiliaryDataInfoDataDescription: layout, kCGImageAuxiliaryDataInfoMetadata: tags]
+        let details: [CFString: Any] = [
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2023:05:04 17:42:30"],
+            kCGImagePropertyMakerAppleDictionary: ["33": 0.8, "48": 0.01],
+        ]
+        let straight = URL.temporaryDirectory.appending(path: "straight.HEIC"), heic = URL.temporaryDirectory.appending(path: "IMG_1007.HEIC")
+        try? FileManager.default.removeItem(at: straight)
+        let target = try XCTUnwrap(CGImageDestinationCreateWithURL(straight as CFURL, UTType.heic.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(target, context.makeImage()!, details as CFDictionary)
+        CGImageDestinationAddAuxiliaryDataInfo(target, kCGImageAuxiliaryDataTypeHDRGainMap, map as CFDictionary)
+        guard CGImageDestinationFinalize(target), try boost(straight) != nil else { throw XCTSkip("this simulator cannot make such a picture") }
+        try turn(straight, to: heic)
+        print("camera's own notes in the HEIC:", try properties(heic)[kCGImagePropertyMakerAppleDictionary] ?? "-")
+        let taken = try PhotoIntake.adopt(heic)
+        print("camera's own notes in the JPEG:", try properties(taken.file)[kCGImagePropertyMakerAppleDictionary] ?? "-")
+        try await followHDR(heic, "Apple")
+    }
+
+    /// The same file, marked as taken with the phone upright.
+    private func turn(_ file: URL, to other: URL) throws {
+        try? FileManager.default.removeItem(at: other)
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
+        let target = try XCTUnwrap(CGImageDestinationCreateWithURL(other as CFURL, UTType.heic.identifier as CFString, 1, nil))
+        var error: Unmanaged<CFError>?
+        let ok = CGImageDestinationCopyImageSource(target, source, [kCGImageDestinationOrientation: 6] as CFDictionary, &error)
+        if !ok {
+            print("turning by copying failed:", error?.takeRetainedValue() as Any)
+            let again = try XCTUnwrap(CGImageDestinationCreateWithURL(other as CFURL, UTType.heic.identifier as CFString, 1, nil))
+            CGImageDestinationAddImageFromSource(again, source, 0, [kCGImagePropertyOrientation: 6, kCGImageDestinationPreserveGainMap: true] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(again))
         }
-        // 3: ImageIO makes the gain map itself from the HDR version
-        if let target = CGImageDestinationCreateWithURL(out("encode") as CFURL, UTType.jpeg.identifier as CFString, 1, nil),
-           let hdr = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR] as CFDictionary) {
-            CGImageDestinationAddImage(target, hdr, [kCGImageDestinationEncodeRequest: kCGImageDestinationEncodeToISOGainmap] as CFDictionary)
-            report("encode", CGImageDestinationFinalize(target))
-        }
-        // 4: the same, straight from the file
-        if let target = CGImageDestinationCreateWithURL(out("request") as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
-            CGImageDestinationAddImageFromSource(target, source, 0, [kCGImageDestinationEncodeRequest: kCGImageDestinationEncodeToISOGainmap] as CFDictionary)
-            report("request", CGImageDestinationFinalize(target))
-        }
+        XCTAssertEqual(try properties(other)[kCGImagePropertyOrientation] as? Int, 6)
     }
 
     func testZoomRepairRuns() async throws {

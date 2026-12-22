@@ -87,7 +87,7 @@ extension WebEditor: WKScriptMessageHandlerWithReply {
         case "failed":
             model.job?.failed += 1
         case "done":
-            model.job?.isFinished = true
+            model.exportEnded()
         default:
             break
         }

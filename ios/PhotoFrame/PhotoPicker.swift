@@ -12,8 +12,8 @@ struct PhotoPicker: UIViewControllerRepresentable {
         configuration.filter = .images
         configuration.selectionLimit = limit
         configuration.selection = .ordered
-        // HEIC photos come as JPEG with their date, camera, location and HDR gain map, which the page reads in full.
-        configuration.preferredAssetRepresentationMode = .compatible
+        // The photo as it is in the library. The JPEG that the picker can make of it may leave the HDR part out.
+        configuration.preferredAssetRepresentationMode = .current
         let picker = PHPickerViewController(configuration: configuration)
         picker.delegate = context.coordinator
         // The choice can arrive after the picker has left the screen, when SwiftUI has let go of the coordinator.
@@ -62,8 +62,14 @@ struct PhotoPicker: UIViewControllerRepresentable {
         }
 
         private static func load(_ provider: NSItemProvider) async throws -> IncomingPhoto {
-            let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.filter { $0.conforms(to: .image) }
-            guard let type = types.first(where: { $0 == .jpeg }) ?? types.first else { throw PhotoIntake.Problem.unreadable }
+            var problem: any Error = PhotoIntake.Problem.unreadable
+            for type in provider.photoTypes {
+                do { return try await load(provider, as: type) } catch { problem = error }
+            }
+            throw problem
+        }
+
+        private static func load(_ provider: NSItemProvider, as type: UTType) async throws -> IncomingPhoto {
             let suggested = provider.suggestedName
             return try await withCheckedThrowingContinuation { continuation in
                 provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { file, error in

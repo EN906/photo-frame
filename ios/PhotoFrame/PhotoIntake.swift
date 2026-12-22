@@ -1,4 +1,3 @@
-import CoreImage
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -47,40 +46,28 @@ enum PhotoIntake {
 
     /// Writes the photo as JPEG with its date, camera, location, colour profile and HDR gain map.
     static func writeJPEG(from source: URL, to file: URL) throws {
-        // Best: the gain map is carried over as it is. ImageIO cannot do that for every kind of gain map, so the
-        // second way works a new one out from the HDR version. The last way gives the photo without HDR.
-        if copyJPEG(from: source, to: file, gainMap: true) { return }
-        try? FileManager.default.removeItem(at: file)
-        if #available(iOS 18, *), renderJPEG(from: source, to: file) { return }
-        try? FileManager.default.removeItem(at: file)
-        if copyJPEG(from: source, to: file, gainMap: false) { return }
-        throw Problem.unreadable
+        guard let photo = CGImageSourceCreateWithURL(source as CFURL, nil), CGImageSourceGetCount(photo) > 0, copyJPEG(photo, to: file) else { throw Problem.unreadable }
+        if let map = GainMap(of: photo, file: source), (try? map.add(to: file)) != nil { return }
+        // Gain maps with separate values for red, green and blue are left to ImageIO.
+        guard hasGainMap(photo) else { return }
+        let other = file.appendingPathExtension("hdr")
+        defer { try? FileManager.default.removeItem(at: other) }
+        if copyJPEG(photo, to: other, gainMap: true), let result = CGImageSourceCreateWithURL(other as CFURL, nil), hasGainMap(result) {
+            _ = try? FileManager.default.replaceItemAt(file, withItemAt: other)
+        }
     }
 
-    private static let quality = 0.97
-
-    private static func copyJPEG(from url: URL, to file: URL, gainMap: Bool) -> Bool {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
-              let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
-        else { return false }
-        let options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: quality, kCGImageDestinationPreserveGainMap: gainMap]
+    private static func copyJPEG(_ source: CGImageSource, to file: URL, gainMap: Bool = false) -> Bool {
+        guard let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return false }
+        let options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.97, kCGImageDestinationPreserveGainMap: gainMap]
         CGImageDestinationAddImageFromSource(target, source, CGImageSourceGetPrimaryImageIndex(source), options as CFDictionary)
         return CGImageDestinationFinalize(target)
     }
 
-    @available(iOS 18, *)
-    private static func renderJPEG(from url: URL, to file: URL) -> Bool {
-        guard let normal = CIImage(contentsOf: url), let hdr = CIImage(contentsOf: url, options: [.expandToHDR: true]) else { return false }
-        let options: [CIImageRepresentationOption: Any] = [
-            .hdrImage: hdr,
-            CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): quality,
-        ]
-        do {
-            try CIContext().writeJPEGRepresentation(of: normal, to: file, colorSpace: normal.colorSpace ?? CGColorSpace(name: CGColorSpace.displayP3)!, options: options)
-            return true
-        } catch {
-            return false
-        }
+    private static func hasGainMap(_ source: CGImageSource) -> Bool {
+        var types = [kCGImageAuxiliaryDataTypeHDRGainMap]
+        if #available(iOS 18, *) { types.append(kCGImageAuxiliaryDataTypeISOGainMap) }
+        return types.contains { CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), $0) != nil }
     }
 
     /// Starts with the time, so keepOnly() can tell which photos have only just arrived.

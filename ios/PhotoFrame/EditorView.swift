@@ -24,7 +24,11 @@ struct EditorView: View {
         .sheet(isPresented: $model.showsPhotoPicker) {
             PhotoPicker(limit: model.pickerLimit, model: model).ignoresSafeArea()
         }
-        .fileImporter(isPresented: $model.showsFileImporter, allowedContentTypes: [.image, .svg]) { model.importFile($0) }
+        .fileImporter(isPresented: $model.showsFileImporter, allowedContentTypes: [.image, .svg], allowsMultipleSelection: false) {
+            model.importFile($0)
+        } onCancellation: {
+            model.picked([])
+        }
         .sheet(item: $model.job, onDismiss: model.clearFinished) { ExportSheet(job: $0, model: model) }
         .sheet(isPresented: $showsAbout) { AboutView() }
         .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {

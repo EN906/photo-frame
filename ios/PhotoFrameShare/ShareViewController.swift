@@ -54,7 +54,11 @@ final class ShareViewController: UIViewController {
     }
 
     private func copy(_ provider: NSItemProvider, order: Int) async -> Bool {
-        let type = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.first { $0.conforms(to: .image) } ?? .image
+        for type in provider.photoTypes where await copy(provider, as: type, order: order) { return true }
+        return false
+    }
+
+    private func copy(_ provider: NSItemProvider, as type: UTType, order: Int) async -> Bool {
         let suggested = provider.suggestedName
         return await withCheckedContinuation { continuation in
             provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { file, _ in

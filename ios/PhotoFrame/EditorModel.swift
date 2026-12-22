@@ -47,7 +47,8 @@ final class EditorModel {
     /// How many photos from last time can be picked up again. Nil once that has been answered.
     private(set) var unfinished: Int?
 
-    var job: ExportJob?
+    /// The pictures being finished. AI repair can take a while, and the page stops working when the screen locks.
+    var job: ExportJob? { didSet { UIApplication.shared.isIdleTimerDisabled = job.map { !$0.isFinished } ?? false } }
     var notice: String?
     /// Reading chosen photos, which takes a moment when they still have to come from iCloud.
     private(set) var reading: (done: Int, of: Int)?
@@ -188,8 +189,8 @@ final class EditorModel {
         if reply != nil { finishPick(photos) } else { add(photos) }
     }
 
-    func importFile(_ result: Result<URL, any Error>) {
-        guard let url = try? result.get() else { finishPick([]); return }
+    func importFile(_ result: Result<[URL], any Error>) {
+        guard let url = try? result.get().first else { finishPick([]); return }
         let allowed = url.startAccessingSecurityScopedResource()
         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
         if let photo = try? PhotoIntake.adopt(url) { picked([photo]) } else { picked([], failed: 1) }
@@ -260,6 +261,11 @@ final class EditorModel {
     func clearFinished() { try? FileManager.default.removeItem(at: PageServer.finished) }
 
     func exportBegan(_ count: Int) { job = ExportJob(total: count) }
+
+    func exportEnded() {
+        job?.isFinished = true
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
 
     func exportFinished(_ id: String, name: String, width: Int, height: Int, bytes: Int, kept: [String]) {
         guard let job else { return }
