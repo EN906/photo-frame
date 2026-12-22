@@ -27,6 +27,10 @@ final class WebEditor: NSObject {
         view.underPageBackgroundColor = UIColor(named: "Stage")
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.keyboardDismissMode = .interactive
+        if #available(iOS 26, *) {
+            // The page paints the area under the navigation bar itself.
+            view.scrollView.topEdgeEffect.isHidden = true
+        }
         #if DEBUG
         view.isInspectable = true
         #endif
@@ -109,9 +113,25 @@ extension WebEditor: WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-struct WebEditorView: UIViewRepresentable {
+/// The page fills the screen behind the bars. It learns how much of it they cover from the safe area,
+/// so the last card can be scrolled clear of the tab strip.
+struct WebEditorView: UIViewControllerRepresentable {
     let editor: WebEditor
+    let barHeight: CGFloat
 
-    func makeUIView(context: Context) -> WKWebView { editor.view }
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func makeUIViewController(context: Context) -> Host { Host(page: editor.view) }
+    func updateUIViewController(_ host: Host, context: Context) { host.additionalSafeAreaInsets.bottom = barHeight }
+
+    final class Host: UIViewController {
+        private let page: WKWebView
+
+        init(page: WKWebView) {
+            self.page = page
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+        override func loadView() { view = page }
+    }
 }

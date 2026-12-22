@@ -87,7 +87,7 @@ final class EditorModel {
     func pageWentAway() {
         isReady = false
         finishPick([])
-        if let job, !job.isFinished { self.job = nil; notice = "記憶體不足，輸出沒有完成。照片和調整都還在，可以再輸出一次，或先縮小長邊。" }
+        if let job, !job.isFinished { self.job = nil; notice = "記憶體不足，這次沒有完成。照片和調整都還在，可以再試一次，或先在「輸出」縮小長邊。" }
     }
 
     /// `files` are the photos open in the page, nil while it is still taking some in.

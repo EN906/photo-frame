@@ -55,6 +55,7 @@ struct DocumentPage: View {
             view.navigationDelegate = context.coordinator
             view.uiDelegate = context.coordinator
             view.isOpaque = false
+            view.backgroundColor = .systemBackground
             view.load(URLRequest(url: URL(string: "pframe://app/\(file)?app")!))
             return view
         }

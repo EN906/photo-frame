@@ -4,14 +4,17 @@ import UniformTypeIdentifiers
 struct EditorView: View {
     @Bindable var model: EditorModel
     @State private var showsAbout = false
+    @State private var barHeight: CGFloat = 0
 
     var body: some View {
         NavigationStack {
-            WebEditorView(editor: model.web)
+            WebEditorView(editor: model.web, barHeight: barHeight)
                 .ignoresSafeArea()
                 .overlay { if !model.isReady { Loading() } }
                 .overlay(alignment: .center) { ReadingNote(reading: model.reading) }
-                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    bottomBar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
                 .navigationTitle("參數邊框")
                 .navigationBarTitleDisplayMode(.inline)
@@ -19,6 +22,7 @@ struct EditorView: View {
                 .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar { topBar }
         }
+        .tint(Color("AccentColor"))
         .sheet(isPresented: $model.showsPhotoPicker) {
             PhotoPicker(limit: model.pickerLimit, model: model).ignoresSafeArea()
         }
@@ -34,19 +38,25 @@ struct EditorView: View {
         ToolbarItem(placement: .topBarLeading) {
             Button("關於", systemImage: "info.circle") { showsAbout = true }
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItem(placement: .topBarTrailing) {
             Button("加入照片", systemImage: "photo.badge.plus") { model.choosePhotos() }
                 .keyboardShortcut("o")
                 .disabled(!model.isReady)
-            if model.photoCount > 1 {
-                Menu("輸出") {
-                    Button("輸出這張", systemImage: "photo") { model.export(all: false) }
-                    Button("輸出全部 \(model.photoCount) 張", systemImage: "photo.stack") { model.export(all: true) }
-                }
-            } else if model.photoCount == 1 {
-                Button("輸出") { model.export(all: false) }
-                    .keyboardShortcut("s")
+        }
+        if model.photoCount > 0 {
+            if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+            ToolbarItem(placement: .topBarTrailing) { saveButton }
+        }
+    }
+
+    @ViewBuilder private var saveButton: some View {
+        if model.photoCount > 1 {
+            Menu("儲存") {
+                Button("儲存這張", systemImage: "photo") { model.export(all: false) }
+                Button("儲存全部 \(model.photoCount) 張", systemImage: "photo.stack") { model.export(all: true) }
             }
+        } else {
+            Button("儲存") { model.export(all: false) }.keyboardShortcut("s")
         }
     }
 
@@ -68,6 +78,13 @@ struct EditorView: View {
                 .padding(.horizontal, 20)
             }
             TabStrip(model: model)
+        }
+        .padding(.top, 14)
+        // The page fades out under the bar, so neither gets in the way of reading the other.
+        .background {
+            LinearGradient(stops: [.init(color: Color("Page").opacity(0), location: 0), .init(color: Color("Page").opacity(0.92), location: 0.55)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
         }
         // Attached to the bar, so on iPad the question points at the bottom of the screen.
         .confirmationDialog("圖片從哪裡來？", isPresented: $model.asksImageSource, titleVisibility: .visible) {
@@ -92,6 +109,8 @@ private struct TabStrip: View {
                         Image(systemName: tab.symbol)
                             .font(.system(size: 17, weight: isCurrent ? .semibold : .regular))
                             .frame(height: 21)
+                            // Some symbols turn into words in Chinese.
+                            .environment(\.locale, Locale(identifier: "en"))
                         Text(tab.title)
                             .font(.system(size: 10, weight: isCurrent ? .semibold : .medium))
                             .lineLimit(1)

@@ -46,13 +46,13 @@ struct ExportSheet: View {
                 if let current { details(of: current) }
                 if !job.photos.isEmpty { actions }
                 if job.failed > 0, job.isFinished {
-                    Text("有 \(job.failed) 張沒有輸出成功。可以先關掉放大修復，或縮小長邊再試一次。")
+                    Text("有 \(job.failed) 張沒有完成。可以先關掉放大修復，或在「輸出」縮小長邊再試一次。")
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
-            .navigationTitle(job.total > 1 ? "輸出 \(job.total) 張" : "輸出這張")
+            .navigationTitle(job.total > 1 ? "儲存 \(job.total) 張" : "儲存這張")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -100,7 +100,7 @@ struct ExportSheet: View {
     }
 
     private var progressText: String {
-        let count = job.total > 1 ? "輸出中 \(job.current + 1) / \(job.total)" : "輸出中"
+        let count = job.total > 1 ? "製作中 \(job.current + 1) / \(job.total)" : "製作中"
         return job.note.isEmpty ? count : count + "・" + job.note
     }
 
