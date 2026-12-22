@@ -22,7 +22,7 @@ struct EditorView: View {
         .sheet(isPresented: $model.showsPhotoPicker) {
             PhotoPicker(limit: model.pickerLimit, model: model).ignoresSafeArea()
         }
-        .fileImporter(isPresented: $model.showsFileImporter, allowedContentTypes: [.image, .svg]) { model.importFiles($0) }
+        .fileImporter(isPresented: $model.showsFileImporter, allowedContentTypes: [.image, .svg]) { model.importFile($0) }
         .sheet(item: $model.job) { ExportSheet(job: $0, model: model) }
         .sheet(isPresented: $showsAbout) { AboutView() }
         .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {

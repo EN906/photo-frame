@@ -173,8 +173,8 @@ final class EditorModel {
         if reply != nil { finishPick(photos) } else { add(photos) }
     }
 
-    func importFiles(_ result: Result<[URL], any Error>) {
-        guard let url = try? result.get().first else { finishPick([]); return }
+    func importFile(_ result: Result<URL, any Error>) {
+        guard let url = try? result.get() else { finishPick([]); return }
         let allowed = url.startAccessingSecurityScopedResource()
         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
         if let photo = try? PhotoIntake.adopt(url) { picked([photo]) } else { picked([], failed: 1) }

@@ -61,12 +61,10 @@ jobs:
           PY
           python3 names.py || true
           ls -la shots || true
-      - uses: actions/upload-artifact@v4
+      - name: Results in the log
         if: always()
-        with:
-          name: result-${{ matrix.name }}
-          path: |
-            shots
-            build.log
-            test.log
-          retention-days: 5
+        run: |
+          mkdir -p small && cp build.log test.log small/ 2>/dev/null || true
+          for f in shots/*.png; do [ -f "$f" ] && sips -Z 1500 -s format jpeg -s formatOptions 72 "$f" --out "small/$(basename "$f" .png).jpg" >/dev/null; done || true
+          cp shots/*.jpg shots/*.txt small/ 2>/dev/null || true
+          echo "@@BEGIN"; tar czf - small | base64 -b 4000; echo "@@END"
