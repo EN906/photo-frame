@@ -16,13 +16,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: iphone, device: 'iPhone 18 Pro' }
+          - { name: ios26-iphone, os: macos-26, xcode: '26.6', runtime: iOS-26-5, device: 'iPhone 17 Pro' }
+          - { name: ios27-iphone, os: xcode-27, xcode: '27.2', runtime: iOS-27-2, device: 'iPhone 18 Pro' }
     name: test-${{ matrix.name }}
-    runs-on: xcode-27
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       DEVICE: ${{ matrix.device }}
+      RUNTIME: ${{ matrix.runtime }}
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -34,7 +36,7 @@ jobs:
           cat > pick.py <<'PY'
           import json, os, sys
           d = json.load(sys.stdin)['devices']
-          print([x['udid'] for k, v in sorted(d.items()) if 'iOS-27-2' in k for x in v if x['name'] == os.environ['DEVICE']][0])
+          print([x['udid'] for k, v in sorted(d.items()) if os.environ['RUNTIME'] in k for x in v if x['name'] == os.environ['DEVICE']][0])
           PY
           ID=$(xcrun simctl list devices available -j | python3 pick.py)
           echo "ID=$ID" >> $GITHUB_ENV
