@@ -124,7 +124,8 @@ final class EditorTests: XCTestCase {
         // With a frame the picture grows and keeps every pixel of the photo.
         model.select(.layout)
         try await js("if (!document.getElementById('c-frame-on').checked) document.getElementById('c-frame-on').click()")
-        let framed = try XCTUnwrap(try await export().photos.first)
+        let second = try await export()
+        let framed = try XCTUnwrap(second.photos.first)
         XCTAssertGreaterThan(framed.height, 1600)
         XCTAssertEqual(framed.file.lastPathComponent, "IMG_1001_frame.jpg")
         let shot = XCTAttachment(contentsOfFile: framed.file)
