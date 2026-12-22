@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: ios26-iphone, os: macos-26, xcode: '26.6', runtime: iOS-26-5, device: 'iPhone 17 Pro' }
+          - { name: ios26-iphone, os: macos-15, xcode: '26.3', runtime: iOS-26-1, device: 'iPhone 17 Pro' }
           - { name: ios27-iphone, os: xcode-27, xcode: '27.2', runtime: iOS-27-2, device: 'iPhone 18 Pro' }
     name: test-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
