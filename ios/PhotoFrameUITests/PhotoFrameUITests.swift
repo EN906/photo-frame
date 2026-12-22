@@ -22,8 +22,16 @@ final class PhotoFrameUITests: XCTestCase {
         place.buttons.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
     }
 
+    /// The Photos app asks whether it may send notifications; that question would cover everything else.
+    private func answerSystemQuestions() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let no = button("不允許", "Don’t Allow", in: springboard)
+        if no.waitForExistence(timeout: 3) { no.tap(); pause(1) }
+    }
+
     private func launch() {
         app.launch()
+        answerSystemQuestions()
         XCTAssertTrue(app.buttons["選擇照片"].firstMatch.waitForExistence(timeout: 120), "the app is ready")
         pause(2)
     }
@@ -111,10 +119,12 @@ final class PhotoFrameUITests: XCTestCase {
         let library = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
         library.launch()
         pause(5)
+        answerSystemQuestions()
         for _ in 0..<3 {
             let go = button("繼續", "Continue", "以後再說", "Not Now", in: library)
             if go.waitForExistence(timeout: 4) { go.tap(); pause(2) }
         }
+        answerSystemQuestions()
         guard photos(in: library).firstMatch.waitForExistence(timeout: 15) else { shot("library"); XCTFail("no photo to share"); return }
         photos(in: library).firstMatch.tap()
         pause(3)
@@ -158,5 +168,14 @@ final class PhotoFrameUITests: XCTestCase {
         XCTAssertTrue(app.buttons["save"].firstMatch.waitForExistence(timeout: 120))
         pause(2.5)
         shot("finished")
+        app.buttons["完成"].firstMatch.tap()
+        pause(1)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            pause(3)
+            tab("filter", wait: 3)
+            shot("landscape")
+            XCUIDevice.shared.orientation = .portrait
+        }
     }
 }

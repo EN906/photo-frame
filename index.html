@@ -5589,7 +5589,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     clearTimeout(toastTimer);$('#toast').hidden=true;
     var ticket=++detailJob, dialog=$('#inspect'),before=$('#detailBefore'),after=$('#detailAfter');
     var cancel=function(){return ticket!==detailJob || p!==currentPhoto();};
-    var text=$('#inspectMsg');dialog.hidden=false;
+    var text=$('#inspectMsg');dialog.hidden=false;appState();
     document.body.classList.add('noscroll');$('#inspectClose').focus();
     text.textContent='讀取原始像素…';
     $('#detailStack').hidden=true;$('#limitAI').hidden=true;$('#limitAI').disabled=true;
@@ -5645,7 +5645,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     finally {if(o&&o.url)dropImg(o);}
   }
   function closeInspect(){
-    ++detailJob;$('#inspect').hidden=true;
+    ++detailJob;$('#inspect').hidden=true;appState();
     releaseCanvas($('#detailBefore'));releaseCanvas($('#detailAfter'));
     $('#limitAI').onclick=null;document.body.classList.remove('noscroll');requestRender();
   }
@@ -6745,7 +6745,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     appTimer = setTimeout(function () {
       appTimer = 0;
       var real = photos.filter(function (p) { return !p.sample; });
-      tell({ t: 'state', tab: activeTab, count: real.length, room: photoRoom(),
+      tell({ t: 'state', tab: activeTab, count: real.length, room: photoRoom(), overlay: !$('#inspect').hidden || !$('#docSheet').hidden,
         files: taking ? null : real.map(function (p) { return handed.get(p.file) || ''; }).filter(Boolean) });
     }, 0);
   }
@@ -6860,12 +6860,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     $('#docFrame').src = file;
     $('#docSheet').hidden = false;
     document.body.classList.add('noscroll');
+    appState();
     $('#docClose').focus();
   }
   function closeDoc() {
     $('#docSheet').hidden = true;
     $('#docFrame').removeAttribute('src');
     document.body.classList.remove('noscroll');
+    appState();
   }
 
   /* ---------- export sheet ---------- */
@@ -7069,6 +7071,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       restore: restoreSession,
       tab: function (name) { if (name !== activeTab) { selectTab(name); window.scrollTo(0, 0); } },
       export: function (all) {
+        if (exporting) { toast('上一次還在收尾，稍等一下再按'); return; }
         var cp = currentPhoto();
         appExport(all ? photos.filter(function (p) { return !p.sample; }) : cp && !cp.sample ? [cp] : []);
       },

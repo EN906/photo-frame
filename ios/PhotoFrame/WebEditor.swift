@@ -6,18 +6,19 @@ import WebKit
 /// saving and sharing to the code here.
 @MainActor
 final class WebEditor: NSObject {
-    let view: WKWebView
     weak var model: EditorModel?
-    private let tap = UISelectionFeedbackGenerator()
+    private lazy var tap = UISelectionFeedbackGenerator()
 
-    override init() {
+    /// Made when it is first shown. A web view that exists before UIKit has started crashes the app at the first touch.
+    private(set) lazy var view = makeView()
+
+    private func makeView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(PageServer(), forURLScheme: PageServer.scheme)
         // The page picks its colour handling by what it runs in, so it has to see the same engine as in Safari.
         configuration.applicationNameForUserAgent = "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1"
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
-        view = WKWebView(frame: UIScreen.main.bounds, configuration: configuration)
-        super.init()
+        let view = WKWebView(frame: .zero, configuration: configuration)
         view.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "pframe")
         view.navigationDelegate = self
         view.uiDelegate = self
@@ -35,6 +36,7 @@ final class WebEditor: NSObject {
         view.isInspectable = true
         #endif
         view.load(URLRequest(url: PageServer.page))
+        return view
     }
 
     func call(_ script: String, _ arguments: [String: Any] = [:]) {
@@ -64,7 +66,7 @@ extension WebEditor: WKScriptMessageHandlerWithReply {
         case "ready":
             model.pageIsReady()
         case "state":
-            model.update(tab: text("tab"), count: int("count"), room: int("room"), files: body["files"] as? [String])
+            model.update(tab: text("tab"), count: int("count"), room: int("room"), files: body["files"] as? [String], overlay: body["overlay"] as? Bool ?? false)
         case "keep":
             Session.save(text("json"))
         case "tap":

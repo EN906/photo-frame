@@ -41,6 +41,8 @@ final class EditorModel {
     private(set) var isReady = false
     private(set) var tab = Tab.fix
     private(set) var photoCount = 0
+    /// The page shows something over itself, such as the detail view.
+    private(set) var hidesBars = false
     private(set) var room = 30
     /// How many photos from last time can be picked up again. Nil once that has been answered.
     private(set) var unfinished: Int?
@@ -66,7 +68,7 @@ final class EditorModel {
 
     private init() {
         web.model = self
-        try? FileManager.default.removeItem(at: PageServer.finished)
+        clearFinished()
         if let photos = Session.load()?["photos"] as? [[String: Any]] { unfinished = photos.count } else { Session.clear() }
     }
 
@@ -94,8 +96,9 @@ final class EditorModel {
     }
 
     /// `files` are the photos open in the page, nil while it is still taking some in.
-    func update(tab: String, count: Int, room: Int, files: [String]?) {
+    func update(tab: String, count: Int, room: Int, files: [String]?, overlay: Bool) {
         if let tab = Tab(rawValue: tab), tab != self.tab { self.tab = tab }
+        if overlay != hidesBars { hidesBars = overlay }
         photoCount = count
         self.room = room
         if count > 0 { unfinished = nil }
@@ -232,6 +235,9 @@ final class EditorModel {
     }
 
     // MARK: Export
+
+    /// The finished pictures are saved or shared by now, or not wanted.
+    func clearFinished() { try? FileManager.default.removeItem(at: PageServer.finished) }
 
     func exportBegan(_ count: Int) { job = ExportJob(total: count) }
 

@@ -25,7 +25,7 @@ struct EditorView: View {
             PhotoPicker(limit: model.pickerLimit, model: model).ignoresSafeArea()
         }
         .fileImporter(isPresented: $model.showsFileImporter, allowedContentTypes: [.image, .svg]) { model.importFile($0) }
-        .sheet(item: $model.job) { ExportSheet(job: $0, model: model) }
+        .sheet(item: $model.job, onDismiss: model.clearFinished) { ExportSheet(job: $0, model: model) }
         .sheet(isPresented: $showsAbout) { AboutView() }
         .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("好") {}
@@ -79,8 +79,10 @@ struct EditorView: View {
             }
             TabStrip(model: model)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, isStart ? 30 : 14)
+        .opacity(model.hidesBars ? 0 : 1)
+        .allowsHitTesting(!model.hidesBars)
+        .frame(maxWidth: .infinity, maxHeight: model.hidesBars ? 0 : nil)
+        .padding(.top, model.hidesBars ? 0 : isStart ? 30 : 14)
         // The page fades out under the bar, so neither gets in the way of reading the other.
         .background {
             LinearGradient(stops: [.init(color: Color("Page").opacity(0), location: 0), .init(color: Color("Page").opacity(isStart ? 1 : 0.92), location: isStart ? 0.14 : 0.55)], startPoint: .top, endPoint: .bottom)
@@ -124,6 +126,7 @@ private struct TabStrip: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Label(tab.title, systemImage: tab.symbol) }
                 .accessibilityIdentifier("tab-" + tab.rawValue)
             }
         }
