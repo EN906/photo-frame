@@ -18,11 +18,9 @@ struct EditorView: View {
                 .ignoresSafeArea(.keyboard, edges: .bottom)
                 .navigationTitle("參數邊框")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(.hidden, for: .navigationBar)
-                .toolbarColorScheme(.dark, for: .navigationBar)
+                .darkTopBar()
                 .toolbar { topBar }
         }
-        .tint(Color("AccentColor"))
         .sheet(isPresented: $model.showsPhotoPicker) {
             PhotoPicker(limit: model.pickerLimit, model: model).ignoresSafeArea()
         }
@@ -32,6 +30,7 @@ struct EditorView: View {
         .alert(model.notice ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
             Button("好") {}
         }
+        .tint(Color("AccentColor"))
     }
 
     @ToolbarContentBuilder private var topBar: some ToolbarContent {
@@ -61,8 +60,9 @@ struct EditorView: View {
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 10) {
-            if model.isReady, model.photoCount == 0 {
+        let isStart = model.isReady && model.photoCount == 0
+        return VStack(spacing: 10) {
+            if isStart {
                 VStack(spacing: 8) {
                     Button { model.choosePhotos() } label: {
                         Label("選擇照片", systemImage: "photo.on.rectangle.angled").font(.headline).frame(maxWidth: .infinity)
@@ -79,10 +79,11 @@ struct EditorView: View {
             }
             TabStrip(model: model)
         }
-        .padding(.top, 14)
+        .frame(maxWidth: .infinity)
+        .padding(.top, isStart ? 30 : 14)
         // The page fades out under the bar, so neither gets in the way of reading the other.
         .background {
-            LinearGradient(stops: [.init(color: Color("Page").opacity(0), location: 0), .init(color: Color("Page").opacity(0.92), location: 0.55)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [.init(color: Color("Page").opacity(0), location: 0), .init(color: Color("Page").opacity(isStart ? 1 : 0.92), location: isStart ? 0.14 : 0.55)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
@@ -157,6 +158,15 @@ private struct ReadingNote: View {
 }
 
 extension View {
+    /// The photo stands on a dark stage in light and dark mode, and the bar above it belongs to the stage.
+    @ViewBuilder func darkTopBar() -> some View {
+        if #available(iOS 26, *) {
+            toolbarBackground(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
+        } else {
+            toolbarBackground(Color("Stage"), for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
+        }
+    }
+
     /// Glass on iOS 26 and later, the usual bar before that.
     @ViewBuilder func floatingBar() -> some View {
         if #available(iOS 26, *) {
@@ -167,7 +177,11 @@ extension View {
     }
 
     @ViewBuilder func prominentButton() -> some View {
-        if #available(iOS 26, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
+        if #available(iOS 26, *) {
+            foregroundStyle(Color("OnAccent")).buttonStyle(.glassProminent)
+        } else {
+            foregroundStyle(Color("OnAccent")).buttonStyle(.borderedProminent)
+        }
     }
 
     @ViewBuilder func secondaryButton() -> some View {

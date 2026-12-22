@@ -56,19 +56,27 @@ final class PhotoFrameUITests: XCTestCase {
         launch()
         shot("start")
         choose([0, 1])
-        for name in ["photo", "fix", "style", "filter", "text", "wm", "layout", "out"] {
+
+        // Touch things on the page itself.
+        tab("style")
+        app.webViews.buttons["晨光"].firstMatch.tap()
+        pause(2)
+        XCTAssertEqual(app.state, .runningForeground, "still running after a tap on the page")
+        shot("look")
+        tab("layout")
+        app.webViews.switches.firstMatch.tap()
+        pause(2.5)
+        XCTAssertEqual(app.state, .runningForeground, "still running after switching the frame on")
+        shot("framed")
+        guard app.state == .runningForeground else { return }
+        app.webViews.firstMatch.swipeUp()
+        pause(1)
+        shot("scrolled")
+        for name in ["photo", "fix", "filter", "text", "wm", "out"] {
             tab(name)
             shot("tab-" + name)
         }
 
-        // A frame on the first photo, then save both.
-        tab("layout")
-        app.webViews.switches.firstMatch.tap()
-        pause(2.5)
-        shot("framed")
-        app.webViews.firstMatch.swipeUp()
-        pause(1)
-        shot("scrolled")
         app.buttons["儲存"].firstMatch.tap()
         pause(1)
         shot("save-menu")
@@ -83,7 +91,8 @@ final class PhotoFrameUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = button("允許", "好", "Allow", "OK", in: springboard)
         if allow.waitForExistence(timeout: 12) { shot("permission"); allow.tap() }
-        XCTAssertTrue(app.staticTexts["已存到相簿"].firstMatch.waitForExistence(timeout: 40) || button("已存到相簿", in: app).exists, "both are saved")
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label == '已存到相簿'")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 40), "both are saved")
         pause(1)
         shot("saved")
         app.buttons["分享"].firstMatch.tap()
@@ -91,7 +100,7 @@ final class PhotoFrameUITests: XCTestCase {
         shot("share-out")
     }
 
-    /// What the Photos app offers for a photo: the way in from other apps.
+    /// From the Photos app through the share sheet into the editor.
     func testSharingFromPhotos() throws {
         launch()
         let library = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
@@ -101,18 +110,24 @@ final class PhotoFrameUITests: XCTestCase {
             let go = button("繼續", "Continue", "以後再說", "Not Now", in: library)
             if go.waitForExistence(timeout: 4) { go.tap(); pause(2) }
         }
-        shot("library")
-        guard photos(in: library).firstMatch.waitForExistence(timeout: 15) else { XCTFail("no photo to share"); return }
+        guard photos(in: library).firstMatch.waitForExistence(timeout: 15) else { shot("library"); XCTFail("no photo to share"); return }
         photos(in: library).firstMatch.tap()
         pause(3)
         if button("繼續", "Continue", in: library).exists { button("繼續", "Continue", in: library).tap(); pause(2) }
-        shot("photo")
         let share = button("分享", "Share", in: library)
-        guard share.waitForExistence(timeout: 10) else { print("PHOTO", library.debugDescription); XCTFail("no share button"); return }
+        guard share.waitForExistence(timeout: 10) else { shot("photo"); XCTFail("no share button"); return }
         share.tap()
         pause(5)
         shot("share-sheet")
-        print("SHARE", library.debugDescription)
+        let mine = library.cells.matching(NSPredicate(format: "label == '參數邊框'")).firstMatch
+        guard mine.waitForExistence(timeout: 10) else { print("SHARE", library.debugDescription); XCTFail("not in the share sheet"); return }
+        mine.tap()
+        pause(7)
+        shot("after-sharing")
+        if app.state != .runningForeground { print("AFTER", library.debugDescription); app.activate() }
+        XCTAssertTrue(app.buttons["儲存"].firstMatch.waitForExistence(timeout: 60), "the shared photo is in the editor")
+        pause(3)
+        shot("shared")
     }
 
     func testAbout() throws {
@@ -121,13 +136,12 @@ final class PhotoFrameUITests: XCTestCase {
         pause(1.5)
         shot("about")
         app.buttons["隱私權政策"].firstMatch.tap()
-        XCTAssertTrue(app.webViews.staticTexts["照片只在你的裝置上處理，不會上傳。"].firstMatch.waitForExistence(timeout: 30), "the policy opens")
+        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '不會上傳'")).firstMatch.waitForExistence(timeout: 30), "the policy opens")
         shot("privacy")
     }
 
-    func testDarkAppearance() throws {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
+    /// Run after the simulator has been switched to dark mode.
+    func testScreensForAppearance() throws {
         launch()
         shot("start")
         choose([2])

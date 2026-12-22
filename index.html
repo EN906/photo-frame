@@ -704,6 +704,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     function viaImg() { return decodeBlob(blob).then(function (d) { URL.revokeObjectURL(d.url); return d.img; }); }
   }
   function closeBitmap(b) { if (b && typeof b.close === 'function') { try { b.close(); } catch (e) { /* ignore */ } } }
+  // iOS can take back the memory behind canvases and bitmaps, mostly while the page is in the background. What was
+  // drawn on them is then gone and they draw nothing, not even black.
+  function isBlank(src) {
+    var c = makeCanvas(8, 8), g = c.getContext('2d', { willReadFrequently: true }), d;
+    try { g.drawImage(src, 0, 0, 8, 8); d = g.getImageData(0, 0, 8, 8).data; } catch (e) { return true; }
+    for (var i = 3; i < d.length; i += 4) if (d[i]) return false;
+    return true;
+  }
 
   /* ---------- sharp resizing ---------- */
   // Safari (and iPhone home-screen apps) decode a large <img> at 1/2, 1/4 or 1/8 size whenever it is drawn smaller,
@@ -3704,19 +3712,27 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
 
   /* ---------- photos ---------- */
-  function ingest(file) {
-    var exifRaw = {}, meta = null;
-    return Promise.all([readExif(file), readPhotoMeta(file)]).then(function (r) {
-      exifRaw = r[0];
-      meta = r[1];
-      return decodeBlob(file);
-    }).then(function (d) {
+  // The working copy of a photo, at most PREV_LONG long. An empty one is decoded once more.
+  function preview(file, tries) {
+    return decodeBlob(file).then(function (d) {
       var dd = dims(d.img);
       if (!dd.w || !dd.h) { dropImg(d); throw new Error('size'); }
       var k = Math.min(1, PREV_LONG / Math.max(dd.w, dd.h));
       var c = scaledCopy(d.img, Math.max(1, Math.round(dd.w * k)), Math.max(1, Math.round(dd.h * k)), WORK_SPACE);
       dropImg(d);
-      var thumb = makeThumb(c, 180), scene=readScene(c), ev=sceneEv(exifRaw);
+      if (tries >= 2 || !isBlank(c)) return { canvas: c, size: dd };
+      releaseCanvas(c);
+      return pause(300).then(function () { return preview(file, tries + 1); });
+    });
+  }
+  function ingest(file) {
+    var exifRaw = {}, meta = null;
+    return Promise.all([readExif(file), readPhotoMeta(file)]).then(function (r) {
+      exifRaw = r[0];
+      meta = r[1];
+      return preview(file, 0);
+    }).then(function (r) {
+      var c = r.canvas, dd = r.size, thumb = makeThumb(c, 180), scene=readScene(c), ev=sceneEv(exifRaw);
       if(ev!==undefined)scene.ev=ev;
       return canvasToBlob(c, 'image/jpeg', 0.95).then(function (blob) {
         releaseCanvas(c);
@@ -3851,6 +3867,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         });
       });
     }).catch(function (e) { console.warn('shared photos', e); });
+  }
+  // Back from the background: if the photo's pixels were lost, decode it again and redraw all that was made from it.
+  function revive() {
+    if (document.hidden || exporting || !currentPrev || !isBlank(currentPrev)) return;
+    if (currentPrev === sampleCanvas) sampleCanvas = makeSample();
+    thumbBase.key = null;
+    tintCanvas = null; tintColor = '';
+    setCurrent(currentId);
   }
   function removePhoto(id) {
     var i = -1;
@@ -7033,6 +7057,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       });
     });
     window.addEventListener('resize', requestRender);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(revive, 50); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', requestRender);
   }
   // iOS app: the app calls these from its own buttons.

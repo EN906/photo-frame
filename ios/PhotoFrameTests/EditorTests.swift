@@ -1,3 +1,4 @@
+import CoreImage
 import CoreLocation
 import ImageIO
 import UniformTypeIdentifiers
@@ -67,11 +68,12 @@ final class EditorTests: XCTestCase {
     }
 
     private func removeAll() async throws {
-        while model.photoCount > 0 {
-            let before = model.photoCount
-            try await js("document.getElementById('tab-photo').click(); document.querySelector('#panel-photo .card-h button').click()")
-            try await wait("photo removed") { self.model.photoCount < before }
+        let end = Date.now.addingTimeInterval(60)
+        while model.photoCount > 0, Date.now < end {
+            try await js("document.getElementById('tab-photo').click(); document.querySelector('#panel-photo .card-h button')?.click()")
+            try await Task.sleep(for: .milliseconds(400))
         }
+        XCTAssertEqual(model.photoCount, 0)
     }
 
     private func export(all: Bool = false) async throws -> ExportJob {
@@ -94,10 +96,13 @@ final class EditorTests: XCTestCase {
         XCTAssertGreaterThan(bottom, 40, "the page ends above the tab strip")
         let wide = try await number("return document.documentElement.scrollWidth - innerWidth")
         XCTAssertLessThanOrEqual(wide, 0, "nothing sticks out sideways")
-        let p3 = try await js("return document.createElement('canvas').getContext('2d', { colorSpace: 'display-p3' }).getContextAttributes().colorSpace") as? String
-        XCTAssertEqual(p3, "display-p3")
         let gl = try await js("return !!document.createElement('canvas').getContext('webgl2')") as? Bool
         XCTAssertEqual(gl, true)
+    }
+
+    /// Older systems have no wide-colour canvas everywhere; the page then works in sRGB.
+    private func hasP3() async throws -> Bool {
+        try await js("try { return document.createElement('canvas').getContext('2d', { colorSpace: 'display-p3' }).getContextAttributes().colorSpace === 'display-p3'; } catch (e) { return false; }") as? Bool ?? false
     }
 
     func testFinishedFileKeepsSizeDateCameraAndPlace() async throws {
@@ -115,7 +120,10 @@ final class EditorTests: XCTestCase {
         XCTAssertEqual(all[kCGImagePropertyPixelWidth] as? Int, 2400)
         XCTAssertEqual((all[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFModel] as? String, "iPhone 15 Pro Max")
         XCTAssertEqual((all[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String, "2026:05:04 17:42:30")
-        XCTAssertEqual(all[kCGImagePropertyProfileName] as? String, "Display P3")
+        let p3 = try await hasP3()
+        print("wide colour:", p3)
+        if #available(iOS 26, *) { XCTAssertTrue(p3) }
+        XCTAssertEqual(all[kCGImagePropertyProfileName] as? String, p3 ? "Display P3" : "sRGB IEC61966-2.1")
         let info = ShotInfo(first.file)
         XCTAssertEqual(info.date, ISO8601DateFormatter().date(from: "2026-05-04T17:42:30+08:00"))
         XCTAssertEqual(try XCTUnwrap(info.location).coordinate.latitude, 25.0339, accuracy: 0.001)
@@ -161,9 +169,41 @@ final class EditorTests: XCTestCase {
         let framed = try await js("document.getElementById('tab-layout').click(); return document.getElementById('c-frame-on').checked") as? Bool
         XCTAssertEqual(framed, true, "the first photo has its frame again")
         try await removeAll()
-        try await Task.sleep(for: .seconds(1.5))
-        XCTAssertNil(Session.load(), "nothing is offered again once the photos are removed")
+        try await wait("session emptied", 30) { Session.load() == nil }
         XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: PhotoIntake.folder.path))?.count ?? 0, 0, "and their files are gone")
+    }
+
+    private func gainMaps(_ file: URL) throws -> [String] {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
+        var kinds = [("Apple", kCGImageAuxiliaryDataTypeHDRGainMap)]
+        if #available(iOS 18, *) { kinds.append(("ISO", kCGImageAuxiliaryDataTypeISOGainMap)) }
+        return kinds.filter { CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, $0.1) != nil }.map(\.0)
+    }
+
+    /// From a HEIC with HDR, as the camera writes it, to the finished JPEG: the highlights keep their extra brightness.
+    func testHDRSurvivesFromHEICToTheFinishedFile() async throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("this HEIC can only be made on iOS 18 and later") }
+        let size = CGRect(x: 0, y: 0, width: 1600, height: 1200)
+        let grey = CIImage(color: CIColor(red: 0.35, green: 0.4, blue: 0.5)).cropped(to: size)
+        let spot = CGRect(x: 500, y: 400, width: 600, height: 400)
+        let details: [String: Any] = [kCGImagePropertyExifDictionary as String: [kCGImagePropertyExifDateTimeOriginal as String: "2026:05:04 17:42:30"]]
+        let normal = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: spot).composited(over: grey).settingProperties(details)
+        let bright = CIImage(color: CIColor(red: 4, green: 4, blue: 4, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!)!).cropped(to: spot).composited(over: grey)
+        let heic = URL.temporaryDirectory.appending(path: "IMG_1006.HEIC")
+        try CIContext().writeHEIFRepresentation(of: normal, to: heic, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!, options: [.hdrImage: bright])
+        print("gain maps in the HEIC:", try gainMaps(heic))
+        let taken = try PhotoIntake.adopt(heic)
+        print("gain maps in the JPEG:", try gainMaps(taken.file))
+        XCTAssertFalse(try gainMaps(taken.file).isEmpty, "the JPEG made from the HEIC keeps the HDR gain map")
+
+        try await removeAll()
+        model.add([taken])
+        try await wait("photo added") { self.model.photoCount == 1 }
+        let job = try await export()
+        let finished = try XCTUnwrap(job.photos.first)
+        print("kept:", finished.kept, "gain maps in the finished file:", try gainMaps(finished.file))
+        XCTAssertTrue(finished.kept.contains("HDR"))
+        XCTAssertFalse(try gainMaps(finished.file).isEmpty, "iOS finds the gain map in the finished file")
     }
 
     func testZoomRepairRuns() async throws {

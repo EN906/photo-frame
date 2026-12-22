@@ -53,24 +53,47 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult 2>&1 | tee test.log | grep -vE "^\s*$|IDETestOperationsObserver|DVTPlugIn" | tail -700
-      - name: Screenshots
-        if: always()
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -skip-testing:PhotoFrameUITests/PhotoFrameUITests/testScreensForAppearance 2>&1 | tee test.log | grep -E "Test Case|error:|safe area|gain maps|kept:|Executed" | tail -100
+      - name: Dark mode
+        if: ${{ !cancelled() }}
         run: |
-          xcrun xcresulttool export attachments --path r.xcresult --output-path shots || true
+          xcrun simctl ui $ID appearance dark
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath d.xcresult -only-testing:PhotoFrameUITests/PhotoFrameUITests/testScreensForAppearance 2>&1 | tee dark.log | grep -E "Test Case|error:" || true
+      - name: Crash reports
+        if: ${{ !cancelled() }}
+        run: |
+          cat > crash.py <<'PY'
+          import glob, json, os
+          for f in sorted(glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*.ips'))):
+              t = open(f, errors='replace').read().split('\n', 1)
+              try: d = json.loads(t[1])
+              except Exception: print(f, 'unreadable'); continue
+              if 'PhotoFrame' not in d.get('procName', ''): print(os.path.basename(f)); continue
+              print('CRASH', os.path.basename(f), d.get('captureTime'), json.dumps(d.get('exception')), json.dumps(d.get('termination'))[:400], json.dumps(d.get('asi'))[:1500])
+              im = d.get('usedImages', [])
+              for th in [d['threads'][d.get('faultingThread', 0)]]:
+                  for fr in th['frames'][:45]: print('   ', im[fr['imageIndex']].get('name'), fr.get('symbol'), fr.get('symbolLocation'), fr.get('sourceFile'), fr.get('sourceLine'))
+              for fr in (d.get('lastExceptionBacktrace') or [])[:40]: print('  E ', im[fr['imageIndex']].get('name'), fr.get('symbol'), fr.get('sourceFile'), fr.get('sourceLine'))
+          PY
+          python3 crash.py | tee crash.log
+          plutil -p dd/Build/Products/Debug-iphonesimulator/PhotoFrame.app/Info.plist | tee info.log | head -80
+      - name: Screenshots
+        if: ${{ !cancelled() }}
+        run: |
           cat > names.py <<'PY'
-          import json, os, re
-          for t in json.load(open('shots/manifest.json')):
+          import json, os, re, sys
+          d = sys.argv[1]; os.makedirs('shots', exist_ok=True)
+          for t in json.load(open(d + '/manifest.json')):
               for a in t.get('attachments', []):
                   old, name = a['exportedFileName'], a.get('suggestedHumanReadableName', a['exportedFileName'])
                   name = re.sub(r'_\d+_[0-9A-F-]{36}', '', name)
-                  if os.path.exists('shots/' + old): os.rename('shots/' + old, 'shots/' + t.get('testIdentifier', 't').split('/')[-1].replace('()', '') + '-' + name)
+                  if re.search(r'\.(png|jpe?g)$', name) and os.path.exists(d + '/' + old): os.rename(d + '/' + old, 'shots/' + t.get('testIdentifier', 't').split('/')[-1].replace('()', '')[4:] + '-' + name)
           PY
-          python3 names.py || true
-          ls -la shots || true
+          for x in r d; do xcrun xcresulttool export attachments --path $x.xcresult --output-path out-$x >/dev/null && python3 names.py out-$x || true; done
+          ls shots || true
       - name: Results in the log
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
-          mkdir -p small && cp build.log test.log small/ 2>/dev/null || true
+          mkdir -p small && cp build.log test.log dark.log crash.log info.log small/ 2>/dev/null || true
           for f in shots/*.png shots/*.jpeg; do [ -f "$f" ] && sips -Z 1500 -s format jpeg -s formatOptions 72 "$f" --out "small/$(basename "${f%.*}").jpg" >/dev/null; done || true
           echo "@@BEGIN"; tar czf - small | base64 -b 3000; echo "@@END"

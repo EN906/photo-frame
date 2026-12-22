@@ -59,7 +59,8 @@ final class EditorModel {
     @ObservationIgnored private var reply: CheckedContinuation<[IncomingPhoto], Never>?
     @ObservationIgnored private var waiting: [IncomingPhoto] = []
     @ObservationIgnored private var opened: [IncomingPhoto] = []
-    @ObservationIgnored private var wasReady = false
+    /// What was open when iOS closed the page.
+    @ObservationIgnored private var lost: [String: Any]?
     /// Handed to the page but not yet open in it, so their files have to stay.
     @ObservationIgnored private var underway: Set<String> = []
 
@@ -73,11 +74,11 @@ final class EditorModel {
 
     func pageIsReady() {
         isReady = true
-        if wasReady, let session = Session.load() {
-            // iOS closed the page while the app was in the background: put everything back without asking.
-            web.restore(session)
+        if let lost {
+            // iOS closed the page to free memory: put everything back without asking.
+            web.restore(lost)
+            self.lost = nil
         }
-        wasReady = true
         if !waiting.isEmpty {
             web.add(waiting)
             waiting = []
@@ -86,6 +87,8 @@ final class EditorModel {
 
     func pageWentAway() {
         isReady = false
+        lost = Session.load()
+        keepFiles(of: lost)
         finishPick([])
         if let job, !job.isFinished { self.job = nil; notice = "記憶體不足，這次沒有完成。照片和調整都還在，可以再試一次，或先在「輸出」縮小長邊。" }
     }
@@ -137,7 +140,13 @@ final class EditorModel {
 
     func continueLastTime() {
         guard let session = Session.load() else { unfinished = nil; return }
+        keepFiles(of: session)
         web.restore(session)
+    }
+
+    private func keepFiles(of session: [String: Any]?) {
+        let photos = session?["photos"] as? [[String: Any]] ?? []
+        underway.formUnion(photos.compactMap { $0["url"] as? String })
     }
 
     // MARK: Picking
