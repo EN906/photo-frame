@@ -122,7 +122,10 @@ final class PhotoFrameUITests: XCTestCase {
             let aperture = app.webViews.sliders.matching(NSPredicate(format: "label BEGINSWITH '光圈'")).firstMatch, back = app.webViews.staticTexts["後面"].firstMatch
             for _ in 0..<4 where !aperture.isHittable || !back.isHittable { app.webViews.firstMatch.swipeUp(velocity: .slow); pause(1) }
             if n == 0 { print("SLIDERS", app.webViews.sliders.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" }, "BACK", back.exists, back.frame) }
-            aperture.adjust(toNormalizedSliderPosition: 0.35)
+            // The knob stands at f/2.8; a finger takes it to the right.
+            aperture.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.5)).press(forDuration: 0.15, thenDragTo: aperture.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            pause(1)
+            print("LAB", name, "aperture", aperture.value ?? "-")
             pause(2)
             back.tap()
             told(name + " slider, tap")

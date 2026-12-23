@@ -382,41 +382,54 @@ final class EditorTests: XCTestCase {
 
     func testNumbers() async throws {
         let told = try await js(#"""
-        const all = [], get = async (f) => { for (let i = 0; i < 20; i++) { try { return await (await fetch(f)).text(); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); } } throw new Error('no ' + f); };
-        async function one(name) {
-        let src = await get(name); const told = []; const at = performance.now();
-        function go() {
-        const swap = (a, b) => { if (src.split(a).length !== 2) throw new Error('no ' + a); src = src.replace(a, b); };
-        swap('window.Bokeh = {', 'window.Bokeh2 = {');
-        swap("    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n", "    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n    window.__pass(gl, key, list, w, h);\n");
-        let last = performance.now();
-        window.__pass = (gl, key, list, w, h) => {
-          const row = [key, w, h];
-          list.forEach((t, k) => {
-            gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); const bytes = t.f === gl.RGBA8, px = bytes ? new Uint8Array(w * h * 4) : new Float32Array(w * h * 4), m = [0, 0, 0, 0], q = [0, 0, 0, 0];
-            gl.readPixels(0, 0, w, h, gl.RGBA, bytes ? gl.UNSIGNED_BYTE : gl.FLOAT, px);
-            for (let i = 0; i < px.length; i++) m[i & 3] += px[i] / (w * h);
-            // How much neighbours in a row differ, in the left half.
-            for (let y = 0; y < h; y += 3) for (let x = 0; x < (w >> 1) - 2; x++) for (let c = 0; c < 4; c++) q[c] += Math.abs(px[4 * (y * w + x) + c] - px[4 * (y * w + x + 1) + c]) / ((w >> 1) - 2) / Math.ceil(h / 3);
-            row.push(m.map((v) => +v.toPrecision(4)), q.map((v) => +v.toPrecision(3)));
-          });
-          gl.readBuffer(gl.COLOR_ATTACHMENT0);
-          row.push(gl.getError(), Math.round(performance.now() - last)); last = performance.now(); told.push(row);
+        const get = async (f) => { for (let i = 0; i < 20; i++) { try { return await (await fetch(f)).text(); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); } } throw new Error('no ' + f); };
+        const base = await get('vendor/bokeh.js?v=1');
+        const H1 = 'texture(uH,P/uFrom).r', S1 = 'texture(uSpan,(vec2(q)+0.5)/uFrom).rg';
+        const variants = {
+          'as is': [],
+          'lod in take': [[H1, 'textureLod(uH,P/uFrom,0.0).r']],
+          'lod in fit': [[S1, 'textureLod(uSpan,(vec2(q)+0.5)/uFrom,0.0).rg']],
+          'no light': [["A+=vec4(dec(s)*(1.0+uLight*h),1.0)*t;", "A+=vec4(dec(s),1.0)*t;"]],
+          'no dec': [["A+=vec4(dec(s)*(1.0+uLight*h),1.0)*t;", "A+=vec4(s*(1.0+uLight*h),1.0)*t;"]],
+          'flat take': [["if(max(r.x,r.y)>0.0){vec2 u=", "{vec2 u="], ["if(t>0.0){\\n'", "{\\n'"], [H1, 'textureLod(uH,P/uFrom,0.0).r']],
+          'flat take and fit': [["if(max(r.x,r.y)>0.0){vec2 u=", "{vec2 u="], ["if(t>0.0){\\n'", "{\\n'"], [H1, 'textureLod(uH,P/uFrom,0.0).r'],
+            ["a=vec4(0.0,0.0,0.0,0.5);b=vec4(r,0.5,0.0);if(r.x-r.y>=0.05){\\n'", "bool edge=r.x-r.y>=0.05;{\\n'"], [S1, 'textureLod(uSpan,(vec2(q)+0.5)/uFrom,0.0).rg'],
+            ["a=vec4(n,P-dot(n,M+c0));\\n'", "a=edge?vec4(n,P-dot(n,M+c0)):vec4(0.0,0.0,0.0,0.5);\\n'"],
+            ["b=vec4(G.xy,G.z/(G.z+G.w),smoothstep(0.08,0.16,G.x-G.y)*smoothstep(0.25,0.55,dot(n,Q)/max(V,0.01)));}}'", "b=edge?vec4(G.xy,G.z/(G.z+G.w),smoothstep(0.08,0.16,G.x-G.y)*smoothstep(0.25,0.55,dot(n,Q)/max(V,0.01))):vec4(r,0.5,0.0);}}'"]]
         };
-        new Function(src)();
         const W = 600, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
         g.fillStyle = 'rgb(178,196,214)'; g.fillRect(0, 0, W, H);
         for (let x = 0, i = 0; x < W; x += 12, i++) { g.fillStyle = i % 2 ? 'rgb(120,136,150)' : 'rgb(205,214,222)'; g.fillRect(x, 0, 6, H); }
-        const px = g.getImageData(0, 0, W, H), D = new Float32Array(60 * 80); for (let i = 0; i < D.length; i++) D[i] = i % 60 < 30 ? .1 : .9;
-        Bokeh2.apply(px.data, W, H, { w: 60, h: 80, data: D }, { focus: .9, lo: .8, hi: 1.2, f: 1.4, light: .25, blades: 0, near: true, scale: 1, key: '' });
-        let n = 0, v = 0; for (let y = 100; y < 700; y++) for (let x = 40; x < 200; x++) { v += Math.abs(px.data[4 * (y * W + x)] - px.data[4 * (y * W + x + 1)]); n++; }
-        return { rough: +(v / n).toFixed(3) };
-        
+        const D = new Float32Array(60 * 80); for (let i = 0; i < D.length; i++) D[i] = i % 60 < 30 ? .1 : .9;
+        const all = [];
+        for (const [name, changes] of Object.entries(variants)) {
+          let src = base; const out = { name }, at = performance.now();
+          try {
+            for (const [a, b] of [...changes, ['window.Bokeh = {', 'window.Bokeh2 = {'], ["    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n", "    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n    window.__pass(gl, key, list, w, h);\n"]]) {
+              if (src.split(a).length !== 2) throw new Error('no ' + a); src = src.replace(a, b);
+            }
+            let taken = 0;
+            window.__pass = (gl, key, list, w, h) => {
+              if (key !== 'fit' && (key !== 'take' || taken++)) return;
+              list.forEach((t, k) => {
+                gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); const px = new Float32Array(w * h * 4), m = [0, 0, 0, 0]; gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, px);
+                for (let i = 0; i < px.length; i++) m[i & 3] += px[i] / (w * h);
+                out[key + k] = m.map((v) => +v.toPrecision(4));
+                // The last number of each pixel in a small part of the picture, as it lies there.
+                if (!changes.length && k === 0) { const rows = []; for (let y = 96; y < 104; y++) { const r = []; for (let x = Math.round(w * .42); x < Math.round(w * .42) + 32; x++) r.push(+px[4 * (y * w + x) + 3].toFixed(2)); rows.push(r.join(' ')); } out[key + 'Part'] = rows; const near = []; for (let y = 96; y < 104; y++) { const r = []; for (let x = 8; x < 40; x++) r.push(+px[4 * (y * w + x) + 3].toFixed(2)); near.push(r.join(' ')); } out[key + 'Left'] = near; }
+              });
+              gl.readBuffer(gl.COLOR_ATTACHMENT0);
+            };
+            new Function(src)();
+            const px = g.getImageData(0, 0, W, H);
+            Bokeh2.apply(px.data, W, H, { w: 60, h: 80, data: D }, { focus: .9, lo: .8, hi: 1.2, f: 1.4, light: .25, blades: 0, near: true, scale: 1, key: '' });
+            let n = 0, v = 0; for (let y = 100; y < 700; y++) for (let x = 40; x < 200; x++) { v += Math.abs(px.data[4 * (y * W + x)] - px.data[4 * (y * W + x + 1)]); n++; }
+            out.rough = +(v / n).toFixed(3);
+          } catch (e) { out.error = String(e && e.message || e); }
+          out.ms = Math.round(performance.now() - at); all.push(out); await new Promise((r) => setTimeout(r, 1200));
         }
-        let r; try { r = go(); } catch (e) { r = { error: String(e && e.message || e) }; }
-        r.name = name; r.ms = Math.round(performance.now() - at); r.passes = told; all.push(r);
-        }
-        for (const f of ['vendor/bokeh.js?v=1', 'vendor/bokeh-old.js?v=1', 'vendor/bokeh.js?v=2', 'vendor/bokeh.js?v=3']) { try { await one(f); } catch (e) { all.push({ name: f, error: String(e) }); } await new Promise((r) => setTimeout(r, 2500)); }
+        const dbg = document.createElement('canvas').getContext('webgl2'), info = dbg && dbg.getExtension('WEBGL_debug_renderer_info');
+        all.push({ gpu: info ? dbg.getParameter(info.UNMASKED_RENDERER_WEBGL) : '-', ext: dbg ? dbg.getSupportedExtensions().filter((x) => /float|linear/.test(x)) : [] });
         return JSON.stringify(all);
         """#) as? String
         print("NUMBERS", told ?? "-")
