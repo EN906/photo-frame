@@ -1,5 +1,5 @@
 // Offline cache for the photo frame app. Bump CACHE when you change any file.
-const CACHE = 'pframe-studio-e7659e895d';
+const CACHE = 'pframe-studio-016ca5bd10';
 const ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,8 @@ const ASSETS = [
   "./vendor/jpeg-decoder.js",
   "./vendor/zoomsr.js?v=2",
   "./vendor/zoomsr-x4.bin?v=2",
+  "./vendor/depth.js?v=1",
+  "./vendor/bokeh.js?v=1",
   "./vendor/facefinder",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
@@ -76,6 +78,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // The depth model is big and fetched only when 散景 is used; the page keeps it in a cache of its own.
+  if (url.pathname.endsWith('/vendor/depth-s.bin')) return;
   if (req.mode === 'navigate') {
     // Fresh page when online, cached page when offline. Only the app's own page becomes the offline copy:
     // opening another file of the site (the APK, the sitemap, a picture) must not replace it.

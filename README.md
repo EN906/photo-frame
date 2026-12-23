@@ -1,7 +1,7 @@
 # 照片參數邊框 Photo Frame
 
-免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
-A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair for photos taken with digital zoom. Works on iPhone, Android and desktop; photos never leave your device.
+免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
+A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable lens blur, plus AI repair for photos taken with digital zoom. Works on iPhone, Android and desktop; photos never leave your device.
 
 **網址 Website：https://en906.github.io/photo-frame/** ｜ **Android App（APK）：[下載 Download](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)**
 
@@ -13,11 +13,12 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 
 作者：EN906
 
-替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。加到 iPhone 主畫面後：
+替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能事後調整散景，修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。加到 iPhone 主畫面後：
 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
+- 「散景」讓背景像用大光圈鏡頭拍的那樣模糊，光圈從 f/0.95 到 f/16 都能調。打開後點一下照片，選要清楚的地方，沒點的話會先對到人臉或前面的主體。清楚範圍、光斑的亮度和形狀，還有前面的東西要不要一起模糊，都可以改；判斷錯的地方用手塗就能修。遠近是用 AI 從一張照片估計的，頭髮、鐵絲網、玻璃和倒影比較容易出錯。網頁版第一次打開要下載約 25 MB 的模型，之後離線也能用。
 - 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%（「德味」這組為 25%），依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
 - 「德味」這組可選經典、生動、沉穩、濃郁、濃郁柔和與銀鹽黑白。人像可以先試濃郁柔和，夜景招牌可試底片組的夜燈柔暈。各款都是模擬的近似色調，和相機、底片廠商沒有關係。在 iPhone 上會直接用 Display P3 的顏色計算，色彩比較飽滿。
 - 「風格」有 14 種色調（另有原樣）：膚色底調主要改變皮膚的底色，氛圍調整整張照片。每種都能再調亮暗、濃淡和強度。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，兩者可以一起用。
@@ -87,7 +88,7 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 - 網站本身是公開的，有網址的人都能用這個工具，但網站裡沒有你的任何照片或設定。
 - 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你裝置上的這個 App 裡；網頁版和 Android App 不會記下照片和每張照片的調整，關掉就沒了。iOS App 會把編到一半的照片留在 App 裡，移除照片就會清掉。
 - 輸出的檔案預設會寫入原圖的位置。要公開分享又不想透露地點，到「輸出」把「寫入位置」關掉。
-- 數位放大修復的 AI 模型放在網站裡，修復也是在你的裝置上算的，照片一樣不會上傳。
+- 數位放大修復和散景的 AI 模型放在網站裡，都是在你的裝置上算的，照片一樣不會上傳。
 - Android App 版平常不需要任何權限：照片從系統的挑選畫面或你按「分享」傳進來，存檔用 Android 的相簿介面，不會讀你其他的照片。只有收到相機接力傳來的照片時，才會問一次能不能發通知（用來提醒你有新照片可以加框）。
 
 ### 授權
@@ -105,6 +106,7 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 - pico.js 和 facefinder 人臉偵測模型（MIT）：找出照片裡的人臉，讓磨皮只作用在皮膚上
 - jpeg-js 0.4.4 解碼器（BSD-3-Clause，源自 pdf.js 的 Apache-2.0 程式）：精確讀出照片裡的 HDR 增益圖
 - Real-ESRGAN 的 realesr-general-x4v3 模型權重（BSD-3-Clause，Xintao Wang）：數位放大修復的 AI 超解析；在瀏覽器裡用 WebGL 2 執行的程式是本專案自己寫的
+- Depth Anything V2 Small 模型權重（Apache-2.0，Lihe Yang 等人）：散景用來估計遠近；權重轉成 8 位元，執行的程式也是本專案自己寫的
 - certified-android-devices（MIT）：Android App 用來查手機名稱的清單
 - Montserrat、Playfair Display、Bebas Neue、IBM Plex Mono：SIL Open Font License 1.1，取自 Fontsource
 
@@ -116,11 +118,12 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 
 Author: EN906
 
-Photo Frame adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed, and it can repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. Once you add it to your iPhone home screen:
+Photo Frame adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed. It can also blur the background after the fact, and repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. Once you add it to your iPhone home screen:
 
 - It opens full screen, like an app
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
+- 散景 (Lens blur) blurs the background as a fast lens would, anywhere from f/0.95 to f/16. Switch it on, then tap the photo to choose what stays sharp; until you do, it focuses on a face or on the subject in front. You can change how deep the sharp zone is, how bright the light spots are and their shape, and whether things in front blur too, and paint over anything it got wrong. An AI model estimates the distances from the single photo, so hair, wire fences, glass and reflections are where mistakes show up. The website downloads the model, about 25 MB, the first time; after that it works offline.
 - Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the 德味 group) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
 - The 德味 group (classic rangefinder-style colour) includes Classic, Vivid, Calm, Rich, Rich Soft and Silver Monochrome. Try Rich Soft for portraits or Night Halation in the film group for neon. All looks are simulated approximations with no connection to any camera or film maker. On iPhone they work directly in Display P3, so colours stay rich.
 - The Style tab offers 14 colour styles plus the original: undertones mainly change the base colour of skin, and moods change the whole photo. Each has brightness, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the 濾鏡 (Filter) tab go on top, and the two can be combined.
@@ -192,7 +195,7 @@ See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#englis
 - The website is public, so anyone with the link can use the tool, but it contains none of your photos or settings.
 - Your export settings, model names, logo and watermark image are stored only in the app on your own device. The website and the Android app do not keep your photos or their adjustments; they are gone when you close them. The iOS app keeps unfinished photos inside the app and clears them when you remove them.
 - By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off 寫入位置 (Write location) in the 輸出 (Export) tab.
-- The AI model for 數位放大修復 (Digital Zoom Repair) is part of the website, and the repair also runs on your device, so photos are still never uploaded.
+- The AI models for 數位放大修復 (Digital Zoom Repair) and 散景 (Lens blur) are part of the website, and both run on your device, so photos are still never uploaded.
 - The Android app normally asks for no permissions: photos come in through the system picker or when you share them to it, and saving goes through Android's gallery interface, so it never reads your other photos. Only after a photo arrives from the camera hand-off does it ask, once, whether it may show notifications (to tell you a new photo is ready for a frame).
 
 ### License
@@ -210,6 +213,7 @@ See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#englis
 - pico.js and its facefinder face-detection cascade (MIT): find the faces in a photo so skin smoothing works only on skin
 - jpeg-js 0.4.4 decoder (BSD-3-Clause, based on pdf.js code under Apache-2.0): reads the HDR gain map inside a photo exactly
 - Real-ESRGAN's realesr-general-x4v3 model weights (BSD-3-Clause, Xintao Wang): the AI super-resolution behind 數位放大修復 (Digital Zoom Repair); the code that runs it in the browser with WebGL 2 was written for this project
+- Depth Anything V2 Small model weights (Apache-2.0, Lihe Yang et al.): estimate distances for 散景 (Lens blur); the weights were converted to 8 bits, and the code that runs them was written for this project
 - certified-android-devices (MIT): the list the Android app looks up phone names in
 - Montserrat, Playfair Display, Bebas Neue and IBM Plex Mono: SIL Open Font License 1.1, from Fontsource
 

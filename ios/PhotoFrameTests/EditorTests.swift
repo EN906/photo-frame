@@ -383,12 +383,102 @@ final class EditorTests: XCTestCase {
         XCTAssertEqual(job.photos.count, 1)
     }
 
+    // MARK: Lens blur
+
+    /// A drawn room: a striped wall at the back, a floor that comes towards the viewer and a box with a fine pattern in front.
+    private func room(name: String) throws -> URL {
+        let width = 1200, height = 1600, horizon = 672.0, space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        func color(_ red: Double, _ green: Double, _ blue: Double) { context.setFillColor(CGColor(colorSpace: space, components: [red / 255, green / 255, blue / 255, 1])!) }
+        func shape(_ corners: [(Double, Double)]) { context.addLines(between: corners.map { CGPoint(x: $0.0, y: $0.1) }); context.fillPath() }
+        color(178, 196, 214)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        for (index, x) in stride(from: 0, to: width, by: 12).enumerated() {
+            if index % 2 == 0 { color(205, 214, 222) } else { color(120, 136, 150) }
+            context.fill(CGRect(x: x, y: 0, width: 6, height: Int(horizon)))
+        }
+        let rows = (0...14).map { horizon + (Double(height) - horizon) * pow(Double($0) / 14, 2) }
+        func side(_ column: Int, _ y: Double) -> Double { 600 + Double(column) * 420 * (y - horizon + 30) / (Double(height) - horizon) }
+        for row in 0..<14 {
+            for column in -12..<12 {
+                if (row + column) % 2 == 0 { color(92, 64, 44) } else { color(196, 150, 96) }
+                shape([(side(column, rows[row]), rows[row]), (side(column + 1, rows[row]), rows[row]), (side(column + 1, rows[row + 1]), rows[row + 1]), (side(column, rows[row + 1]), rows[row + 1])])
+            }
+        }
+        color(40, 28, 20)
+        context.fillEllipse(in: CGRect(x: 300, y: 1326, width: 654, height: 110))
+        color(188, 40, 36)
+        context.fill(CGRect(x: 360, y: 576, width: 504, height: 800))
+        color(236, 226, 210)
+        for y in stride(from: 576, to: 1376, by: 12) {
+            for x in stride(from: 360, to: 864, by: 12) where (x + y) / 12 % 2 == 1 { context.fill(CGRect(x: x, y: y, width: 12, height: min(12, 1376 - y))) }
+        }
+        color(110, 22, 20)
+        shape([(864, 576), (934, 526), (934, 1306), (864, 1376)])
+        color(226, 90, 80)
+        shape([(360, 576), (430, 526), (934, 526), (864, 576)])
+        let file = URL.temporaryDirectory.appending(path: name)
+        try? FileManager.default.removeItem(at: file)
+        let target = try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(target, context.makeImage()!, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(target))
+        return file
+    }
+
+    /// How much neighbouring pixels differ in one part of a picture.
+    private func detail(_ file: URL, _ part: CGRect) throws -> Double {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil)), image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let crop = try XCTUnwrap(image.cropping(to: part)), width = crop.width, height = crop.height
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
+        context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let values = [UInt8](Data(bytes: context.data!, count: width * height))
+        var sum = 0
+        for row in 0..<height { for column in 1..<width { sum += abs(Int(values[row * width + column]) - Int(values[row * width + column - 1])) } }
+        return Double(sum) / Double(height * (width - 1))
+    }
+
+    func testLensBlurSoftensTheBackgroundOnly() async throws {
+        try await removeAll()
+        let original = try room(name: "IMG_1008.JPG")
+        model.add([try PhotoIntake.adopt(original)])
+        try await wait("photo added") { self.model.photoCount == 1 }
+        try await setFrame(false)
+        model.select(.dof)
+        let available = try await js("return DepthNet.available() && Bokeh.available() ? '' : DepthNet.error() + ' ' + Bokeh.error()") as? String
+        XCTAssertEqual(available, "", "the graphics chip can do it")
+        let start = Date.now
+        try await js("document.getElementById('c-dof-on').click(); await new Promise(r => setTimeout(r, 300));")
+        var note = "…"
+        while !note.isEmpty, start.timeIntervalSinceNow > -400 {
+            try await Task.sleep(for: .milliseconds(100))
+            note = try await js("return document.getElementById('dofStatus').textContent") as? String ?? ""
+        }
+        print("LENS BLUR depth took", String(format: "%.1f s", -start.timeIntervalSinceNow))
+        XCTAssertEqual(note, "", "the depth is worked out")
+        let blur = try await js("const r = document.getElementById('c-dof-f'); r.value = 2; r.dispatchEvent(new Event('input', { bubbles: true })); const t = performance.now(), a = Bokeh.apply; window.__ms = []; Bokeh.apply = function () { const t = performance.now(); a.apply(this, arguments); __ms.push(Math.round(performance.now() - t)); }; await new Promise(r => setTimeout(r, 2500)); return document.querySelector('#c-dof-f').getAttribute('aria-valuetext') + ' preview ' + __ms.join() + ' ms'") as? String
+        let job = try await export()
+        let finished = try XCTUnwrap(job.photos.first)
+        XCTAssertEqual([finished.width, finished.height], [1200, 1600])
+        print("LENS BLUR", blur ?? "-", "all runs", try await js("return __ms.join()") ?? "-")
+        let wall = CGRect(x: 60, y: 100, width: 240, height: 300), box = CGRect(x: 420, y: 700, width: 400, height: 500)
+        let before = (try detail(original, wall), try detail(original, box)), after = (try detail(finished.file, wall), try detail(finished.file, box))
+        print("LENS BLUR wall", before.0, "->", after.0, "box", before.1, "->", after.1)
+        XCTAssertLessThan(after.0, before.0 * 0.35, "the wall behind is soft")
+        XCTAssertGreaterThan(after.1, before.1 * 0.9, "the box in front stays sharp")
+        let shot = XCTAttachment(contentsOfFile: finished.file)
+        shot.name = "lens-blur"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testTheServerOnlyHandsOutItsOwnFiles() async throws {
         let codes = try await js("""
         const out = [];
-        for (const p of ['vendor/pico.js', 'fonts/fonts.css', 'licenses.html', 'Info.plist', 'in/none', '../PhotoFrame']) out.push((await fetch(p)).status);
+        for (const p of ['vendor/pico.js', 'vendor/depth-s.bin?v=1', 'fonts/fonts.css', 'licenses.html', 'Info.plist', 'in/none', '../PhotoFrame']) out.push((await fetch(p)).status);
         return out.join(' ');
         """) as? String
-        XCTAssertEqual(codes, "200 200 200 404 404 404")
+        XCTAssertEqual(codes, "200 200 200 200 404 404 404")
     }
 }

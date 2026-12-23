@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>照片參數邊框｜相機參數浮水印、邊框與數位放大修復</title>
-<meta name="description" content="免費、免安裝的照片工具：替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，有模糊背景、資訊條、底片等畫框；還能修復數位放大拍糊的照片、去手震、修偏色。iPhone、Android 都能用，照片只在裝置上處理，不會上傳。">
+<meta name="description" content="免費、免安裝的照片工具：替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，有模糊背景、資訊條、底片等畫框；還能事後調整散景、修復數位放大拍糊的照片、去手震、修偏色。iPhone、Android 都能用，照片只在裝置上處理，不會上傳。">
 <link rel="canonical" href="https://en906.github.io/photo-frame/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="照片參數邊框">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:url" content="https://en906.github.io/photo-frame/">
 <meta property="og:title" content="照片參數邊框｜相機參數浮水印、邊框與數位放大修復">
-<meta property="og:description" content="替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能修復數位放大拍糊的照片。免安裝，照片不上傳。">
+<meta property="og:description" content="替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、修復數位放大拍糊的照片。免安裝，照片不上傳。">
 <meta property="og:image" content="https://en906.github.io/photo-frame/icons/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,15 +25,15 @@
   "alternateName": ["參數邊框", "Photo Frame"],
   "url": "https://en906.github.io/photo-frame/",
   "image": "https://en906.github.io/photo-frame/icons/og-image.png",
-  "description": "替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，還能修復數位放大拍糊的照片、去手震、修偏色。照片只在裝置上處理，不會上傳。",
+  "description": "替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，還能事後調整散景、修復數位放大拍糊的照片、去手震、修偏色。照片只在裝置上處理，不會上傳。",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "iOS, Android, Windows, macOS",
-  "browserRequirements": "需要 JavaScript；數位放大修復需要 WebGL 2",
+  "browserRequirements": "需要 JavaScript；數位放大修復和散景需要 WebGL 2",
   "inLanguage": "zh-Hant",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" },
   "downloadUrl": "https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk",
-  "featureList": ["相機參數邊框與浮水印", "模糊背景、資訊條、35mm 底片、相紙等畫框", "數位放大修復（AI 超解析）", "去手震、去眩光、去霧、白平衡", "保留拍攝日期、相機資訊與 HDR"],
+  "featureList": ["相機參數邊框與浮水印", "模糊背景、資訊條、35mm 底片、相紙等畫框", "散景：光圈、對焦點、光斑都能調", "數位放大修復（AI 超解析）", "去手震、去眩光、去霧、白平衡", "保留拍攝日期、相機資訊與 HDR"],
   "author": { "@type": "Person", "name": "EN906", "url": "https://github.com/EN906" }
 }
 </script>
@@ -123,7 +123,7 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 .thumb.add{display:grid;place-items:center;border:1.5px dashed var(--line);color:var(--muted);font-size:1.5rem;line-height:1;background:none}
 
 .panel{grid-area:panel;display:grid;gap:12px;min-width:0}
-.tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.tabs{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
 .tab{border:0;background:none;padding:9px 0;border-radius:9px;font-size:clamp(.72rem,3.3vw,.86rem);color:var(--muted);cursor:pointer;white-space:nowrap}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 3px var(--shadow)}
 .tabpanel{display:grid;gap:12px;min-width:0}
@@ -254,9 +254,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 #zoneSummary{font-size:.8rem;color:var(--muted);margin-right:auto}
 #zoneBar{z-index:3}
 #zoneBar button,#pickBar button{padding:4px 2px;white-space:nowrap}
-#viewRaw,#zoomStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
+#viewRaw,#zoomStatus,#dofStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
 #viewRaw{right:10px;cursor:pointer;min-height:38px}
-#zoomStatus{left:10px;pointer-events:none}
+#zoomStatus,#dofStatus{left:10px;pointer-events:none}
+#zoomStatus:not([hidden])+#dofStatus{bottom:50px}
+.ends{display:flex;justify-content:space-between;margin:-8px calc(4.4rem + 10px) 0 calc(6.4rem + 10px);font-size:.74rem;color:var(--muted)}
+.plain{padding:0 4px}
 #viewRaw:active{background:#080a0c}
 .stage-inner.drawing #viewRaw,.stage-inner.picking #viewRaw,.stage-inner.drawing #sampleBadge,.stage-inner.picking #sampleBadge{display:none}
 #detailStack{touch-action:none;cursor:ew-resize;display:grid;position:relative;justify-self:center;max-width:100%;background:#121416}
@@ -270,7 +273,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 #docFrame{display:block;width:100%;height:min(76vh,860px);border:0;border-radius:10px}
 #resProgress{white-space:normal}
 #panel-fix .card{scroll-margin-top:49vh}
-@media(max-width:530px){.stage-inner{height:min(39svh,410px)}.tabs{gap:0;padding:2px}.tab{min-height:42px}.top p{font-size:.8rem}.readout:empty{display:none}.row{gap:6px;grid-template-columns:6.4em minmax(0,1fr) 3.55em}.row.wide{grid-template-columns:6.4em minmax(0,1fr)}.card{padding:12px}.actions .btn{padding-inline:11px}}
+@media(max-width:530px){.stage-inner{height:min(39svh,410px)}.tabs{gap:0;padding:2px}.tab{min-height:42px}.top p{font-size:.8rem}.readout:empty{display:none}.row{gap:6px;grid-template-columns:6.4em minmax(0,1fr) 3.55em}.ends{margin-inline:calc(6.4rem + 6px) calc(3.55rem + 6px)}.row.wide{grid-template-columns:6.4em minmax(0,1fr)}.card{padding:12px}.actions .btn{padding-inline:11px}}
 /* iOS app (ios/): the app's own bars take the place of the title, tabs and action bar */
 .in-app body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .in-app input[type=text]{-webkit-user-select:text;user-select:text}
@@ -288,7 +291,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   <header class="top">
     <div>
       <h1>照片參數邊框</h1>
-      <p>調色、望遠修復與局部反光處理，照片留在裝置上。</p>
+      <p>調色、散景、望遠修復與局部反光處理，照片留在裝置上。</p>
     </div>
     <div class="readout" id="readout" aria-live="polite"></div>
   </header>
@@ -301,6 +304,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       <button type="button" class="hold" id="viewRaw">按住看原圖</button>
       <span class="badge right" id="rawBadge" hidden>原圖</span>
       <span id="zoomStatus" hidden role="status"></span>
+      <span id="dofStatus" hidden role="status"></span>
       <span class="badge" id="sampleBadge">範例照片</span>
       <span class="badge right" id="origBadge" hidden>修復前</span>
       <div class="busy" id="busy" hidden><span id="busyText">讀取中</span></div>
@@ -313,6 +317,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     <div class="tabs" role="tablist" aria-label="調整項目">
       <button class="tab" role="tab" type="button" id="tab-photo" aria-controls="panel-photo" aria-selected="false">照片</button>
       <button class="tab" role="tab" type="button" id="tab-fix" aria-controls="panel-fix" aria-selected="false">修復</button>
+      <button class="tab" role="tab" type="button" id="tab-dof" aria-controls="panel-dof" aria-selected="false">散景</button>
       <button class="tab" role="tab" type="button" id="tab-style" aria-controls="panel-style" aria-selected="false">風格</button>
       <button class="tab" role="tab" type="button" id="tab-filter" aria-controls="panel-filter" aria-selected="false">濾鏡</button>
       <button class="tab" role="tab" type="button" id="tab-text" aria-controls="panel-text" aria-selected="false">文字</button>
@@ -322,6 +327,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     </div>
     <section class="tabpanel" role="tabpanel" id="panel-photo" aria-labelledby="tab-photo" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-fix" aria-labelledby="tab-fix" hidden></section>
+    <section class="tabpanel" role="tabpanel" id="panel-dof" aria-labelledby="tab-dof" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-style" aria-labelledby="tab-style" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-filter" aria-labelledby="tab-filter" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-text" aria-labelledby="tab-text" hidden></section>
@@ -371,6 +377,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 <script src="vendor/pico.js"></script>
 <script src="vendor/jpeg-decoder.js"></script>
 <script src="vendor/zoomsr.js?v=2"></script>
+<script src="vendor/depth.js?v=1"></script>
+<script src="vendor/bokeh.js?v=1"></script>
 <script>
 (function () {
   'use strict';
@@ -435,6 +443,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       grade: false, gShH: 200, gShS: 0, gMiH: 35, gMiS: 0, gHiH: 40, gHiS: 0, gBal: 0,
       sky: false, skyEv: 0, skyCon: 0, skySat: 0, skyTemp: 0, landEv: 0, landWarm: 0, skyAny: false },
     sty: { style: 'standard', tone: 0, color: 0, palette: 50, tex: 'none', texAmt: 50, grain: false, grainAmt: 35, grainAuto: false, bg: true },
+    // x and y: the spot in focus, 0..1 across and down the photo, -1 while it is found automatically.
+    dof: { on: false, f: 2.8, x: -1, y: -1, zone: 10, light: 25, blades: 0, near: true, text: false, marks: [] },
     aliases: {}
   };
 
@@ -581,6 +591,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function isObj(o) { return o && typeof o === 'object' && !Array.isArray(o); }
   function merge(base, over) {
+    if (Array.isArray(base) && !base.length) return Array.isArray(over) ? over : base;
     if (Array.isArray(base)) return base.map(function (b, i) { return over && over[i] !== undefined ? merge(b, over[i]) : b; });
     if (isObj(base)) {
       if (Object.keys(base).length === 0) return isObj(over) ? over : base;
@@ -794,7 +805,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
 
   /* ---------- EXIF ---------- */
-  var PICK = ['Make', 'Model', 'FNumber', 'ExposureTime', 'ISO', 'FocalLength', 'FocalLengthIn35mmFormat', 'LensModel', 'DateTimeOriginal', 'CreateDate', 'DigitalZoomRatio'];
+  var PICK = ['Make', 'Model', 'FNumber', 'ExposureTime', 'ISO', 'FocalLength', 'FocalLengthIn35mmFormat', 'LensModel', 'DateTimeOriginal', 'CreateDate', 'DigitalZoomRatio', 'SubjectArea', 'ExifImageWidth', 'ExifImageHeight'];
   function readExif(file) {
     if (!window.exifr || !file) return Promise.resolve({});
     return window.exifr.parse(file, { pick: PICK }).then(function (t) { return t || {}; }).catch(function () { return {}; });
@@ -861,6 +872,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var o = p.ov[t[0]];
       if (o != null && String(o).trim() !== '') v[t[0]] = String(o).trim();
     });
+    if (p.s && dofOn(p.s) && p.s.dof.text) v.f = dofText(p.s);
     return v;
   }
   function resolveTpl(tpl, vals) {
@@ -2382,12 +2394,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (tex === 'glow') glowData(d, w, h, a, space);
     else if (tex === 'film') filmData(d, w, h, a, space);
   }
-  function applyFilter(c, g, w, h, s, vals, space, N, fix, scope) {
+  function applyFilter(c, g, w, h, s, vals, space, N, fix, scope, dof) {
     var f = lookEffects(s), fx = (PRESETS[f.preset] || PRESETS.none).fx || {};
     var lut = getLUT(s, N, space), doFix = fixActive(fix), doStyle = styleActive(s), doSky = skyOn(s);
-    if (lut || f.sharpen > 0 || doFix || doStyle || doSky) {
+    if (lut || f.sharpen > 0 || doFix || doStyle || doSky || dof) {
       var id = g.getImageData(0,0,w,h,{colorSpace:space||'srgb'});
       if (doFix) fixData(id.data, w, h, fix, space, false, scope);
+      // The lens comes after the repairs, which need the photo sharp, and before every look.
+      if (dof) dofData(id.data, w, h, dof, scope && scope + '|' + fixSig(fix));
       var grid = doSky ? gridAt(id.data, w, h, 900) : null, area = doSky ? skyArea(grid, s.scene && s.scene.ev) : null;
       if (doStyle) styleData(id.data, w, h, s, space, N);
       // 天空與地景 before the look, so the look grades the new sky like the rest of the photo.
@@ -2413,7 +2427,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function clearPhotoCache() { photoCache.forEach(function (e) { releaseCanvas(e.canvas); }); photoCache = []; }
   // own: src is a canvas of exactly pw × ph that the caller made for this, so it is processed in place.
   function filteredPhoto(src, pw, ph, s, vals, opt, own) {
-    var key = opt.cacheKey ? opt.cacheKey + '|' + opt.space + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') + '|' + fixSig(opt.fix) : '';
+    var key = opt.cacheKey ? opt.cacheKey + '|' + opt.space + '|' + pw + 'x' + ph + '|' + filterSig(s) + '|' + (s.flt.stamp ? stampText(vals) : '') + '|' + fixSig(opt.fix) + '|' + (opt.dof ? opt.dof.sig : '') : '';
     if (key) for (var j = 0; j < photoCache.length; j++) if (photoCache[j].key === key) { skyView = photoCache[j].sky; return photoCache[j].canvas; }
     var c, g;
     if (own && !key && src.width === pw && src.height === ph) { c = src; g = ctx2d(c, opt.space); }
@@ -2424,7 +2438,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       g.drawImage(src, 0, 0, pw, ph);
       if (opt.releaseSource && isImgEl(src)) opt.releaseSource();
     }
-    applyFilter(c, g, pw, ph, s, vals, opt.space, 33, opt.fix, opt.cacheKey ? opt.cacheKey + '|' + opt.space : '');
+    applyFilter(c, g, pw, ph, s, vals, opt.space, 33, opt.fix, opt.cacheKey ? opt.cacheKey + '|' + opt.space : '', opt.dof);
     if (key) {
       photoCache.unshift({ key: key, canvas: c, sky: skyView });
       while (photoCache.length > 2) releaseCanvas(photoCache.pop().canvas);
@@ -3076,14 +3090,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0,O.w,O.h);
       if(opt.releaseSource)opt.releaseSource();
       if(base!==src)releaseCanvas(base);
-      if(filterActive(s)||fixActive(opt.fix))applyFilter(canvas,ctx,O.w,O.h,s,vals,opt.space,33,opt.fix,'');
+      if(filterActive(s)||fixActive(opt.fix)||opt.dof)applyFilter(canvas,ctx,O.w,O.h,s,vals,opt.space,33,opt.fix,'',opt.dof);
       ctx.setTransform(k,0,0,k,0,0);drawWatermark(ctx,s,L,vals);
       ctx.setTransform(1,0,0,1,0,0);
       O.photo={x:0,y:0,w:O.w,h:O.h};
       return O;
     }
     var photoImg = base;
-    if (filterActive(s) || fixActive(opt.fix)) photoImg = filteredPhoto(base, pw, ph, s, vals, opt, base !== src);
+    if (filterActive(s) || fixActive(opt.fix) || opt.dof) photoImg = filteredPhoto(base, pw, ph, s, vals, opt, base !== src);
     ctx.save();
     if (rad > 0.01) { pathRound(ctx, P.x, P.y, P.w, P.h, rad); ctx.clip(); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3159,7 +3173,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         var fix=previewFix(p,currentPrev,long),space=outSpace();
         var target=space===WORK_SPACE?previewCanvas:makeCanvas(1,1);
         try {
-          drawFrame(target,currentPrev,currentPrev,settings,long,valsFor(p),{space:space,cacheKey:'p'+p.id,scene:p.scene,fix:rawView||compareOrig?null:fix,index:photos.indexOf(p),mp:p.w*p.h/1e6});
+          drawFrame(target,currentPrev,currentPrev,settings,long,valsFor(p),{space:space,cacheKey:'p'+p.id,scene:p.scene,fix:rawView||compareOrig?null:fix,dof:previewDof(p,settings),index:photos.indexOf(p),mp:p.w*p.h/1e6});
           if(target!==previewCanvas){previewCanvas.width=target.width;previewCanvas.height=target.height;ctx2d(previewCanvas,WORK_SPACE).drawImage(target,0,0);}
         } finally {if(target!==previewCanvas)releaseCanvas(target);}
         previewCanvas.style.width = fit ? fit.w + 'px' : '';
@@ -3605,18 +3619,42 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     wr16(b, 26, 0xB001, false); wr16(b, 28, 4, false); wr32(b, 30, 1, false); wr32(b, 34, n, false);
     return segBytes(0xE2, b);
   }
+  // 散景 on the gain map: highlights that the lens spreads out take their extra brightness with them. The preview shows
+  // where the edges are; one-channel maps are averaged by how bright each pixel is, as the light itself would be.
+  async function blurGainmap(map, C, p, pl, GW, GH, dof) {
+    var x0 = Math.round(pl.x * GW / pl.w), y0 = Math.round(pl.y * GH / pl.h), w = Math.min(GW - x0, Math.round(pl.pw * GW / pl.w)), h = Math.min(GH - y0, Math.round(pl.ph * GH / pl.h));
+    if (w < 8 || h < 8) return;
+    var src = p.sample ? sampleCanvas : await bitmapFromBlob(p.previewBlob), c = scaledCopy(src, w, h, 'srgb'), x, y, i, q, k;
+    if (src !== sampleCanvas) closeBitmap(src);
+    var guide = c.getContext('2d').getImageData(0, 0, w, h).data, paint = new Uint8ClampedArray(w * h * 4);
+    releaseCanvas(c);
+    for (y = 0, i = 0; y < h; y++) for (x = 0, q = ((y + y0) * GW + x0) * C; x < w; x++, i += 4, q += C) {
+      if (C === 1) { k = 0.12 + 0.88 * (0.2126 * LIN8[guide[i]] + 0.7152 * LIN8[guide[i + 1]] + 0.0722 * LIN8[guide[i + 2]]); paint[i] = map[q] * k; paint[i + 1] = 255 * k; }
+      else { paint[i] = map[q]; paint[i + 1] = map[q + 1]; paint[i + 2] = map[q + 2]; }
+      paint[i + 3] = 255;
+    }
+    Bokeh.apply(guide, w, h, dof.depth, { focus: dof.focus, f: dof.f, zone: dof.zone, light: 0, blades: dof.blades, near: dof.near, scale: dof.scale, paint: paint, linear: true, key: '' });
+    for (y = 0, i = 0; y < h; y++) for (x = 0, q = ((y + y0) * GW + x0) * C; x < w; x++, i += 4, q += C) {
+      if (C === 1) map[q] = Math.min(255, 255 * paint[i] / Math.max(1, paint[i + 1]) + 0.5);
+      else { map[q] = paint[i]; map[q + 1] = paint[i + 1]; map[q + 2] = paint[i + 2]; }
+    }
+  }
   // One gain map for the export: the original bytes when nothing moved, otherwise redrawn and re-encoded.
   function gainmapFor(p, g, pl, n) {
     var m = p.meta;
     return fileBytes(p.file, g.abs, g.abs + g.size).then(function (src) {
-      if (m.orient === 1 && pl.x === 0 && pl.y === 0 && pl.w === m.sw && pl.h === m.sh && pl.pw === m.sw && pl.ph === m.sh) return { bytes: src, kind: g.kind, adobe: g.adobe };
+      var dof = dofFor(p, p.s || S, '');
+      if (!dof && m.orient === 1 && pl.x === 0 && pl.y === 0 && pl.w === m.sw && pl.h === m.sh && pl.pw === m.sw && pl.ph === m.sh) return { bytes: src, kind: g.kind, adobe: g.adobe };
       var lib = window['jpeg-js'];
       if (!lib || !m.sw || !m.sh) return null;
       var dec = lib.decode(src, { useTArray: true, formatAsRGBA: false, maxResolutionInMP: 200, maxMemoryUsageInMB: 1024 });
       var turned = m.orient >= 5, sx = g.w / m.sw, sy = g.h / m.sh;
       var GW = Math.max(1, Math.round(pl.w * (turned ? sy : sx))), GH = Math.max(1, Math.round(pl.h * (turned ? sx : sy)));
-      var enc = encodeJpeg(remapGainmap(dec, g.comps, m.orient, pl, GW, GH, g.neutral), GW, GH, g.comps, 92);
-      return { bytes: joinBytes([enc.subarray(0, 2)].concat(g.keep, [mpfAttr(n), enc.subarray(2)])), kind: g.kind, adobe: g.adobe };
+      var map = remapGainmap(dec, g.comps, m.orient, pl, GW, GH, g.neutral);
+      return (dof ? blurGainmap(map, g.comps, p, pl, GW, GH, dof) : Promise.resolve()).then(function () {
+        var enc = encodeJpeg(map, GW, GH, g.comps, 92);
+        return { bytes: joinBytes([enc.subarray(0, 2)].concat(g.keep, [mpfAttr(n), enc.subarray(2)])), kind: g.kind, adobe: g.adobe };
+      });
     }).catch(function (e) { console.warn('gain map', e); return null; });
   }
   function mpfSegment(sizes, offs) {
@@ -3751,7 +3789,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           named: phoneByCode(String(exifRaw.Make || '').trim(), String(exifRaw.Model || '').trim()),
           hasExif: !!(exifRaw.FNumber || exifRaw.ExposureTime || exifRaw.ISO || exifRaw.Model),
           exif: fmtExif(exifRaw), ov: {}, previewBlob: blob, thumb: thumb, scene:scene, dzr: Number(exifRaw.DigitalZoomRatio) || 0,
-          s: startSettings(false), meta: meta
+          s: startSettings(false), meta: meta, focusAt: focusFromExif(exifRaw, meta)
         };
       });
     });
@@ -3924,8 +3962,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           },fix.roi);
           fix=Object.assign({},fix,{_sr:plane,_srK:repairScale(fix,r.w,r.h)});
         }
+        if(dofOn(s))await depthOf(p,function(text){if(task && sheetOpen && text)exportNote(task,text);});
         if(cancelled())throw new DOMException('Stopped','AbortError');
-        O=drawFrame(c,src,bg,s,long,valsFor(p),{space:space,fix:fix,scene:p.scene,index:photos.indexOf(p),mp:p.w*p.h/1e6,releaseSource:release});
+        O=drawFrame(c,src,bg,s,long,valsFor(p),{space:space,fix:fix,dof:dofFor(p,s,''),scene:p.scene,index:photos.indexOf(p),mp:p.w*p.h/1e6,releaseSource:release});
       }catch(e){releaseCanvas(c);throw e;}
       release();
       if (bg && bg !== sampleCanvas) { closeBitmap(bg); bg = null; }
@@ -4013,7 +4052,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 
   /* ---------- resets: one item, one card, or a whole tab, each with undo ---------- */
   var FX_KEYS = ['grain', 'vignette', 'glow', 'sharpen', 'leak'];
-  var TAB_NAMES = { photo: '照片', fix: '修復', style: '風格', filter: '濾鏡', text: '文字', wm: '浮水印', layout: '版面', out: '輸出' };
+  var TAB_NAMES = { photo: '照片', fix: '修復', dof: '散景', style: '風格', filter: '濾鏡', text: '文字', wm: '浮水印', layout: '版面', out: '輸出' };
   // Texture sliders start from the chosen filter's own values, so "reset" returns to those.
   function baseline(path) {
     var m = /^flt\.(\w+)$/.exec(path);
@@ -4024,6 +4063,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function same(a, b) {
     if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-9;
     if (typeof a === 'string' && typeof b === 'string') return a.toLowerCase() === b.toLowerCase();
+    if (Array.isArray(a) && Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
     return a === b;
   }
   function isMod(path) { return !same(getPath(S, path), baseline(path)); }
@@ -4044,6 +4084,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function resetPanelDefaults(name) {
     if (name === 'filter') { S.flt = clone(DEFAULTS.flt); return; }
     if (name === 'style') { S.sty = clone(DEFAULTS.sty); return; }
+    if (name === 'dof') { S.dof = clone(DEFAULTS.dof); return; }
     panelPaths(name).forEach(function (path) { setPath(S, path, copyVal(getPath(DEFAULTS, path))); });
   }
   // Undo puts the photo's own settings back, and the shared output settings too if this reset changed them.
@@ -4093,9 +4134,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function changed(path) {
     if (path) afterChange(path);
+    // Switching 散景 on again tries a photo again that failed before.
+    if(path==='dof.on'&&currentPhoto())dofFailed.delete(currentPhoto());
     if(path==='flt.adapt'){clearTimeout(thumbsSoon);thumbsSoon=setTimeout(refreshFilterThumbs,220);}
     saveSoon(); refreshVisibility(); requestRender(); updateSizeHint();
-    if (path && /^aliases/.test(path)) updateReadout();
+    if (path && /^(aliases|dof\.(on|f|text)$)/.test(path)) updateReadout();
     if (path && /^out\.(exif|gps|hdr|editedHDR|format)$/.test(path)) buildPhotoPanel();
     if (!$('#panel-layout').hidden) frameThumbsSoon();
   }
@@ -4305,7 +4348,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var others = p.sample ? [] : photos.filter(function (x) { return !x.sample && x !== p; });
     var multi = others.length ? el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '多張照片' })),
-      el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、文字、浮水印和畫框都會照這張，各自保留拍攝參數、放大修復、手震、眩光及反光選區。' }),
+      el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、散景、文字、浮水印和畫框都會照這張，各自保留拍攝參數、對焦點、放大修復、手震、眩光及反光選區。' }),
       el('div', { class: 'btnrow' }, el('button', { type: 'button', class: 'btn small', onclick: applyToOthers }, '把這張的調整套用到其他 ' + others.length + ' 張'))) : null;
     panel.replaceChildren.apply(panel, [head, info, phone, multi].filter(Boolean));
   }
@@ -4316,8 +4359,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var others = photos.filter(function (x) { return !x.sample && x !== p; });
     if (!others.length) return;
     var snap = others.map(function (x) { return [x, x.s, x.fix]; });
-    // Whether a wall may pass for sky is up to each photo.
-    others.forEach(function (x) { x.s = linkPrefs(clone(p.s)); x.s.flt.skyAny = false; copySharedFix(p, x); });
+    // Whether a wall may pass for sky, what is in focus and what was painted by hand are up to each photo.
+    others.forEach(function (x) { x.s = linkPrefs(clone(p.s)); x.s.flt.skyAny = false; x.s.dof.x = x.s.dof.y = -1; x.s.dof.marks = []; copySharedFix(p, x); });
     toastUndo('已把這張的調整套用到其他 ' + others.length + ' 張', function () {
       snap.forEach(function (e) { e[0].s = e[1]; e[0].fix = e[2]; });
       var cp = currentPhoto();
@@ -4682,6 +4725,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var sd=dims(currentPrev),L=frameLayout(sd.w,sd.h,S),P=L.photo;
     var W=r.width*P.w/L.W,H=r.height*P.h/L.H;
     Object.assign(overlay.style,{left:(r.left-origin.left+r.width*P.x/L.W)+'px',top:(r.top-origin.top+r.height*P.y/L.H)+'px',width:W+'px',height:H+'px'});
+    if(tool.indexOf('dof')===0){
+      overlay.width=Math.max(1,Math.round(W*2));overlay.height=Math.max(1,Math.round(H*2));
+      var og=overlay.getContext('2d');
+      S.dof.marks.concat(stroke?[stroke]:[]).forEach(function(k){paintStroke(og,overlay.width,overlay.height,k,k.soft?'#ff9f43':'#4ce5cc');});
+      overlay.hidden=false;return;
+    }
     var z=fixOf(currentPhoto()).zone;
     var m=zoneCanvas(Math.max(1,Math.round(W*2)),Math.max(1,Math.round(H*2)),z,stroke);
     overlay.width=m.width;overlay.height=m.height;
@@ -4693,7 +4742,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     tool=kind;
     stageInner.classList.toggle('drawing',!!tool);
     $('#zoneBar').hidden=!kind;
-    $('#zoneText').textContent=({line:'點選水岸線，下方會套用效果',paint:'塗抹要修復的區域',erase:'擦去不需修復的區域',inspect:'點一下主體，查看原始尺寸'})[kind]||'';
+    $('#zoneText').textContent=({line:'點選水岸線，下方會套用效果',paint:'塗抹要修復的區域',erase:'擦去不需修復的區域',inspect:'點一下主體，查看原始尺寸',dofSharp:'塗抹要保持清楚的地方',dofSoft:'塗抹要變模糊的地方'})[kind]||'';
     $('#zoneDone').textContent=kind==='inspect'?'取消':'完成';
     $$('[data-zone]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.zone===kind));});
     renderMask();
@@ -4732,6 +4781,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if(tool==='paint'||tool==='erase'){
         stroke={erase:tool==='erase',size:brush,points:[pt.nx,pt.ny]};renderMask();
       }
+      if(tool==='dofSharp'||tool==='dofSoft'){stroke={soft:tool==='dofSoft',size:brush,points:[pt.nx,pt.ny]};renderMask();}
     });
     previewCanvas.addEventListener('pointermove',function(e){
       if(!stroke || e.pointerId!==finger)return;
@@ -4742,6 +4792,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     });
     previewCanvas.addEventListener('pointerup',function(e){
       if(!stroke || e.pointerId!==finger)return;
+      if('soft' in stroke){
+        stroke.points=stroke.points.map(function(v){return Math.round(v*1e4)/1e4;});
+        S.dof.marks=S.dof.marks.concat([stroke]);stroke=null;changed('dof.marks');renderMask();return;
+      }
       var z=fixOf(currentPhoto()).zone || {line:stroke.erase?0:1,strokes:[]};
       var marks=z.strokes.concat([stroke]);stroke=null;
       editZone({line:z.line,strokes:marks});
@@ -4799,6 +4853,237 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       fixRow('refl','倒影強度',0,100,String),fixRow('reflRip','倒影水波',0,100,String),
       el('p',{class:'hint',text:'每張照片獨立選區。無法還原完全過曝或被遮住的景物，玻璃重影仍可能保留。倒影是合成的效果，只用水岸線上方的景物。'})
     ],LOCAL_KEYS);
+  }
+
+  /* ---------- 散景: how far away things are is estimated on this device, then a lens blur is worked out from it ---------- */
+  // The network's weights are fetched the first time 散景 is switched on and stay in a cache of their own, so an update
+  // of the page does not fetch them again. The app has them on board.
+  var MODEL_URL = 'vendor/depth-s.bin?v=1', MODEL_BOX = 'photoframe-model-1', MODEL_SIZE = 25480676;
+  var STOPS = [0.95, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.5, 2.8, 3.2, 3.5, 4, 4.5, 5, 5.6, 6.3, 7.1, 8, 9, 10, 11, 13, 14, 16];
+  var DEPTH_LONG = 616;
+  function dofOn(s) { return !!(s.dof && s.dof.on); }
+  function dofAvailable() { return !!(window.DepthNet && window.Bokeh && DepthNet.available() && Bokeh.available()); }
+  function modelSize() { return Math.round(MODEL_SIZE / 1e6) + ' MB'; }
+  var modelHere = !!APP;
+  function lookForModel() {
+    if (modelHere || !window.caches) return;
+    caches.open(MODEL_BOX).then(function (c) { return c.match(MODEL_URL); }).then(function (hit) { if (hit) { modelHere = true; refreshVisibility(); } }).catch(function () { /* private window */ });
+  }
+  function depthWeights(progress) {
+    if (APP) return fetch(MODEL_URL).then(function (r) { if (!r.ok) throw new Error('depth model ' + r.status); return r.arrayBuffer(); });
+    var box = window.caches ? caches.open(MODEL_BOX).catch(function () { return null; }) : Promise.resolve(null);
+    return box.then(async function (c) {
+      var hit = c ? await c.match(MODEL_URL).catch(function () { return null; }) : null;
+      if (hit) { modelHere = true; return hit.arrayBuffer(); }
+      var r = await fetch(MODEL_URL);
+      if (!r.ok) throw new Error('depth model ' + r.status);
+      var buf;
+      if (r.body && r.body.getReader) {
+        var reader = r.body.getReader(), at = 0, part;
+        buf = new Uint8Array(MODEL_SIZE);
+        while (!(part = await reader.read()).done) {
+          if (at + part.value.length > buf.length) { var more = new Uint8Array(at + part.value.length); more.set(buf.subarray(0, at)); buf = more; }
+          buf.set(part.value, at); at += part.value.length;
+          if (progress) progress(at / MODEL_SIZE);
+        }
+        buf = buf.buffer.byteLength === at ? buf.buffer : buf.buffer.slice(0, at);
+      } else buf = await r.arrayBuffer();
+      if (buf.byteLength !== MODEL_SIZE) throw new Error('depth model cut short');
+      if (c) await c.put(MODEL_URL, new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(function (e) { console.warn('depth model not kept', e); });
+      modelHere = true;
+      return buf;
+    });
+  }
+  function dofNote(text) { var n = $('#dofStatus'); n.textContent = text || ''; n.hidden = !text; }
+  // The depth of a photo: { w, h, data } from 0 (farthest) to 1 (nearest), some more: { auto: [x, y] in focus unless
+  // another spot is chosen, scale: less than 1 for a scene with hardly any depth }. Worked out once, one photo at a time.
+  var depthQueue = Promise.resolve();
+  function depthOf(p, note) {
+    if (p.depth) return Promise.resolve(p.depth);
+    if (!p.depthJob) {
+      var job = p.depthJob = depthQueue.then(function () { return makeDepth(p, note || dofNote); }).then(function (d) { p.depth = d; p.depthJob = null; refreshVisibility(); return d; }, function (e) { p.depthJob = null; throw e; });
+      depthQueue = job.catch(function () {});
+    }
+    return p.depthJob;
+  }
+  async function makeDepth(p, note) {
+    if (!dofAvailable()) throw new Error(DepthNet.error() || Bokeh.error());
+    var src = null;
+    try {
+      note('準備計算景深');
+      await DepthNet.load(function () { return depthWeights(function (v) { note('下載景深模型 ' + Math.min(100, Math.round(v * 100)) + '%'); }); });
+      src = p.sample ? sampleCanvas : await bitmapFromBlob(p.previewBlob);
+      note('計算景深中');
+      var out = await DepthNet.run(src, { long: DEPTH_LONG, progress: function (v) { note('計算景深 ' + Math.round(v * 100) + '%'); }, cancelled: function () { return !p.sample && photos.indexOf(p) < 0; } });
+      DepthNet.tidy(out);
+      var n = out.data.length, few = [], i;
+      for (i = 0; i < n; i += 7) few.push(out.data[i]);
+      few.sort(function (a, b) { return a - b; });
+      var lo = few[Math.floor(few.length * 0.01)], hi = few[Math.floor(few.length * 0.99)], span = Math.max(hi - lo, 1e-4), data = new Float32Array(n);
+      for (i = 0; i < n; i++) data[i] = Math.max(-0.05, Math.min(1.1, (out.data[i] - lo) / span));
+      var D = { w: out.w, h: out.h, data: data, scale: Math.min(1, span / Math.max(hi, 1e-4) / 0.35) };
+      D.auto = await focusGuess(p, src, D);
+      return D;
+    } finally {
+      note('');
+      if (src && src !== sampleCanvas) closeBitmap(src);
+    }
+  }
+  // Where the photo is meant to be sharp: a face, else where the camera focused if that was not simply the middle,
+  // else what is nearest around the middle.
+  async function focusGuess(p, src, D) {
+    try {
+      loadFaceCascade();
+      if (faceLoad) await faceLoad;
+      var d0 = dims(src), k = Math.min(1, 640 / Math.max(d0.w, d0.h)), w = Math.max(1, Math.round(d0.w * k)), h = Math.max(1, Math.round(d0.h * k));
+      var c = scaledCopy(src, w, h, 'srgb'), faces = facesIn(c.getContext('2d').getImageData(0, 0, w, h).data, w, h);
+      releaseCanvas(c);
+      if (faces && faces.length) { faces.sort(function (a, b) { return b[2] - a[2]; }); if (faces[0][2] > 0.06) return [faces[0][0], faces[0][1]]; }
+    } catch (e) { console.warn('focus', e); }
+    if (p.focusAt) return p.focusAt;
+    var best = -1, at = [0.5, 0.5], step = Math.max(2, Math.round(D.w / 60));
+    for (var y = step; y < D.h - step; y += step) for (var x = step; x < D.w - step; x += step) {
+      var u = x / D.w - 0.5, v = y / D.h - 0.5, s = D.data[y * D.w + x] * Math.exp(-(u * u + v * v) / 0.1);
+      if (s > best) { best = s; at = [x / D.w, y / D.h]; }
+    }
+    return at;
+  }
+  // EXIF gives the spot in the file's own pixels, before the photo is turned upright.
+  function focusFromExif(t, meta) {
+    var a = t.SubjectArea, w = Number(t.ExifImageWidth) || (meta && meta.sw), h = Number(t.ExifImageHeight) || (meta && meta.sh);
+    if (!a || a.length < 2 || !(w > 0 && h > 0)) return null;
+    var x = a[0] / w, y = a[1] / h, o = (meta && meta.orient) || 1;
+    if (!(x > 0.02 && x < 0.98 && y > 0.02 && y < 0.98) || (Math.abs(x - 0.5) < 0.04 && Math.abs(y - 0.5) < 0.04)) return null;
+    return o === 2 ? [1 - x, y] : o === 3 ? [1 - x, 1 - y] : o === 4 ? [x, 1 - y] : o === 5 ? [y, x] : o === 6 ? [1 - y, x] : o === 7 ? [1 - y, 1 - x] : o === 8 ? [y, 1 - x] : [x, y];
+  }
+  function focusDepth(D, x, y) {
+    var r = Math.max(2, Math.round(D.w * 0.008)), cx = Math.min(D.w - 1, Math.max(0, Math.round(x * D.w))), cy = Math.min(D.h - 1, Math.max(0, Math.round(y * D.h))), v = [];
+    for (var j = Math.max(0, cy - r); j <= Math.min(D.h - 1, cy + r); j++) for (var i = Math.max(0, cx - r); i <= Math.min(D.w - 1, cx + r); i++) v.push(D.data[j * D.w + i]);
+    return medianOf(v);
+  }
+  // What was painted by hand: 清楚 moves a place into the focus, 模糊 sends it to the back.
+  function paintedDepth(p, marks, focus) {
+    var D = p.depth;
+    if (!marks.length) return D;
+    var sig = focus.toFixed(4) + JSON.stringify(marks);
+    if (p.depthPaint && p.depthPaint.sig === sig) return p.depthPaint;
+    var data = new Float32Array(D.data), few = [], i;
+    for (i = 0; i < data.length; i += 11) few.push(data[i]);
+    few.sort(function (a, b) { return a - b; });
+    var far = Math.min(few[Math.floor(few.length * 0.15)], focus - 0.45);
+    marks.forEach(function (m) {
+      var cv = makeCanvas(D.w, D.h), g = cv.getContext('2d', { willReadFrequently: true });
+      paintStroke(g, D.w, D.h, m, '#fff');
+      var a = g.getImageData(0, 0, D.w, D.h).data;
+      for (i = 0; i < data.length; i++) if (a[4 * i + 3] > 127) data[i] = m.soft ? Math.min(data[i], far) : focus;
+      releaseCanvas(cv);
+    });
+    return p.depthPaint = { sig: sig, w: D.w, h: D.h, data: data, scale: D.scale };
+  }
+  function paintStroke(g, w, h, m, color) {
+    var pts = m.points, r = Math.max(0.5, m.size * Math.min(w, h) / 200);
+    g.fillStyle = g.strokeStyle = color; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 2 * r;
+    g.beginPath();
+    if (pts.length === 2) { g.arc(pts[0] * w, pts[1] * h, r, 0, Math.PI * 2); g.fill(); return; }
+    g.moveTo(pts[0] * w, pts[1] * h);
+    for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i] * w, pts[i + 1] * h);
+    g.stroke();
+  }
+  // Everything the blur needs for this photo as it is set, null while its depth is not known.
+  function dofFor(p, s, name) {
+    if (!dofOn(s) || !p.depth) return null;
+    var f = s.dof, at = f.x >= 0 ? [f.x, f.y] : p.depth.auto, focus = focusDepth(p.depth, at[0], at[1]), D = paintedDepth(p, f.marks, focus);
+    var o = { depth: D, focus: focus, f: f.f, zone: f.zone / 200, light: f.light / 100, blades: +f.blades, near: !!f.near, scale: D.scale };
+    o.sig = [focus.toFixed(4), o.f, o.zone, o.light, o.blades, o.near, D.sig || ''].join();
+    o.name = name || '';
+    return o;
+  }
+  // The preview shows the photo as it is until its depth is there. Something that failed is not tried again by itself.
+  var dofFailed = new WeakSet();
+  function previewDof(p, s) {
+    if (!dofOn(s) || rawView) return null;
+    if (p.depth) return dofFor(p, s, 'p' + p.id);
+    if (!p.depthJob && !dofFailed.has(p) && !exporting) {
+      depthOf(p).then(function () { if (p === currentPhoto()) requestRender(); }, function (e) {
+        if (e && e.name === 'AbortError') return;
+        console.error(e); dofFailed.add(p);
+        if (p === currentPhoto()) toast(modelHere ? '這台裝置算不出景深，散景沒有作用' : '景深模型沒有下載成功，連上網路後把散景關掉再打開');
+      });
+    }
+    return null;
+  }
+  // Blurs the pixels in place. key: what else these pixels depend on, so the edges found for them can be used again.
+  function dofData(d, w, h, dof, key) {
+    Bokeh.apply(d, w, h, dof.depth, { focus: dof.focus, f: dof.f, zone: dof.zone, light: dof.light, blades: dof.blades, near: dof.near, scale: dof.scale, key: dof.name && key ? dof.name + '|' + w + 'x' + h + '|' + key : '' });
+  }
+  function dofText(s) { return 'F' + trimNum(s.dof.f, 2); }
+
+  function stopRow() {
+    var id = idOf('dof.f'), input = el('input', { type: 'range', id: id, min: 0, max: STOPS.length - 1, step: 1, 'aria-describedby': 'dofEnds' });
+    function nearest(v) { var b = 0; STOPS.forEach(function (x, i) { if (Math.abs(x - v) < Math.abs(STOPS[b] - v)) b = i; }); return b; }
+    input.value = nearest(S.dof.f);
+    var out = markMod(el('output', { class: 'val', for: id }), 'dof.f');
+    function show() { out.textContent = 'f/' + STOPS[+input.value]; input.setAttribute('aria-valuetext', out.textContent); }
+    show();
+    input.addEventListener('input', function () { S.dof.f = STOPS[+input.value]; show(); changed('dof.f'); });
+    return el('div', { class: 'row', 'data-path': 'dof.f' }, labCell('dof.f', el('label', { for: id, text: '光圈' }), '光圈'), input, out);
+  }
+  function focusText() { return S.dof.x >= 0 ? '對焦在你點的地方' : '對焦由程式判斷'; }
+  function buildDofPanel() {
+    var panel = $('#panel-dof'), p = currentPhoto();
+    if (!p) { panel.replaceChildren(); return; }
+    if (!dofAvailable()) {
+      panel.replaceChildren(el('section', { class: 'card' }, el('div', { class: 'card-h' }, el('h2', { text: '散景' })),
+        el('p', { class: 'hint', text: (APP ? '這台裝置' : '這個瀏覽器') + '不能用散景（需要 WebGL 2）。' })));
+      return;
+    }
+    lookForModel();
+    function b(label, fn, attr) { return el('button', Object.assign({ type: 'button', class: 'btn small', onclick: fn }, attr || {}), label); }
+    function brushBtn(label, name) { return b(label, function () { setTool(tool === name ? '' : name); }, { 'data-zone': name, 'aria-pressed': String(tool === name) }); }
+    function marksChanged() { changed('dof.marks'); renderMask(); }
+    var width = el('input', { type: 'range', min: 1, max: 30, value: brush, 'aria-label': '筆刷大小' }), size = el('output', { class: 'val', text: brush + '%' });
+    width.oninput = function () { brush = +width.value; size.textContent = brush + '%'; };
+    var intro = el('p', { class: 'hint' }, '讓背景像用大光圈鏡頭拍的那樣模糊。打開後點一下照片，選要清楚的地方。',
+      showIf(el('span', { text: '第一次打開會下載約 ' + modelSize() + ' 的景深模型，之後離線也能用。' }), function () { return !modelHere; }));
+    var main = card('散景', [
+      stopRow(),
+      el('div', { class: 'ends', id: 'dofEnds' }, el('span', { text: '模糊多' }), el('span', { text: '清楚多' })),
+      el('div', { class: 'row sw', 'data-path': 'dof.x' }, el('span', { class: 'lbl', id: 'dofFocus', text: focusText() }),
+        showIf(b('改回自動', function () { S.dof.x = S.dof.y = -1; $('#dofFocus').textContent = focusText(); changed('dof.x'); }), function () { return S.dof.x >= 0; })),
+      el('span', { hidden: true, 'data-path': 'dof.y' }),
+      rangeRow('dof.zone', '清楚範圍', 0, 60, 1, String),
+      rangeRow('dof.light', '光斑亮度', 0, 100, 1, String),
+      segRow('dof.blades', '光斑形狀', [[0, '圓形'], [6, '六角形']], true),
+      switchRow('dof.near', '前面的東西也模糊'),
+      switchRow('dof.text', '參數列的光圈改成這個數字')
+    ], 'dof.on');
+    main.insertBefore(intro, main.children[1]);
+    var paint = showIf(card('手動修正', [
+      el('p', { class: 'hint', text: '有地方判斷錯了，就用手塗。藍綠色會保持清楚，橘色會變模糊。' }),
+      el('div', { class: 'studio-group' }, brushBtn('塗成清楚', 'dofSharp'), brushBtn('塗成模糊', 'dofSoft'),
+        b('退一筆', function () { S.dof.marks = S.dof.marks.slice(0, -1); marksChanged(); }, { id: 'dofUndo' })),
+      el('div', { class: 'row' }, el('span', { class: 'lbl', text: '筆刷大小' }), width, size),
+      el('span', { hidden: true, 'data-path': 'dof.marks' })
+    ]), function () { return dofOn(S); });
+    var note = showIf(el('p', { class: 'hint', text: '景深是從照片估計出來的，頭髮、鐵絲網、玻璃和倒影比較容易出錯。用「人像」模式拍的照片選進來時已經模糊過，要從頭調，先在「照片」App 裡把「人像」關掉再選一次。照片不會上傳。' }), function () { return dofOn(S); });
+    panel.replaceChildren(main, paint, el('section', { class: 'plain' }, note), tabResetRow('dof'));
+    refreshVisibility();
+  }
+  // A tap on the preview while 散景 is open chooses what is sharp.
+  function initDof() {
+    var down = null;
+    previewCanvas.addEventListener('pointerdown', function (e) { down = e.isPrimary && activeTab === 'dof' && dofOn(S) && !tool && !wbPick ? { x: e.clientX, y: e.clientY } : null; });
+    previewCanvas.addEventListener('pointerup', function (e) {
+      if (!down) return;
+      var moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y), pt = moved > 14 ? null : previewPoint(e.clientX, e.clientY);
+      down = null;
+      if (!pt) return;
+      S.dof.x = Math.round(pt.nx * 1e4) / 1e4; S.dof.y = Math.round(pt.ny * 1e4) / 1e4;
+      showPickDot(e.clientX, e.clientY);
+      var n = $('#dofFocus'); if (n) n.textContent = focusText();
+      if (APP) tell({ t: 'tap' });
+      changed('dof.x');
+    });
   }
 
   /* ---------- 數位放大修復 ---------- */
@@ -6714,7 +6999,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         el('p', { class: 'hint', text: '每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。輸出設定、機型名稱，還有上傳的 Logo 和浮水印圖片會記在這台裝置的這個 App 裡，下次打開還在。' + (IS_ANDROID ? '' : '自動色彩在 iPhone 上會保留 P3 廣色域。') + '照片只在裝置上處理，不會上傳到任何地方。' }),
         IS_ANDROID && !window.PFAndroid ? el('p', { class: 'hint' }, 'Android 手機也可以裝 App 版，能直接存進相簿，也會自己認出手機的品牌和機型：',
           el('a', { href: 'https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk', target: '_blank', rel: 'noopener' }, '下載 APK（約 4 MB）'), '。下載後打開檔案，允許安裝就好。') : null,
-        el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。下面的按鈕把這張的風格、濾鏡、修復、文字、浮水印和畫框一次還原。按錯了，馬上按提示裡的「復原」。' }),
+        el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。下面的按鈕把這張的風格、濾鏡、修復、散景、文字、浮水印和畫框一次還原。按錯了，馬上按提示裡的「復原」。' }),
         el('div', { class: 'btnrow' }, reset),
         el('p', { class: 'hint' }, docLink('privacy.html', '隱私權政策'), '・', docLink('licenses.html', '開源授權'), '・',
           el('a', { href: 'https://github.com/EN906/photo-frame/issues', target: '_blank', rel: 'noopener' }, '問題回報'))
@@ -6722,9 +7007,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     );
     updateSizeHint();
   }
-  var BUILDERS = { photo: buildPhotoPanel, fix: buildFixPanel, style: buildStylePanel, filter: buildFilterPanel, text: buildTextPanel, wm: buildWmPanel, layout: buildLayoutPanel, out: buildOutPanel };
+  var BUILDERS = { photo: buildPhotoPanel, fix: buildFixPanel, dof: buildDofPanel, style: buildStylePanel, filter: buildFilterPanel, text: buildTextPanel, wm: buildWmPanel, layout: buildLayoutPanel, out: buildOutPanel };
   function rebuildPanels() {
-    buildPhotoPanel(); buildFixPanel(); buildStylePanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
+    buildPhotoPanel(); buildFixPanel(); buildDofPanel(); buildStylePanel(); buildFilterPanel(); buildTextPanel(); buildWmPanel(); buildLayoutPanel(); buildOutPanel();
     refreshVisibility();
   }
   // Respect the selected long edge for unframed images, without enlarging smaller originals.
@@ -6746,7 +7031,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
 
   /* ---------- chrome ---------- */
-  var TABS = ['photo', 'fix', 'style', 'filter', 'text', 'wm', 'layout', 'out'];
+  var TABS = ['photo', 'fix', 'dof', 'style', 'filter', 'text', 'wm', 'layout', 'out'];
   // iOS app: what its bars show. Sent once per turn, however many parts of the page changed.
   var appTimer = 0;
   function appState() {
@@ -6795,6 +7080,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (TABS.indexOf(name) < 0) name = 'text';
     activeTab = name;
     if (name !== 'fix') {setWbPick(null);setTool('');setCompare(false);}
+    else if (tool.indexOf('dof') === 0) setTool('');
+    if (name === 'dof') buildDofPanel();
     if(name==='photo') buildPhotoPanel();
     if (name === 'style') setTimeout(refreshStyleThumbs, 0);
     if (name === 'filter') setTimeout(refreshFilterThumbs, 0);
@@ -6974,7 +7261,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           if(!sheetOpen||e.name==='AbortError')return;
           failures++;
           console.error(e);
-          toast((p.name || '照片') + ' 輸出失敗，請先停用放大修復或改用較小的照片再試');
+          toast((p.name || '照片') + ' 輸出失敗，請先停用放大修復或散景，或改用較小的照片再試');
         });
       });
     });
@@ -7105,6 +7392,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     stageInner = $('#stageInner');
     initWbPick();
     initStudio();
+    initDof();
     addSample();
     wire();
     rebuildPanels();

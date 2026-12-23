@@ -76,6 +76,15 @@ final class PhotoFrameUITests: XCTestCase {
         pause(2)
         XCTAssertEqual(app.state, .runningForeground, "still running after a tap on the page")
         shot("look")
+        tab("dof")
+        onPage("顯示：散景").tap()
+        pause(3)
+        let working = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '景深中' OR label BEGINSWITH '計算景深' OR label == '準備計算景深'")).firstMatch
+        for _ in 0..<120 where working.exists { pause(2) }
+        XCTAssertFalse(working.exists, "the depth is worked out")
+        pause(3)
+        XCTAssertEqual(app.state, .runningForeground, "still running after the lens blur")
+        shot("dof")
         tab("layout")
         onPage("顯示：畫框").tap()
         pause(5)

@@ -7,7 +7,7 @@ final class EditorModel {
     static let shared = EditorModel()
 
     enum Tab: String, CaseIterable, Identifiable {
-        case photo, fix, style, filter, text, wm, layout, out
+        case photo, fix, dof, style, filter, text, wm, layout, out
 
         var id: Self { self }
 
@@ -15,6 +15,7 @@ final class EditorModel {
             switch self {
             case .photo: "照片"
             case .fix: "修復"
+            case .dof: "散景"
             case .style: "風格"
             case .filter: "濾鏡"
             case .text: "文字"
@@ -28,6 +29,7 @@ final class EditorModel {
             switch self {
             case .photo: "photo"
             case .fix: "wand.and.stars"
+            case .dof: "camera.aperture"
             case .style: "circle.lefthalf.filled"
             case .filter: "camera.filters"
             case .text: "textformat"
