@@ -1,0 +1,737 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2676142D98E299DC91910E5A /* privacy.html in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 615382725049A22DFB05E17E /* privacy.html */;
+		};
+		8D6A473CC972B510B5CBF02E /* licenses in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 50F924727143EC6278E0C0C1 /* licenses */;
+		};
+		996F3A74C5BBD8D0B8488A20 /* PhotoFrameShare.appex in Embed Foundation Extensions */ = {
+			isa = PBXBuildFile;
+			fileRef = DB36165971C114A5ADCBF86E /* PhotoFrameShare.appex */;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		A33BB5209D0B4EB82C97CB3A /* fonts in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 1E3AFA41860F027E1B44DEE8 /* fonts */;
+		};
+		D7B11A7CA0AA8187D6EC780B /* licenses.html in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 327792F87A220A746AA3EFB1 /* licenses.html */;
+		};
+		D8C1B275374AD4F77F3CFDFC /* index.html in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = A5775B610DF4EC31CCF858E2 /* index.html */;
+		};
+		E830333536E92725C2085AAE /* vendor in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = F5BC5A488DDCEE673E17ABB2 /* vendor */;
+		};
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		64548384A063EEAC2B3A1FA8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B26E0709A1EEB4C557FC32D4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2F33C06C146182EC08AE0C21;
+			remoteInfo = PhotoFrame;
+		};
+		ABFF9EFB67DDC3B59921A0E5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B26E0709A1EEB4C557FC32D4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 01495059E420E87E56AA3C48;
+			remoteInfo = PhotoFrameShare;
+		};
+		D2A4405061F39D94C042C8BC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B26E0709A1EEB4C557FC32D4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2F33C06C146182EC08AE0C21;
+			remoteInfo = PhotoFrame;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F96F89564269E33B33808E16 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				996F3A74C5BBD8D0B8488A20 /* PhotoFrameShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		1E3AFA41860F027E1B44DEE8 /* fonts */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			name = fonts;
+			path = ../fonts;
+			sourceTree = SOURCE_ROOT;
+		};
+		327792F87A220A746AA3EFB1 /* licenses.html */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.html;
+			name = licenses.html;
+			path = ../licenses.html;
+			sourceTree = SOURCE_ROOT;
+		};
+		50F924727143EC6278E0C0C1 /* licenses */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			name = licenses;
+			path = ../licenses;
+			sourceTree = SOURCE_ROOT;
+		};
+		5A036124A4E56568F45DCC5F /* Share.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = Share.entitlements;
+			sourceTree = "<group>";
+		};
+		615382725049A22DFB05E17E /* privacy.html */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.html;
+			name = privacy.html;
+			path = ../privacy.html;
+			sourceTree = SOURCE_ROOT;
+		};
+		9F22336DE812F0C31895EAFB /* PhotoFrameUITests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = PhotoFrameUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A5775B610DF4EC31CCF858E2 /* index.html */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.html;
+			name = index.html;
+			path = ../index.html;
+			sourceTree = SOURCE_ROOT;
+		};
+		B7F5C5022C645618527F9922 /* PhotoFrameTests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = PhotoFrameTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		C76803B2D9A7565734500AE6 /* PhotoFrame.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = PhotoFrame.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D05FB5B2F3926491A42A4FD5 /* Share-Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = "Share-Info.plist";
+			sourceTree = "<group>";
+		};
+		D8FB9300CA2398883B2FD95C /* App.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = App.entitlements;
+			sourceTree = "<group>";
+		};
+		DB36165971C114A5ADCBF86E /* PhotoFrameShare.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = PhotoFrameShare.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		DB989C6294C3A91244C3D18F /* App-Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = "App-Info.plist";
+			sourceTree = "<group>";
+		};
+		F5BC5A488DDCEE673E17ABB2 /* vendor */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			name = vendor;
+			path = ../vendor;
+			sourceTree = SOURCE_ROOT;
+		};
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		1843210DE74670D7B16975F6 /* PhotoFrameTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PhotoFrameTests;
+			sourceTree = "<group>";
+		};
+		20BAE73B86A89622A913D72E /* PhotoFrameShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PhotoFrameShare;
+			sourceTree = "<group>";
+		};
+		24FD0D7182AE418B37D98AA8 /* PhotoFrameUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PhotoFrameUITests;
+			sourceTree = "<group>";
+		};
+		8C3CCF29246CC48621118BB9 /* PhotoFrame */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PhotoFrame;
+			sourceTree = "<group>";
+		};
+		A7F07E3F71774153A891406B /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		2A881574B94CF80C64373AF3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		4C48058DDCAA509BE7C0284D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		AA0B9BE56C6067C98B098D52 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		FEC6177197EBA66E09AB7469 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		103C972123D32C5513C4FFBA /* PhotoFrame */ = {
+			isa = PBXGroup;
+			children = (
+				8C3CCF29246CC48621118BB9 /* PhotoFrame */,
+				20BAE73B86A89622A913D72E /* PhotoFrameShare */,
+				A7F07E3F71774153A891406B /* Shared */,
+				159E0BD4EFB38CA069D5D019 /* Web page (from the repo root) */,
+				3584E6DFC4678C929D386C88 /* Config */,
+				1843210DE74670D7B16975F6 /* PhotoFrameTests */,
+				24FD0D7182AE418B37D98AA8 /* PhotoFrameUITests */,
+				6F81BDF0730221B130923BCF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		159E0BD4EFB38CA069D5D019 /* Web page (from the repo root) */ = {
+			isa = PBXGroup;
+			children = (
+				A5775B610DF4EC31CCF858E2 /* index.html */,
+				615382725049A22DFB05E17E /* privacy.html */,
+				327792F87A220A746AA3EFB1 /* licenses.html */,
+				F5BC5A488DDCEE673E17ABB2 /* vendor */,
+				1E3AFA41860F027E1B44DEE8 /* fonts */,
+				50F924727143EC6278E0C0C1 /* licenses */,
+			);
+			name = "Web page (from the repo root)";
+			sourceTree = "<group>";
+		};
+		3584E6DFC4678C929D386C88 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				DB989C6294C3A91244C3D18F /* App-Info.plist */,
+				D8FB9300CA2398883B2FD95C /* App.entitlements */,
+				D05FB5B2F3926491A42A4FD5 /* Share-Info.plist */,
+				5A036124A4E56568F45DCC5F /* Share.entitlements */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		6F81BDF0730221B130923BCF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C76803B2D9A7565734500AE6 /* PhotoFrame.app */,
+				DB36165971C114A5ADCBF86E /* PhotoFrameShare.appex */,
+				B7F5C5022C645618527F9922 /* PhotoFrameTests.xctest */,
+				9F22336DE812F0C31895EAFB /* PhotoFrameUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		01495059E420E87E56AA3C48 /* PhotoFrameShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BEC5C429DE072397EE84A0AB /* Build configuration list for "PhotoFrameShare" */;
+			buildPhases = (
+				6C9CD299BC20C789AC0D04E0 /* Sources */,
+				2A881574B94CF80C64373AF3 /* Frameworks */,
+				A096CA94E29E871BAE8E77A2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				20BAE73B86A89622A913D72E /* PhotoFrameShare */,
+				A7F07E3F71774153A891406B /* Shared */,
+			);
+			name = PhotoFrameShare;
+			packageProductDependencies = (
+			);
+			productName = PhotoFrameShare;
+			productReference = DB36165971C114A5ADCBF86E /* PhotoFrameShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		2F33C06C146182EC08AE0C21 /* PhotoFrame */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DCAF45F10040920D49D52FE8 /* Build configuration list for "PhotoFrame" */;
+			buildPhases = (
+				AE52E8D8EB4F4F7013968814 /* Sources */,
+				AA0B9BE56C6067C98B098D52 /* Frameworks */,
+				4D647666340BF03BF7D48359 /* Resources */,
+				F96F89564269E33B33808E16 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E59078ADB12555572D14A5EB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				8C3CCF29246CC48621118BB9 /* PhotoFrame */,
+				A7F07E3F71774153A891406B /* Shared */,
+			);
+			name = PhotoFrame;
+			packageProductDependencies = (
+			);
+			productName = PhotoFrame;
+			productReference = C76803B2D9A7565734500AE6 /* PhotoFrame.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4049A9F3277E2DAFF22AEEBA /* PhotoFrameTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E898775F9A20753574600C7D /* Build configuration list for "PhotoFrameTests" */;
+			buildPhases = (
+				CA60540C55D9FC8A312B66C4 /* Sources */,
+				4C48058DDCAA509BE7C0284D /* Frameworks */,
+				91ECAE140862D458E9706DEA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC310326AF4658FD1FE97DC4 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				1843210DE74670D7B16975F6 /* PhotoFrameTests */,
+			);
+			name = PhotoFrameTests;
+			packageProductDependencies = (
+			);
+			productName = PhotoFrameTests;
+			productReference = B7F5C5022C645618527F9922 /* PhotoFrameTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BCA2CBDC2FB53EB396CC10C8 /* PhotoFrameUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 998781D59DCBA272CBD2CE48 /* Build configuration list for "PhotoFrameUITests" */;
+			buildPhases = (
+				963D605BD47139CB4B72432C /* Sources */,
+				FEC6177197EBA66E09AB7469 /* Frameworks */,
+				5C17608B94CA218CE7B29362 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E5F56C6FF4A16410ED01AAA /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				24FD0D7182AE418B37D98AA8 /* PhotoFrameUITests */,
+			);
+			name = PhotoFrameUITests;
+			packageProductDependencies = (
+			);
+			productName = PhotoFrameUITests;
+			productReference = 9F22336DE812F0C31895EAFB /* PhotoFrameUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B26E0709A1EEB4C557FC32D4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					4049A9F3277E2DAFF22AEEBA = {
+						TestTargetID = 2F33C06C146182EC08AE0C21;
+					};
+					BCA2CBDC2FB53EB396CC10C8 = {
+						TestTargetID = 2F33C06C146182EC08AE0C21;
+					};
+				};
+			};
+			buildConfigurationList = 2AF8B18AE29E67733B72C0A4 /* Build configuration list for "project" */;
+			developmentRegion = "zh-Hant";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hant",
+				Base,
+			);
+			mainGroup = 103C972123D32C5513C4FFBA /* PhotoFrame */;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6F81BDF0730221B130923BCF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2F33C06C146182EC08AE0C21 /* PhotoFrame */,
+				01495059E420E87E56AA3C48 /* PhotoFrameShare */,
+				4049A9F3277E2DAFF22AEEBA /* PhotoFrameTests */,
+				BCA2CBDC2FB53EB396CC10C8 /* PhotoFrameUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4D647666340BF03BF7D48359 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+				D8C1B275374AD4F77F3CFDFC /* index.html in Resources */,
+				2676142D98E299DC91910E5A /* privacy.html in Resources */,
+				D7B11A7CA0AA8187D6EC780B /* licenses.html in Resources */,
+				E830333536E92725C2085AAE /* vendor in Resources */,
+				A33BB5209D0B4EB82C97CB3A /* fonts in Resources */,
+				8D6A473CC972B510B5CBF02E /* licenses in Resources */,
+			);
+		};
+		5C17608B94CA218CE7B29362 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		91ECAE140862D458E9706DEA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		A096CA94E29E871BAE8E77A2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6C9CD299BC20C789AC0D04E0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		963D605BD47139CB4B72432C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		AE52E8D8EB4F4F7013968814 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+		CA60540C55D9FC8A312B66C4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7E5F56C6FF4A16410ED01AAA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2F33C06C146182EC08AE0C21 /* PhotoFrame */;
+			targetProxy = D2A4405061F39D94C042C8BC /* PBXContainerItemProxy */;
+		};
+		CC310326AF4658FD1FE97DC4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2F33C06C146182EC08AE0C21 /* PhotoFrame */;
+			targetProxy = 64548384A063EEAC2B3A1FA8 /* PBXContainerItemProxy */;
+		};
+		E59078ADB12555572D14A5EB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 01495059E420E87E56AA3C48 /* PhotoFrameShare */;
+			targetProxy = ABFF9EFB67DDC3B59921A0E5 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		01ACA34DDDEC956D644DA953 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PhotoFrame.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PhotoFrame";
+			};
+			name = Release;
+		};
+		10CB8F17A66F0CE3D51220F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		13ED614C6F4C9568777B45FF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PhotoFrame;
+			};
+			name = Debug;
+		};
+		20A2D7346207B0570CEC98B7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Share-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		38E4F8F880CF716005786DA3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PF_BUNDLE_ID = io.github.en906.photoframe.dev;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5BCD3394488D97C5A973C263 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PF_BUNDLE_ID = io.github.en906.photoframe;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		7C1031D2436C8F0DE64966D9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		9E1F09B50DA2A448E145D794 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PhotoFrame.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PhotoFrame";
+			};
+			name = Debug;
+		};
+		B5333D0F3EE7E76C119F5CD6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Share-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		DF4807B3FE443F3542360946 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PF_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = PhotoFrame;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2AF8B18AE29E67733B72C0A4 /* Build configuration list for "project" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				38E4F8F880CF716005786DA3 /* Debug */,
+				5BCD3394488D97C5A973C263 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		998781D59DCBA272CBD2CE48 /* Build configuration list for "PhotoFrameUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				13ED614C6F4C9568777B45FF /* Debug */,
+				DF4807B3FE443F3542360946 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BEC5C429DE072397EE84A0AB /* Build configuration list for "PhotoFrameShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5333D0F3EE7E76C119F5CD6 /* Debug */,
+				20A2D7346207B0570CEC98B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DCAF45F10040920D49D52FE8 /* Build configuration list for "PhotoFrame" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10CB8F17A66F0CE3D51220F1 /* Debug */,
+				7C1031D2436C8F0DE64966D9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E898775F9A20753574600C7D /* Build configuration list for "PhotoFrameTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9E1F09B50DA2A448E145D794 /* Debug */,
+				01ACA34DDDEC956D644DA953 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B26E0709A1EEB4C557FC32D4 /* Project object */;
+}

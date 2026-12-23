@@ -1,0 +1,28 @@
+# 參數邊框 iOS App
+
+用 Xcode 26 以上打開 `PhotoFrame.xcodeproj` 就能編譯，不需要另外安裝套件。最低支援 iOS 17，iPhone 和 iPad 都能用。
+
+編輯畫面用的是 repo 根目錄的 `index.html`，和網站是同一份；`vendor`、`fonts`、`licenses` 和兩個說明頁也直接從根目錄包進 App。網頁改好，App 重新編譯就會跟著更新。
+
+## App 自己做的部分
+
+- 上下的工具列、分頁和輸出畫面都是原生的，網頁裡對應的部分會自動藏起來（`index.html` 裡找 `APP`）。
+- 選照片用系統的挑選畫面，不需要權限。拿到的是原檔，HEIC、RAW 由 App 轉成 JPEG，日期、相機、位置和 HDR 增益圖都會帶進去（見 `GainMap.swift`）。
+- 輸出後直接存進相簿，日期和位置照原本的排，也可以分享到其他 App。預覽會用 HDR 顯示。
+- 其他 App 可以把照片分享進來，也可以用捷徑 App 的「加入照片」。
+- 正在編輯的照片和調整會留在 App 裡。系統為了記憶體把頁面關掉時會自動復原，下次打開也能接著做。
+- 不連網路。網頁由 App 內建的 `pframe://` 提供，見 `PageServer.swift`。
+
+## 裝到自己的 iPhone
+
+1. 從 Mac 的 App Store 安裝最新版 Xcode，在 Xcode 的設定裡登入自己的 Apple 帳號。用 Xcode 打開專案，左邊選最上面的 PhotoFrame，在 Signing & Capabilities 幫 PhotoFrame 和 PhotoFrameShare 兩個 target 選自己的 Team。
+2. 接上 iPhone，上方選自己的手機，按執行。
+3. 第一次要在手機的「設定 → 隱私權與安全性」打開「開發者模式」，並在「一般 → VPN 與裝置管理」信任自己的開發者帳號。
+
+用免費的 Apple 帳號也可以，但裝好的 App 七天後會失效，要重新裝一次。
+
+Debug 版的 Bundle ID 結尾是 `.dev`，不會占用正式版的 `io.github.en906.photoframe`。要改的話，改專案設定裡的 `PF_BUNDLE_ID`，其他地方會一起變。
+
+## 測試
+
+`PhotoFrameTests` 在 App 裡跑真的網頁，檢查加照片、輸出的檔案內容、HEIC 轉檔、HDR 和復原；`PhotoFrameUITests` 照使用者的操作走一遍並截圖。想拿自己的照片試，放進 Mac 的 `/tmp/photoframe-samples` 再跑測試就會一起檢查，照片不會進 repo。推到 `ios` 分支時，GitHub 會自動在 iOS 18 和 27 的模擬器上跑（`.github/workflows/ios.yml`）。
