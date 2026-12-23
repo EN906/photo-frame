@@ -29,6 +29,20 @@
 
 用免費的 Apple 帳號也可以，但裝好的 App 七天後會失效，要重新裝一次。
 
+## 更新到新版
+
+App 裝好之後不會自己更新，要從 Mac 再裝一次。重新下載 ZIP，解壓縮後打開新資料夾裡的 `ios/PhotoFrame.xcodeproj`，照上面第 4 步選好 Team，接上手機按執行。新版會直接蓋過舊的，設定和編輯到一半的照片都會留著。
+
+不想每次重選 Team 的話，可以留著原本的資料夾，只換掉裡面的檔案：打開「終端機」，輸入 `cd` 和一個空格，把資料夾拖進視窗按 Enter，再貼上這一行按 Enter，然後回 Xcode 按執行。
+
+```
+curl -L https://github.com/EN906/photo-frame/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1 --exclude '*.pbxproj'
+```
+
+這一行不會動到專案檔，所以選好的 Team 會留著。專案檔本身有改的時候（上一次是 2026-12-23）要重新下載 ZIP。
+
+## 開發版
+
 Debug 版的 Bundle ID 結尾是 `.dev`，不會占用正式版的 `io.github.en906.photoframe`。要改的話，改專案設定裡的 `PF_BUNDLE_ID`，其他地方會一起變。
 
 ## 測試

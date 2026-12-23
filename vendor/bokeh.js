@@ -20,6 +20,9 @@
   var VS = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0);gl_Position=vec4(p,0.0,1.0);}';
   var HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n' +
     'uniform vec2 uSize;\n#define XY ivec2(gl_FragCoord.xy)\n#define UV (gl_FragCoord.xy/uSize)\n' +
+    // Reads a picture at its own size. Plain texture() asks the neighbouring pixels which size is needed, and in a place
+    // that not all of them come to, some graphics chips then give the others nothing at all.
+    '#define tex(s,p) textureLod(s,p,0.0)\n' +
     'float luma(vec3 c){return dot(c,vec3(0.2126,0.7152,0.0722));}\n' +
     'vec3 lin(vec3 c){return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(0.04045,c));}\n' +
     'vec3 enc(vec3 c){c=clamp(c,0.0,1.0);return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(0.0031308,c));}\n';
@@ -33,12 +36,11 @@
     'vec3 pair(vec3 d,vec4 t){bool m=2.0*d.x>=t.r+t.g;return t.a<=0.0?vec3(d.xx,1.0):vec3(m?mix(d.x,d.y,t.a):t.r,m?t.g:mix(d.x,d.z,t.a),mix(m?1.0:0.0,t.b,t.a));}\n';
   // What a colour says about the share of the nearer depth, as far as something near (or far) is close by.
   var SHARE = 'vec4 share(vec3 c,vec4 f,vec4 r){float k=clamp(dot(f.rgb,c)+f.a,0.0,1.0);return vec4(r.rg,(1.0-(1.0-k)*smoothstep(0.02,0.2,1.0-r.b))*smoothstep(0.02,0.2,r.b),r.a);}\n';
-  // No continue or return that only some pixels take: there are graphics drivers that get the others wrong then.
   var SRC = {
     // Box average of the photo; and its brightness only.
     shrink: 'uniform sampler2D uI;uniform vec2 uFrom;out vec4 o;void main(){vec2 b=uFrom/uSize;ivec2 n=ivec2(ceil(b));vec3 a=vec3(0.0);vec2 g=floor(gl_FragCoord.xy)*b;\n' +
       'for(int j=0;j<n.y;j++)for(int i=0;i<n.x;i++)a+=texelFetch(uI,min(ivec2(g+(vec2(i,j)+0.5)*b/vec2(n)),ivec2(uFrom)-1),0).rgb;o=vec4(a/float(n.x*n.y),1.0);}',
-    grey: 'uniform sampler2D uI;out vec4 o;void main(){o=vec4(luma(texture(uI,UV).rgb));}',
+    grey: 'uniform sampler2D uI;out vec4 o;void main(){o=vec4(luma(tex(uI,UV).rgb));}',
     // Smallest or largest value in a line of 15 pixels.
     ends: 'uniform sampler2D uX;uniform ivec2 uDir;uniform float uSign;out vec4 o;void main(){float m=-9.0;ivec2 s=ivec2(uSize)-1;for(int i=-7;i<=7;i++)m=max(m,uSign*texelFetch(uX,clamp(XY+uDir*i,ivec2(0),s),0).r);o=vec4(uSign*m);}',
     // The depth map enlarged along the photo's own edges: nearby depths count when their colour matches.
@@ -46,11 +48,11 @@
       'for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){ivec2 q=clamp(b+ivec2(i,j),ivec2(0),ivec2(uLow)-1);float d=texelFetch(uD,q,0).r;vec3 c=texelFetch(uC,q,0).rgb-p;vec2 e=vec2(b+ivec2(i,j))-s;\n' +
       'float g=exp(-dot(e,e)/2.42),t=g*exp(-dot(c,c)/0.0098)+1e-6*g;n+=t*d;w+=t;a=min(a,d);z=max(z,d);}o=vec4(n/w,a,z,1.0);}',
     // Once more among each pixel's own neighbours, then depths halfway across an edge are pushed to one side of it.
-    settle: 'uniform sampler2D uI,uA;out vec4 o;void main(){vec3 p=texture(uI,(gl_FragCoord.xy+0.5)/uSize).rgb;float n=0.0,w=1e-8;ivec2 m=ivec2(uSize)-1;\n' +
-      'for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){vec2 e=vec2(i,j);vec3 c=texture(uI,(gl_FragCoord.xy+0.5+e)/uSize).rgb-p;float t=exp(-dot(e,e)/8.0-dot(c,c)/0.0072);n+=t*texelFetch(uA,clamp(XY+ivec2(i,j),ivec2(0),m),0).r;w+=t;}\n' +
+    settle: 'uniform sampler2D uI,uA;out vec4 o;void main(){vec3 p=tex(uI,(gl_FragCoord.xy+0.5)/uSize).rgb;float n=0.0,w=1e-8;ivec2 m=ivec2(uSize)-1;\n' +
+      'for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){vec2 e=vec2(i,j);vec3 c=tex(uI,(gl_FragCoord.xy+0.5+e)/uSize).rgb-p;float t=exp(-dot(e,e)/8.0-dot(c,c)/0.0072);n+=t*texelFetch(uA,clamp(XY+ivec2(i,j),ivec2(0),m),0).r;w+=t;}\n' +
       'vec4 a=texelFetch(uA,XY,0);float d=n/w,r=a.z-a.y,s=smoothstep(0.3,0.7,(d-a.y)/max(r,1e-6))*r+a.y;o=vec4(mix(d,s,smoothstep(0.05,0.15,r)));}',
     // What was painted by hand: red into the focus, green to the back.
-    hand: 'uniform sampler2D uX,uHand;uniform vec2 uTo;out vec4 o;void main(){float d=texelFetch(uX,XY,0).r;vec2 m=smoothstep(0.3,0.7,texture(uHand,UV).rg);o=vec4(mix(mix(d,min(d,uTo.y),m.y),uTo.x,m.x));}',
+    hand: 'uniform sampler2D uX,uHand;uniform vec2 uTo;out vec4 o;void main(){float d=texelFetch(uX,XY,0).r;vec2 m=smoothstep(0.3,0.7,tex(uHand,UV).rg);o=vec4(mix(mix(d,min(d,uTo.y),m.y),uTo.x,m.x));}',
     // The depth itself, the nearest one and the farthest one within two pixels.
     around: 'uniform sampler2D uX;out vec4 o;void main(){vec2 m=vec2(-9.0,9.0);ivec2 s=ivec2(uSize)-1;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){float v=texelFetch(uX,clamp(XY+ivec2(i,j),ivec2(0),s),0).r;m=vec2(max(m.x,v),min(m.y,v));}o=vec4(texelFetch(uX,XY,0).r,m,1.0);}',
     // Largest and smallest depth in blocks of the working copy, then in a line of blocks.
@@ -61,50 +63,50 @@
     // 2010); it varies slowly, so a small picture of it will do, and it can be used on the photo at any size.
     // b: the depth close by on the near side and on the far side, how much of what is close by is near, and how far the
     // colours can be trusted.
-    fit: 'uniform sampler2D uI,uX,uSpan;uniform vec2 uFrom;uniform float uStep;layout(location=0) out vec4 a;layout(location=1) out vec4 b;void main(){vec2 r=texelFetch(uSpan,XY,0).rg;a=vec4(0.0,0.0,0.0,0.5);b=vec4(r,0.5,0.0);if(r.x-r.y>=0.05){\n' +
+    fit: 'uniform sampler2D uI,uX,uSpan;uniform vec2 uFrom;uniform float uStep;layout(location=0) out vec4 a;layout(location=1) out vec4 b;void main(){vec2 r=texelFetch(uSpan,XY,0).rg;a=vec4(0.0,0.0,0.0,0.5);b=vec4(r,0.5,0.0);if(r.x-r.y<0.05)return;\n' +
       'ivec2 l=ivec2(uFrom)-1;vec2 B=UV*uFrom;vec3 M=vec3(0.0),Q=vec3(0.0),D=vec3(0.0),O=vec3(0.0),c0=texelFetch(uI,min(ivec2(B),l),0).rgb;float W=0.0,P=0.0,V=0.0;vec4 G=vec4(1e-5*r,1e-5,1e-5);\n' +
-      'for(int j=-6;j<=6;j++)for(int i=-6;i<=6;i++){ivec2 q=clamp(ivec2(floor(B+uStep*vec2(i,j))),ivec2(0),l);float e=float(i*i+j*j),w=exp(-e/26.0),g=exp(-e/4.5);vec2 s=texture(uSpan,(vec2(q)+0.5)/uFrom).rg;float k=s.x-s.y,z=texelFetch(uX,q,0).r,p=k<0.1?0.5:smoothstep(0.35,0.65,(z-s.y)/k);\n' +
+      'for(int j=-6;j<=6;j++)for(int i=-6;i<=6;i++){ivec2 q=clamp(ivec2(floor(B+uStep*vec2(i,j))),ivec2(0),l);float e=float(i*i+j*j),w=exp(-e/26.0),g=exp(-e/4.5);vec2 s=tex(uSpan,(vec2(q)+0.5)/uFrom).rg;float k=s.x-s.y,z=texelFetch(uX,q,0).r,p=k<0.1?0.5:smoothstep(0.35,0.65,(z-s.y)/k);\n' +
       'vec3 c=texelFetch(uI,q,0).rgb-c0;W+=w;P+=w*p;V+=w*p*p;G+=g*vec4(p*z,(1.0-p)*z,p,1.0-p);M+=w*c;Q+=w*p*c;D+=w*c*c;O+=w*c.xxy*c.yzz;}\n' +
       'P/=W;V=V/W-P*P;M/=W;Q=Q/W-P*M;D=D/W-M*M+1e-4;O=O/W-M.xxy*M.yzz;vec3 n=inverse(mat3(D.x,O.x,O.y,O.x,D.y,O.z,O.y,O.z,D.z))*Q;a=vec4(n,P-dot(n,M+c0));\n' +
-      'G.xy/=G.zw;b=vec4(G.xy,G.z/(G.z+G.w),smoothstep(0.08,0.16,G.x-G.y)*smoothstep(0.25,0.55,dot(n,Q)/max(V,0.01)));}}',
+      'G.xy/=G.zw;b=vec4(G.xy,G.z/(G.z+G.w),smoothstep(0.08,0.16,G.x-G.y)*smoothstep(0.25,0.55,dot(n,Q)/max(V,0.01)));}',
     // The two depths, the share of the nearer one, and how much of an edge there is at all.
-    matte: SHARE + 'uniform sampler2D uI,uFit,uRim;out vec4 o;void main(){o=share(texelFetch(uI,XY,0).rgb,texture(uFit,UV),texture(uRim,UV));}',
+    matte: SHARE + 'uniform sampler2D uI,uFit,uRim;out vec4 o;void main(){o=share(texelFetch(uI,XY,0).rgb,tex(uFit,UV),tex(uRim,UV));}',
     // One layer: its colours (premultiplied) and its share of each pixel; b: the share of this layer and all farther
     // (in front of the focus: all nearer) ones. Background mixed with something nearer is left out.
     take: LENS + 'uniform sampler2D uP,uD,uH,uM;uniform vec2 uFrom;uniform float uLevel,uLight;uniform int uNear,uN;layout(location=0) out vec4 a;layout(location=1) out vec4 b;\n' +
       'void main(){vec2 k=uFrom/uSize,g=floor(gl_FragCoord.xy)*k;ivec2 m=ivec2(uFrom)-1;vec4 A=vec4(0.0);float F=0.0,z=uNear==1?1.0:-1.0;\n' +
       'for(int j=0;j<uN;j++)for(int i=0;i<uN;i++){vec2 P=g+(vec2(i,j)+0.5)*k/float(uN);ivec2 q=min(ivec2(P),m);vec3 d=texelFetch(uD,q,0).rgb,e=pair(d,texelFetch(uM,q,0));\n' +
-      'vec2 r=z*vec2(coc(e.x),coc(e.y));if(max(r.x,r.y)>0.0){vec2 u=vec2(lev(r.x),lev(r.y))-uLevel,c=vec2(e.z,1.0-e.z)*step(vec2(1e-6),r);\n' +
-      'if(uNear==0)c*=(1.0-smoothstep(0.04,0.12,d.g-e.xy))*vec2(1.0,1.0-smoothstep(0.02,0.35,e.z));F+=dot(clamp(u+1.0,0.0,1.0),c);float t=dot(max(vec2(0.0),1.0-abs(u)),c);if(t>0.0){\n' +
-      'vec3 s=texelFetch(uP,q,0).rgb;float y=luma(s),h=smoothstep(0.88,0.99,y)*smoothstep(0.15,0.5,y-texture(uH,P/uFrom).r);A+=vec4(dec(s)*(1.0+uLight*h),1.0)*t;}}}\n' +
+      'vec2 r=z*vec2(coc(e.x),coc(e.y));if(max(r.x,r.y)<=0.0)continue;vec2 u=vec2(lev(r.x),lev(r.y))-uLevel,c=vec2(e.z,1.0-e.z)*step(vec2(1e-6),r);\n' +
+      'if(uNear==0)c*=(1.0-smoothstep(0.04,0.12,d.g-e.xy))*vec2(1.0,1.0-smoothstep(0.02,0.35,e.z));F+=dot(clamp(u+1.0,0.0,1.0),c);float t=dot(max(vec2(0.0),1.0-abs(u)),c);if(t<=0.0)continue;\n' +
+      'vec3 s=texelFetch(uP,q,0).rgb;float y=luma(s),h=smoothstep(0.88,0.99,y)*smoothstep(0.15,0.5,y-tex(uH,P/uFrom).r);A+=vec4(dec(s)*(1.0+uLight*h),1.0)*t;}\n' +
       'float n=float(uN*uN);a=A/n;b=vec4(F/n);}',
     blur: 'uniform sampler2D uA,uB;uniform float uR;uniform int uN,uBlades;layout(location=0) out vec4 a;layout(location=1) out vec4 b;\n' +
       'float len(vec2 v){if(uBlades==0)return length(v);v=abs(v);return max(v.y,v.x*0.8660254+v.y*0.5)*1.0996;}\n' +
-      'void main(){ivec2 m=ivec2(uSize)-1;vec4 A=vec4(0.0);float F=0.0,W=0.0;for(int y=-uN;y<=uN;y++)for(int x=-uN;x<=uN;x++){float w=min(uR+0.5-len(vec2(x,y)),1.0);ivec2 q=XY+ivec2(x,y);\n' +
-      'if(w>0.0&&q.x>=0&&q.y>=0&&q.x<=m.x&&q.y<=m.y){A+=w*texelFetch(uA,q,0);F+=w*texelFetch(uB,q,0).r;W+=w;}}a=A/W;b=vec4(F/W);}',
-    layFar: 'uniform sampler2D uA,uB;out vec4 o;void main(){vec4 A=texture(uA,UV);float F=texture(uB,UV).r;o=vec4(A.rgb/max(A.a,1e-6),clamp(A.a/max(F,1e-6),0.0,1.0)*smoothstep(0.0,0.02,F));}',
-    layNear: 'uniform sampler2D uA,uB;out vec4 o;void main(){vec4 A=texture(uA,UV);float F=texture(uB,UV).r,a=clamp(F,0.0,1.0)*smoothstep(0.02,0.2,A.a/max(F,1e-6));o=vec4(A.rgb/max(A.a,1e-6)*a,a);}',
+      'void main(){ivec2 m=ivec2(uSize)-1;vec4 A=vec4(0.0);float F=0.0,W=0.0;for(int y=-uN;y<=uN;y++)for(int x=-uN;x<=uN;x++){float w=min(uR+0.5-len(vec2(x,y)),1.0);if(w<=0.0)continue;\n' +
+      'ivec2 q=XY+ivec2(x,y);if(q.x<0||q.y<0||q.x>m.x||q.y>m.y)continue;A+=w*texelFetch(uA,q,0);F+=w*texelFetch(uB,q,0).r;W+=w;}a=A/W;b=vec4(F/W);}',
+    layFar: 'uniform sampler2D uA,uB;out vec4 o;void main(){vec4 A=tex(uA,UV);float F=tex(uB,UV).r;o=vec4(A.rgb/max(A.a,1e-6),clamp(A.a/max(F,1e-6),0.0,1.0)*smoothstep(0.0,0.02,F));}',
+    layNear: 'uniform sampler2D uA,uB;out vec4 o;void main(){vec4 A=tex(uA,UV);float F=tex(uB,UV).r,a=clamp(F,0.0,1.0)*smoothstep(0.02,0.2,A.a/max(F,1e-6));o=vec4(A.rgb/max(A.a,1e-6)*a,a);}',
     // Colours to spread into places a layer hides: the background (uNear 0), or everything behind the foreground (1).
     seed: LENS + 'uniform sampler2D uP,uD,uM;uniform vec2 uFrom;uniform int uNear;out vec4 o;void main(){vec2 k=uFrom/uSize,g=floor(gl_FragCoord.xy)*k;ivec2 m=ivec2(uFrom)-1;vec4 A=vec4(0.0);\n' +
       'for(int j=0;j<6;j++)for(int i=0;i<6;i++){ivec2 q=min(ivec2(g+(vec2(i,j)+0.5)*k/6.0),m);vec3 d=texelFetch(uD,q,0).rgb,e=pair(d,texelFetch(uM,q,0));float h=smoothstep(0.02,0.35,e.z);\n' +
       'float w=uNear==1?1.0-max(smoothstep(1.0,3.0,coc(d.g)),h*smoothstep(1.0,3.0,coc(e.x))):dot(vec2(e.z,1.0-h)*(1.0-smoothstep(0.04,0.12,d.g-e.xy)),vec2(smoothstep(0.5,2.0,-coc(e.x)),smoothstep(0.5,2.0,-coc(e.y))));A+=vec4(dec(texelFetch(uP,q,0).rgb),1.0)*w;}o=A/36.0;}',
     spread: 'uniform sampler2D uA;uniform float uTop;out vec4 o;void main(){vec4 a=vec4(0.0);float k=1.0;for(float l=0.0;l<=uTop;l+=1.0){a+=textureLod(uA,UV,l)*k;k*=0.02;}o=vec4(a.rgb/max(a.a,1e-12),1.0);}',
     // Where it stays sharp, for showing it while painting.
-    tint: LENS + 'uniform sampler2D uD;uniform vec4 uColor;out vec4 o;void main(){float s=0.0;for(int i=0;i<4;i++){float d=texture(uD,UV+(vec2(float(i&1),float(i>>1))-0.5)*0.5/uSize).r;s+=1.0-smoothstep(0.01,0.06,max(uLens.z-d,d-uLens.w));}o=vec4(uColor.rgb,uColor.a*s*0.25);}',
+    tint: LENS + 'uniform sampler2D uD;uniform vec4 uColor;out vec4 o;void main(){float s=0.0;for(int i=0;i<4;i++){float d=tex(uD,UV+(vec2(float(i&1),float(i>>1))-0.5)*0.5/uSize).r;s+=1.0-smoothstep(0.01,0.06,max(uLens.z-d,d-uLens.w));}o=vec4(uColor.rgb,uColor.a*s*0.25);}',
     // The finished picture, strip by strip at full size.
     finish: LENS + SHARE + 'uniform sampler2D uS,uI,uD,uFit,uRim,uBg,uFr,uFill;uniform vec2 uOut,uFrom;uniform float uTop,uScale;uniform int uPad,uGuide,uFront;out vec4 o;\n' +
       'float keen(float r){return r>0.0?1.0:clamp(-lev(-r),0.0,1.0);}\n' +
       'float near4(vec2 P,vec3 p){vec2 s=P/uOut*uFrom-0.5;ivec2 b=ivec2(floor(s)),m=ivec2(uFrom)-1;float n=0.0,w=1e-9;for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 q=clamp(b+ivec2(i,j),ivec2(0),m);vec2 e=vec2(b+ivec2(i,j))-s;\n' +
       'vec3 c=texelFetch(uI,q,0).rgb-p;float g=exp(-dot(e,e)/1.2),t=g*exp(-dot(c,c)/0.0072)+1e-6*g;n+=t*texelFetch(uD,q,0).r;w+=t;}return n/w;}\n' +
-      'void main(){ivec2 p=XY+ivec2(0,uPad);vec2 P=vec2(gl_FragCoord.x,gl_FragCoord.y+uTop),uv=P/uOut;vec4 s0=texelFetch(uS,p,0);float d=uGuide==1?near4(P,s0.rgb):texture(uD,uv).r,r=coc(d),a=abs(r),sh=0.0;\n' +
-      'if(uGuide==1)sh=clamp(-lev(a),0.0,1.0);else for(int i=0;i<4;i++)sh+=0.25*clamp(-lev(abs(coc(texture(uD,(P+vec2(float(i&1)-0.5,float(i>>1)-0.5)*0.6)/uOut).r))),0.0,1.0);\n' +
-      'vec4 N=uFront==1?texture(uFr,uv):vec4(0.0),t=share(uGuide==1?s0.rgb:texture(uI,uv).rgb,texture(uFit,uv),texture(uRim,uv));if(r>0.0)sh=1.0;float cover=smoothstep(3.0,7.0,r);\n' +
-      'if(t.a>0.0){vec3 e=pair(vec3(d,texture(uD,uv).gb),t);float rn=coc(e.x),k=smoothstep(0.03,0.6,e.z);sh=mix(sh,mix(keen(coc(e.y)),keen(rn),k),t.a);if(t.a*k>0.4)a=min(a,abs(rn));cover=max(cover,smoothstep(0.02,0.35,e.z)*smoothstep(3.0,7.0,rn));}\n' +
-      'float ro=min(a*uScale,' + (PAD - 1) + '.0);o=s0;if(sh<1.0||ro>=0.5||N.a>=0.002||cover*float(uFront)>0.0){\n' +
-      'vec3 S=dec(s0.rgb);if(ro>=0.5&&sh>0.0&&r<3.0+4.0*float(1-uFront)){vec4 A=vec4(0.0);int n=int(ceil(ro));for(int y=-n;y<=n;y++)for(int x=-n;x<=n;x++){float w=min(ro+0.5-length(vec2(x,y)),1.0);ivec2 q=p+ivec2(x,y);\n' +
-      'if(w>0.0&&q.x>=0&&q.x<int(uOut.x)&&P.y+float(y)>=0.0&&P.y+float(y)<uOut.y){float e=texture(uD,(P+vec2(x,y))/uOut).r-d;w*=1.0-smoothstep(0.03,0.1,abs(e));A+=vec4(dec(texelFetch(uS,q,0).rgb),1.0)*w;}}if(A.a>0.0)S=A.rgb/A.a;}\n' +
-      'vec3 c=sh<1.0?mix(texture(uBg,uv).rgb,S,sh):S;if(uFront==1){if(cover>0.0)c=mix(c,texture(uFill,uv).rgb,cover);c=c*(1.0-N.a)+N.rgb;}\n' +
-      'float z=fract(52.9829189*fract(dot(P,vec2(0.06711056,0.00583715))));o=vec4((uPlain==1?c:enc(c))+(z-0.5)/255.0,s0.a);}}'
+      'void main(){ivec2 p=XY+ivec2(0,uPad);vec2 P=vec2(gl_FragCoord.x,gl_FragCoord.y+uTop),uv=P/uOut;vec4 s0=texelFetch(uS,p,0);float d=uGuide==1?near4(P,s0.rgb):tex(uD,uv).r,r=coc(d),a=abs(r),sh=0.0;\n' +
+      'if(uGuide==1)sh=clamp(-lev(a),0.0,1.0);else for(int i=0;i<4;i++)sh+=0.25*clamp(-lev(abs(coc(tex(uD,(P+vec2(float(i&1)-0.5,float(i>>1)-0.5)*0.6)/uOut).r))),0.0,1.0);\n' +
+      'vec4 N=uFront==1?tex(uFr,uv):vec4(0.0),t=share(uGuide==1?s0.rgb:tex(uI,uv).rgb,tex(uFit,uv),tex(uRim,uv));if(r>0.0)sh=1.0;float cover=smoothstep(3.0,7.0,r);\n' +
+      'if(t.a>0.0){vec3 e=pair(vec3(d,tex(uD,uv).gb),t);float rn=coc(e.x),k=smoothstep(0.03,0.6,e.z);sh=mix(sh,mix(keen(coc(e.y)),keen(rn),k),t.a);if(t.a*k>0.4)a=min(a,abs(rn));cover=max(cover,smoothstep(0.02,0.35,e.z)*smoothstep(3.0,7.0,rn));}\n' +
+      'float ro=min(a*uScale,' + (PAD - 1) + '.0);if(sh>=1.0&&ro<0.5&&N.a<0.002&&cover*float(uFront)<=0.0){o=s0;return;}\n' +
+      'vec3 S=dec(s0.rgb);if(ro>=0.5&&sh>0.0&&r<3.0+4.0*float(1-uFront)){vec4 A=vec4(0.0);int n=int(ceil(ro));for(int y=-n;y<=n;y++)for(int x=-n;x<=n;x++){float w=min(ro+0.5-length(vec2(x,y)),1.0);if(w<=0.0)continue;\n' +
+      'ivec2 q=p+ivec2(x,y);if(q.x<0||q.x>=int(uOut.x)||P.y+float(y)<0.0||P.y+float(y)>=uOut.y)continue;float e=tex(uD,(P+vec2(x,y))/uOut).r-d;w*=1.0-smoothstep(0.03,0.1,abs(e));A+=vec4(dec(texelFetch(uS,q,0).rgb),1.0)*w;}if(A.a>0.0)S=A.rgb/A.a;}\n' +
+      'vec3 c=sh<1.0?mix(tex(uBg,uv).rgb,S,sh):S;if(uFront==1){if(cover>0.0)c=mix(c,tex(uFill,uv).rgb,cover);c=c*(1.0-N.a)+N.rgb;}\n' +
+      'float z=fract(52.9829189*fract(dot(P,vec2(0.06711056,0.00583715))));o=vec4((uPlain==1?c:enc(c))+(z-0.5)/255.0,s0.a);}'
   };
 
   function program(key) {
