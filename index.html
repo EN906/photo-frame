@@ -266,6 +266,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 .tb .btn.ico svg{width:20px;height:20px}
 .tb .btn[aria-pressed=true]:not(.primary){background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .tb .val{min-width:3.1em}
+#toolSize{min-height:38px}
 #zoneText{flex:1 1 auto;font-size:.86rem;line-height:1.35;min-width:0}
 #toolModes{display:flex;flex:1 1 auto;gap:2px;padding:2px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);min-width:0}
 #toolModes button{flex:1 1 auto;min-width:0;min-height:34px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:.88rem;white-space:nowrap;cursor:pointer}
@@ -905,10 +906,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     made.forEach(releaseCanvas);
     return out;
   }
+  // '' if nothing came out because the graphics were just being taken away.
   function makeThumb(src, size) {
     var d = dims(src), m = Math.min(d.w, d.h);
     var t = scaledCopy(src, size, size, 'srgb', { x: (d.w - m) / 2, y: (d.h - m) / 2, w: m, h: m });
-    var url = t.toDataURL('image/jpeg', 0.82);
+    var url = isBlank(t) ? '' : t.toDataURL('image/jpeg', 0.82);
     releaseCanvas(t);
     return url;
   }
@@ -3270,6 +3272,15 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (zoomed && view.z > 1) long = Math.max(long, Math.min(2600, long * view.z, side * dims(currentPrev).w / L.photo.w));
     return { w: Math.floor(L.W * k * 100) / 100, h: Math.floor(L.H * k * 100) / 100, long: Math.round(long) };
   }
+  // Once the screen has been drawn again: what was touched shows at once, and something that takes a while comes then.
+  function soon(f) { requestAnimationFrame(function () { setTimeout(f, 0); }); }
+  // The photo as it is drawn now, fitted into a stage that has just changed its size.
+  function refit() {
+    if (!currentPrev) return;
+    var d = dims(currentPrev), fit = previewFit(frameLayout(d.w, d.h, S), false);
+    if (fit) { previewCanvas.style.width = fit.w + 'px'; previewCanvas.style.height = fit.h + 'px'; }
+    applyView();
+  }
   var waited = 0;
   function renderPreview() {
     var my = ++gen;
@@ -4066,6 +4077,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       currentId = id;
       currentPrev = prev;
       S = p.s;
+      if (!p.thumb && !isBlank(prev)) { var ev = p.scene.ev; p.thumb = makeThumb(prev, 180); p.scene = readScene(prev); if (ev !== undefined) p.scene.ev = ev; }
       if (old && old !== sampleCanvas && old !== prev) closeBitmap(old);
       clearBlurCache();
       clearPhotoCache();
@@ -5074,7 +5086,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     $('#toolUndo').disabled=painting()?!S.dof.marks.length:!(z&&z.strokes.length);
   }
   function setTool(kind){
-    var was=tool;
+    var was=tool,brush0=painting();
     stroke=null;hideFinger();
     if(kind)setWbPick(null);
     tool=kind;
@@ -5082,9 +5094,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     stageInner.classList.toggle('drawing',!!tool);
     refreshToolBar();
     $$('[data-zone]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.zone===kind));});
-    // The stage changes its size with the brush, and while painting for 散景 the photo is shown without the blur.
-    if(was!==tool)requestRender();
-    renderMask();
+    if(was===tool||(brush0&&painting())){renderMask();return;}
+    // The stage changes its size with the brush, and while painting for 散景 the photo is shown without the blur. The
+    // buttons and the size change at once, what has to be worked out comes after that.
+    refit();
+    if(!painting())renderMask();
+    soon(function(){requestRender();if(painting())renderMask();});
   }
   function dropStroke(){if(stroke){stroke=null;hideFinger();renderMask();}}
   /* What a finger covers: the brush at its real size where it paints, and an enlarged view of that place in a corner. */
@@ -5188,7 +5203,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       add(e);hideFinger();
       stroke.points=stroke.points.map(function(v){return Math.round(v*1e4)/1e4;});
       if(painting()){
-        S.dof.marks=S.dof.marks.concat([stroke]);stroke=null;changed('dof.marks');renderMask();return;
+        // What was drawn stays until it is worked out what it covers.
+        S.dof.marks=S.dof.marks.concat([stroke]);stroke=null;changed('dof.marks');soon(renderMask);return;
       }
       stroke.erase=!!stroke.erase;
       var z=fixOf(currentPhoto()).zone || {line:stroke.erase?0:1,strokes:[]};
@@ -5208,7 +5224,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       clearTimeout(ringTimer);ringTimer=setTimeout(function(){if(!stroke)hideFinger();},900);
     };
     $('#toolSnap').onclick=function(){snapEdges=!snapEdges;refreshToolBar();};
-    $('#toolEye').onclick=function(){toolEye=!toolEye;refreshToolBar();requestRender();renderMask();};
+    $('#toolEye').onclick=function(){toolEye=!toolEye;refreshToolBar();soon(function(){requestRender();renderMask();});};
     $('#toolUndo').onclick=function(){
       if(painting()){S.dof.marks=S.dof.marks.slice(0,-1);changed('dof.marks');renderMask();}
       else {var z=fixOf(currentPhoto()).zone;if(z&&z.strokes.length)editZone({line:z.line,strokes:z.strokes.slice(0,-1)});}
@@ -5547,13 +5563,20 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       function at(e) { e = Math.min(M, Math.max(0, e + E + 0.5)); var f = Math.floor(e), g = e - f, k = (s * (M + 1) + f) * 3 + c; return sum[k] + (g ? (sum[k + 3] - sum[k]) * g : 0); }
       return (at(b) - at(a)) / (b - a);
     }
-    function apart(s, t, w) {
-      var h = w / 2, b = Math.max(1.5, 0.55 * w), dot = 0, l = 0, r = 0;
-      for (var c = 0; c < 3; c++) {
-        var m = mean(s, t - h, t + h, c), e = m - mean(s, t - h - 1 - b, t - h - 1, c), f = m - mean(s, t + h + 1, t + h + 1 + b, c);
-        dot += e * f; l += e * e; r += f * f;
+    // How much a part w wide differs from what is on both its sides, for every place across every cross-section.
+    function apart(w) {
+      var h = w / 2, b = Math.max(1.5, 0.55 * w), A = new Float32Array(N * K), v = new Float64Array(18), at = [], of = [], s, t, i, c, k;
+      [-h - 1 - b, -h - 1, -h, h, h + 1, h + 1 + b].forEach(function (e) { e += E - T + 0.5; at.push(Math.floor(e)); of.push(e - Math.floor(e)); });
+      for (s = 0; s < N; s++) for (t = 0; t < K; t++) {
+        for (i = 0; i < 6; i++) { k = (s * (M + 1) + t + at[i]) * 3; for (c = 0; c < 3; c++) v[i * 3 + c] = sum[k + c] + (sum[k + 3 + c] - sum[k + c]) * of[i]; }
+        var dot = 0, l = 0, r = 0;
+        for (c = 0; c < 3; c++) {
+          var m = (v[9 + c] - v[6 + c]) / w, e = m - (v[3 + c] - v[c]) / b, f = m - (v[15 + c] - v[12 + c]) / b;
+          dot += e * f; l += e * e; r += f * f;
+        }
+        A[s * K + t] = dot > 0 ? Math.sqrt(Math.min(l, r)) : 0;
       }
-      return dot > 0 ? Math.sqrt(Math.min(l, r)) : 0;
+      return A;
     }
     var K = 2 * T + 1, CAP = 0.3;
     // The best way through the values A from one end to the other; `not` is a way to stay clear of, by `room`.
@@ -5572,9 +5595,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     function median(a) { a = Array.from(a).sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
     function score(got, a, b) { var q = 0; for (var i = a; i <= b; i++) q += Math.min(CAP, got[i]); return q / (b - a + 1); }
     var found = W.map(function (w) {
-      var A = new Float32Array(N * K), s, t;
-      for (s = 0; s < N; s++) for (t = 0; t < K; t++) A[s * K + t] = apart(s, t - T, w);
-      var one = way(A), got = one.got, a = 0, b = N - 1, mid = median(got);
+      var A = apart(w), one = way(A), got = one.got, a = 0, b = N - 1, mid = median(got);
       // The ends of the stroke may reach beyond the line.
       function few(i) { var v = 0, n = 0; for (var j = Math.max(0, i - 3); j <= Math.min(N - 1, i + 3); j++) { v += got[j]; n++; } return v / n; }
       while (a < b && few(a) < 0.4 * mid) a++;
@@ -7867,7 +7888,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var strip = $('#strip');
     var kids = photos.map(function (p, i) {
       var b = el('button', { type: 'button', class: 'thumb', 'aria-label': p.sample ? '範例照片' : '第 ' + (i + 1) + ' 張', 'aria-current': String(p.id === currentId) });
-      b.style.backgroundImage = 'url("' + p.thumb + '")';
+      if (p.thumb) b.style.backgroundImage = 'url("' + p.thumb + '")';
       b.addEventListener('click', function () { if (p.id !== currentId) setCurrent(p.id); });
       return b;
     });
