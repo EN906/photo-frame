@@ -52,8 +52,9 @@ final class WebEditor: NSObject {
         call("window.pframe.add(items)", ["items": photos.map(\.message)])
     }
 
-    func restore(_ session: [String: Any]) {
-        call("window.pframe.restore(session)", ["session": session])
+    /// Returns when all of them are open again.
+    func restore(_ session: [String: Any]) async {
+        _ = try? await view.callAsyncJavaScript("await window.pframe.restore(session)", arguments: ["session": session], in: nil, contentWorld: .page)
     }
 }
 

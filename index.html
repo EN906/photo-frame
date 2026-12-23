@@ -3799,7 +3799,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         return ingest(file).then(function (p) {
           if (photos.length && photos[0].sample) photos = [];
           photos.push(p);
-          if (!firstDone) { firstDone = true; return setCurrent(p.id); }
+          // Also when the photo shown was removed while this one was still being read.
+          var cp = currentPhoto();
+          if (!firstDone || !cp || cp.sample) { firstDone = true; return setCurrent(p.id); }
           renderStrip(); updateActions(); buildPhotoPanel(); refreshVisibility();
         }).catch(function (e) { console.warn(e); failed++; });
       });

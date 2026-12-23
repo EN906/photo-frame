@@ -46,6 +46,7 @@ final class EditorModel {
     private(set) var room = 30
     /// How many photos from last time can be picked up again. Nil once that has been answered.
     private(set) var unfinished: Int?
+    private(set) var isRestoring = false
 
     /// The pictures being finished. AI repair can take a while, and the page stops working when the screen locks.
     var job: ExportJob? { didSet { UIApplication.shared.isIdleTimerDisabled = job.map { !$0.isFinished } ?? false } }
@@ -82,7 +83,7 @@ final class EditorModel {
         isReady = true
         if let lost {
             // iOS closed the page to free memory: put everything back without asking.
-            web.restore(lost)
+            restore(lost)
             self.lost = nil
         }
         if !waiting.isEmpty {
@@ -146,9 +147,17 @@ final class EditorModel {
     }
 
     func continueLastTime() {
-        guard let session = Session.load() else { unfinished = nil; return }
+        guard !isRestoring, let session = Session.load() else { unfinished = nil; return }
         keepFiles(of: session)
-        web.restore(session)
+        restore(session)
+    }
+
+    private func restore(_ session: [String: Any]) {
+        isRestoring = true
+        Task {
+            await web.restore(session)
+            isRestoring = false
+        }
     }
 
     private func keepFiles(of session: [String: Any]?) {

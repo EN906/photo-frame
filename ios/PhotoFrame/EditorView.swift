@@ -64,7 +64,7 @@ struct EditorView: View {
     }
 
     private var bottomBar: some View {
-        let isStart = model.isReady && model.photoCount == 0
+        let isStart = model.isReady && model.photoCount == 0 && !model.isRestoring
         return VStack(spacing: 10) {
             if isStart {
                 VStack(spacing: 8) {
