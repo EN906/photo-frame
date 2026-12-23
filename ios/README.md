@@ -15,7 +15,7 @@
 
 ## 裝到自己的 iPhone
 
-1. 用 Xcode 打開專案，左邊選最上面的 PhotoFrame，在 Signing & Capabilities 幫 PhotoFrame 和 PhotoFrameShare 兩個 target 選自己的 Team。
+1. 從 Mac 的 App Store 安裝最新版 Xcode，在 Xcode 的設定裡登入自己的 Apple 帳號。用 Xcode 打開專案，左邊選最上面的 PhotoFrame，在 Signing & Capabilities 幫 PhotoFrame 和 PhotoFrameShare 兩個 target 選自己的 Team。
 2. 接上 iPhone，上方選自己的手機，按執行。
 3. 第一次要在手機的「設定 → 隱私權與安全性」打開「開發者模式」，並在「一般 → VPN 與裝置管理」信任自己的開發者帳號。
 
