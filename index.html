@@ -796,6 +796,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     for (var i = 3; i < d.length; i += 4) if (d[i]) return false;
     return true;
   }
+  // Short of memory, iOS can also end the graphics process while the page is in use: all drawings go at once, and what
+  // is drawn next lands on empty canvases. A small white one is kept as a witness.
+  var witness = null;
+  function markGraphics() { releaseCanvas(witness); witness = makeCanvas(256, 256); var g = witness.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); }
+  function graphicsLost() { return !!witness && isBlank(witness); }
 
   /* ---------- sharp resizing ---------- */
   // Safari (and iPhone home-screen apps) decode a large <img> at 1/2, 1/4 or 1/8 size whenever it is drawn smaller,
@@ -3247,8 +3252,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         if(tool)renderMask();
         updateSkyNote();
       } catch (e) { console.error(e); }
+      checkSoon();
     });
   }
+  var checkTimer = 0;
+  function checkSoon() { clearTimeout(checkTimer); checkTimer = setTimeout(revive, 600); }
 
   /* ---------- the photo's own information, carried into the export: EXIF (date, camera, lens, location) and HDR ---------- */
   // iPhone photos come from the picker as JPEG. Their EXIF block is copied over as it is, so Apple's MakerNote (which
@@ -3981,13 +3989,23 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       });
     }).catch(function (e) { console.warn('shared photos', e); });
   }
-  // Back from the background: if the photo's pixels were lost, decode it again and redraw all that was made from it.
+  // Back from the background, or after a preview: if the photo's pixels were lost, decode it again and redraw all that
+  // was made from it.
+  var revived = 0;
   function revive() {
-    if (document.hidden || exporting || !currentPrev || !isBlank(currentPrev)) return;
-    if (currentPrev === sampleCanvas) sampleCanvas = makeSample();
-    thumbBase.key = null;
-    tintCanvas = null; tintColor = '';
+    if (document.hidden || exporting || !currentPrev) return;
+    var lost = graphicsLost();
+    if (!witness || lost) markGraphics();
+    if (!lost && !isBlank(currentPrev)) { revived = 0; return; }
+    if (++revived > 5) return;
+    forgetDrawings();
     setCurrent(currentId);
+  }
+  function forgetDrawings() {
+    if (sampleCanvas) sampleCanvas = makeSample();
+    thumbBase.key = null;
+    grainTile = null;
+    tintCanvas = null; tintColor = '';
   }
   function removePhoto(id) {
     var i = -1;
@@ -3999,6 +4017,22 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     setCurrent(next.id);
   }
   // Each photo is drawn with its own settings, straight from the original file.
+  // Once more from the start if the graphics process ended on the way; what came out would be empty or half drawn.
+  function exportSafely(p, task) {
+    var again = true;
+    return (function run() {
+      markGraphics();
+      return exportPhoto(p, task).then(function (r) {
+        if (graphicsLost()) throw new Error('graphics process ended');
+        return r;
+      }).catch(function (e) {
+        if (!again || (e && e.name === 'AbortError') || !(graphicsLost() || /^WebGL (context lost|inference failed)/.test(e && e.message))) throw e;
+        again = false;
+        console.warn('export again', e);
+        return pause(1500).then(function () { forgetDrawings(); return run(); });
+      });
+    })();
+  }
   function exportPhoto(p,task) {
     var space = outSpace(), s = p.s || S;
     var d = null, bg = null;
@@ -7316,7 +7350,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       chain = chain.then(function () {
         if (!sheetOpen) return;
         $('#resProgress').textContent = '輸出中 ' + (i + 1) + ' / ' + list.length + '…';
-        return nextFrame().then(nextFrame).then(function () { return exportPhoto(p,(i+1)+' / '+list.length); }).then(function (r) {
+        return nextFrame().then(nextFrame).then(function () { return exportSafely(p,(i+1)+' / '+list.length); }).then(function (r) {
           if (!sheetOpen) return;
           r.url = URL.createObjectURL(r.blob);
           results.push(r);
@@ -7357,7 +7391,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       chain = chain.then(function () {
         if (!sheetOpen) return null;
         tell({ t: 'progress', i: i });
-        return pause(40).then(function () { return exportPhoto(p, (i + 1) + ' / ' + n); }).then(function (r) {
+        return pause(40).then(function () { return exportSafely(p, (i + 1) + ' / ' + n); }).then(function (r) {
           if (!sheetOpen) return null;
           var id = i + '-' + p.id;
           return r.blob.arrayBuffer().then(function (ab) { return fetch('out/' + id, { method: 'POST', body: ab }); }).then(function (res) {
@@ -7476,7 +7510,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     setTimeout(loadFaceCascade, 1500);
     if (APP) { wireApp(); tell({ t: 'ready' }); }
   }
-  init();
+  // Drawing throws when the graphics process ends or does not answer while the page starts. A fresh page gets a new one.
+  (function start() {
+    var key = 'pf-start', n = 9;
+    try { n = +sessionStorage.getItem(key) || 0; } catch (e) { /* no storage */ }
+    try { init(); } catch (e) {
+      console.error(e);
+      if (n < 3) { sessionStorage.setItem(key, n + 1); setTimeout(function () { location.reload(); }, 600); return; }
+    }
+    try { sessionStorage.removeItem(key); } catch (e) { /* no storage */ }
+  })();
 })();
 </script>
 <script>

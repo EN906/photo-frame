@@ -154,7 +154,7 @@ final class PhotoFrameUITests: XCTestCase {
         shot("about")
         XCTAssertEqual(chinese(), [], "about")
         app.buttons["Privacy Policy"].firstMatch.tap()
-        let sentence = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'never uploaded'")).firstMatch
+        let sentence = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'no accounts, no ads'")).firstMatch
         XCTAssertTrue(sentence.waitForExistence(timeout: 60), "the policy opens")
         pause(1.5)
         shot("privacy")
