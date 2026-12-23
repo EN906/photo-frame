@@ -37,7 +37,10 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 2>&1 | tee build.log | grep -E "error|warning: |BUILD|SUCCEEDED|FAILED" | head -40
           xcrun simctl bootstatus $ID
-          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameTests -only-testing:PhotoFrameUITests/PhotoFrameUITests/testEnglish 2>&1 | tee test.log | grep -E "Test Case|error:|^LENS BLUR|Executed" || true
+          mkdir -p /tmp/photoframe-look live
+          (while sleep 0.2; do for F in /tmp/photoframe-look/*; do [ -e "$F" ] || continue; for N in 1 2 3; do sleep 0.7; xcrun simctl io $ID screenshot --type=png "live/$(basename "$F")-$N.png"; done; rm -f "$F"; done; done) > look.log 2>&1 &
+          LOOK=$!; trap "kill $LOOK" EXIT
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameTests -only-testing:PhotoFrameUITests/PhotoFrameUITests/testChooseAdjustAndSave 2>&1 | tee test.log | grep -E "Test Case|error:|^LENS BLUR|Executed" || true
       - name: Results in the log
         if: ${{ !cancelled() }}
         run: |
@@ -52,5 +55,5 @@ jobs:
           PY
           xcrun xcresulttool export attachments --path r.xcresult --output-path out > /dev/null && python3 names.py out || true
           mkdir -p small; cp *.log small/ || true
-          for f in shots/*.png shots/*.jpeg; do [ -f "$f" ] && sips -Z 1500 -s format jpeg -s formatOptions 72 "$f" --out "small/$(basename "${f%.*}").jpg" >/dev/null; done || true
+          for f in shots/*.png shots/*.jpeg live/*.png; do [ -f "$f" ] && sips -Z 1500 -s format jpeg -s formatOptions 72 "$f" --out "small/$(basename "${f%.*}").jpg" >/dev/null; done || true
           echo "@@BEGIN"; tar czf - small | base64 -b 3000; echo "@@END"
