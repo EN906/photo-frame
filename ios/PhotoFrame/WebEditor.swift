@@ -24,6 +24,7 @@ final class WebEditor: NSObject {
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
         // The page speaks the language iOS has picked for the app.
         configuration.userContentController.addUserScript(WKUserScript(source: "window.PF_LANG = '\(Self.isChinese ? "zh" : "en")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        configuration.userContentController.addUserScript(WKUserScript(source: "window.__lab = '\(ProcessInfo.processInfo.environment["LAB"] ?? "a")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let script = Settings.script {
             configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }

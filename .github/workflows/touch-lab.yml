@@ -12,7 +12,7 @@ concurrency:
 jobs:
   test:
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       DEVICE: iPhone 16 Pro
@@ -38,7 +38,9 @@ jobs:
           xcrun simctl bootstatus $ID | tail -1
           mkdir -p /tmp/photoframe-look live
           (while sleep 0.2; do for F in /tmp/photoframe-look/*; do [ -e "$F" ] || continue; for N in 1 2 3 4; do xcrun simctl io $ID screenshot --type=png "live/$(basename "$F")-$N.png"; sleep 1; done; rm -f "$F"; done; done) > look.log 2>&1 &
-          LOOK=$!; trap "kill $LOOK" EXIT
+          LOOK=$!
+          xcrun simctl spawn $ID log stream --level debug --style compact --predicate 'subsystem == "com.apple.WebKit" OR (subsystem BEGINSWITH "com.apple.UIKit" AND (category CONTAINS[c] "gesture" OR category CONTAINS[c] "touch" OR category CONTAINS[c] "event"))' > /tmp/webkit.txt 2>&1 &
+          LOG=$!; trap "kill $LOOK $LOG" EXIT
           xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameTests/EditorTests/testNumbers -only-testing:PhotoFrameUITests/PhotoFrameUITests/testTouchLab 2>&1 | tee test.log | grep -E "Test Case|error:|^LAB|^NUMBERS|Executed" || true
       - name: Results in the log
         if: ${{ !cancelled() }}
@@ -54,5 +56,8 @@ jobs:
           PY
           xcrun xcresulttool export attachments --path r.xcresult --output-path out > /dev/null && python3 names.py out || true
           mkdir -p small; cp *.log small/ || true
+          ls -la /tmp/webkit.txt; wc -l /tmp/webkit.txt
+          cut -c1-420 /tmp/webkit.txt | grep -E -i "gesture|[^a-z]tap|click|touch|mouse|hover" | tail -n 60000 | gzip -9 > small/webkit.txt.gz || true
+          cut -c1-60 /tmp/webkit.txt | awk '{print $3}' | sort | uniq -c | sort -rn | head -5
           for f in shots/*.png shots/*.jpeg live/*.png; do [ -f "$f" ] && sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "small/$(basename "${f%.*}").jpg" >/dev/null; done || true
           echo "@@BEGIN"; tar czf - small | base64 -b 3000; echo "@@END"

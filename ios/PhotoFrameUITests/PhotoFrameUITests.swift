@@ -104,48 +104,37 @@ final class PhotoFrameUITests: XCTestCase {
     // MARK: Tests
 
     func testTouchLab() throws {
-        launch()
-        choose([0])
-        let photo = onPage("邊框預覽"), done = onPage("完成"), sharp = onPage("塗成清楚"), undo = onPage("退一筆")
+        let photo = onPage("邊框預覽"), done = onPage("完成"), sharp = onPage("塗成清楚")
+        func now() -> String { Date.now.formatted(.iso8601.time(includingFractionalSeconds: true)) }
         func told(_ name: String) {
             pause(1.5)
             let log = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'TL '")).firstMatch
             print("LAB", name, "bar", done.exists, "::", log.exists ? log.label.components(separatedBy: " | ").suffix(9).joined(separator: " | ") : "-")
         }
-        func run(_ name: String, hold: Double = 2) {
+        for (n, v) in ["a", "n", "w", "a", "e", "c", "0", "w", "a"].enumerated() {
+            app.terminate()
+            app.launchEnvironment["LAB"] = v
+            launch()
+            choose([0])
+            tab("dof", wait: 1.5)
+            onPage("顯示：散景").tap()
+            pause(6)
+            let name = "\(n)\(v)"
             for _ in 0..<6 where !sharp.isHittable { app.webViews.firstMatch.swipeUp(); pause(1) }
             sharp.tap()
-            _ = done.waitForExistence(timeout: 20)
+            guard done.waitForExistence(timeout: 20) else { told(name + " no bar"); shot(name); continue }
             pause(3)
-            _ = undo.isEnabled
-            let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
-            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: hold)
-            pause(3)
-            print("LAB frames", name, photo.frame, done.frame, done.isHittable, undo.isEnabled)
+            if v != "n" {
+                let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
+                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 1)
+                pause(3)
+            }
+            print("LAB", name, "tap", now())
             done.tap()
+            print("LAB", name, "tapped", now())
             told(name)
-            if done.exists { shot(name); done.tap(); told(name + ", again") }
-            if done.exists { done.press(forDuration: 0.4); told(name + ", pressed") }
-            if done.exists { onPage("模糊").tap(); told(name + ", another button") }
-            if done.exists { done.tap(); told(name + ", and then") }
-            if done.exists { tab("style"); tab("dof") }
+            if done.exists { shot(name); print("LAB", name, "tap again", now()); done.tap(); print("LAB", name, "tapped again", now()); told(name + ", again") }
         }
-        tab("dof", wait: 1.5)
-        onPage("顯示：散景").tap()
-        pause(3)
-        let working = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '景深中' OR label BEGINSWITH '計算景深' OR label == '準備計算景深'")).firstMatch
-        for _ in 0..<120 where working.exists { pause(2) }
-        pause(4)
-        run("as it is, short", hold: 0.2)
-        run("as it is")
-        run("as it is, long", hold: 6)
-        for k in 2...6 {
-            onPage("V\(k)").tap()
-            pause(1)
-            run("V\(k)", hold: 4)
-        }
-        onPage("V1").tap()
-        run("as it is, last", hold: 4)
     }
 
     func testChooseAdjustAndSave() throws {
