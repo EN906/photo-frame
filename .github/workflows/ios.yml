@@ -11,6 +11,24 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # What someone gets who opens the project with the newest Xcode and runs it on a phone, apart from the signing.
+  device:
+    name: device-newest-xcode
+    runs-on: xcode-27
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Debug and Release for a real iPhone
+        run: |
+          set -o pipefail
+          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_27*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer
+          xcodebuild -version; sw_vers -productVersion
+          for C in Debug Release; do
+            echo "== $C"
+            xcodebuild build -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -configuration $C -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee $C.log | grep -E "error|warning: |BUILD" | sort | uniq -c
+          done
+          for A in dd/Build/Products/*-iphoneos/PhotoFrame.app; do echo "$A $(plutil -extract CFBundleIdentifier raw $A/Info.plist) $(plutil -extract CFBundleIdentifier raw $A/PlugIns/PhotoFrameShare.appex/Info.plist) min $(plutil -extract MinimumOSVersion raw $A/Info.plist) $(du -sh $A | cut -f1)"; done
   test:
     strategy:
       fail-fast: false
