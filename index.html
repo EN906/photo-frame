@@ -161,6 +161,7 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 .switch:checked::after{transform:translateX(18px)}
 .seg{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);width:max-content;max-width:100%}
 .seg label{padding:6px 12px;border-radius:8px;font-size:.88rem;cursor:pointer;color:var(--muted);white-space:nowrap}
+@media (max-width:420px){.seg label{padding-inline:9px}}
 .seg input:checked+label{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 2px var(--shadow)}
 .seg input:focus-visible+label,.grid9 input:focus-visible+label{outline:2px solid var(--accent);outline-offset:1px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -7016,7 +7017,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function buildOutPanel() {
     var panel = $('#panel-out');
     var rows = [
-      segRow('out.long', '長邊', [[0, '原圖'], [2048, '2048'], [3072, '3072'], [4096, '4096']], true),
+      segRow('out.long', '長邊', [[0, EN ? 'Full' : '原圖'], [2048, '2048'], [3072, '3072'], [4096, '4096']], true),
       segRow('out.format', '格式', [['jpg', 'JPG'], ['png', 'PNG']]),
       showIf(rangeRow('out.quality', 'JPG 品質', 70, 100, 1, function (v) { return String(v); }), function () { return PREFS.out.format === 'jpg'; })
     ];
