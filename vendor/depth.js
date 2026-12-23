@@ -102,12 +102,15 @@
   /* ---------- GL ---------- */
   function init() {
     if (st.gl && st.gl.isContextLost()) forget();
-    if (st.gl || (st.err && !st.worked)) return st.gl;
+    if (st.gl || (st.err && !st.worked && !st.gone)) return st.gl;
+    st.gone = false;
     try {
       var c = document.createElement('canvas');
       c.width = c.height = 1;
       var gl = c.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
       if (!gl) throw new Error('no WebGL2');
+      // Right after the graphics were lost a new context can be lost, too: whatever it is asked, the answer is no.
+      if (gl.isContextLost()) { st.gone = true; throw new Error('WebGL context lost'); }
       st.f32 = !!gl.getExtension('EXT_color_buffer_float');
       if (!st.f32 && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float render targets');
       if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 4) throw new Error('GPU limits');
@@ -215,22 +218,37 @@
     for (var i = 0; i < out.length; i++) out[i] = px[i * 4];
     return out;
   }
-  // Lets the page breathe, and keeps any one GPU job short enough for the phone's watchdog.
-  function breathe() { st.gl.flush(); return new Promise(function (r) { setTimeout(r, 0); }); }
+  // Lets the page breathe, and waits until the GPU has done what it was given. Otherwise a slow one gets a queue of many
+  // seconds, the screen stands still, and after 30 seconds without an answer iOS takes the graphics away.
+  function breathe() {
+    var gl = st.gl, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), since = performance.now();
+    gl.flush();
+    return new Promise(function (done) {
+      (function look() {
+        setTimeout(function () {
+          if (mark && !gl.isContextLost() && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - since < 25000) return look();
+          if (mark) gl.deleteSync(mark);
+          done();
+        }, 0);
+      })();
+    });
+  }
 
   // iOS can take the graphics context away, when memory is short or the app was in the background. It then starts again
-  // with a new one.
+  // with a new one, after a pause if that one is lost as well.
   async function run(src, opt) {
-    try { return await once(src, opt); } catch (e) {
-      if (!e.lost) throw e;
-      forget();
-      return once(src, opt);
+    for (var again = 0; ; again++) {
+      try { return await once(src, opt); } catch (e) {
+        if (!e.lost || again === 3) throw e;
+        forget();
+        if (again) await new Promise(function (r) { setTimeout(r, 1500 * again); });
+      }
     }
   }
   async function once(src, opt) {
     opt = opt || {};
     var gl = init();
-    if (!gl) throw new Error('depth: ' + (st.err || 'unavailable'));
+    if (!gl) throw Object.assign(new Error('depth: ' + (st.err || 'unavailable')), { lost: st.gone });
     if (!st.file) throw new Error('depth: weights not loaded');
     clearTimeout(st.idle); st.busy++;
     var made = [], lost = function () { return gl !== st.gl || gl.isContextLost(); };
@@ -395,7 +413,8 @@
   }
 
   window.DepthNet = {
-    available: function () { return !!init(); },
+    // One that worked and is gone for the moment comes back.
+    available: function () { return !!init() || !!st.worked; },
     error: function () { return st.err; },
     ready: function () { return !!st.file; },
     load: load, run: run, tidy: tidy, release: release

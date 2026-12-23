@@ -85,12 +85,14 @@
       c.width = c.height = 1;
       var gl = c.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
       if (!gl) throw new Error('no WebGL2');
+      // Right after the graphics were lost a new context can be lost, too. That is not for good, so it is not kept as an error.
+      if (gl.isContextLost()) return null;
       if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float render targets');
       var ubo = gl.getParameter(gl.MAX_UNIFORM_BLOCK_SIZE), db = gl.getParameter(gl.MAX_DRAW_BUFFERS);
       state.ob = ubo >= 4 * 16 * 576 && db >= 4 ? 4 : ubo >= 2 * 16 * 576 && db >= 2 ? 2 : 1;
       if (ubo < 16 * 576) throw new Error('uniform block too small');
       c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); state.gl = null; state.tex = null; state.packed = null; state.prog = {}; state.err = ''; });
-      state.gl = gl;
+      state.gl = gl; state.worked = true;
     } catch (e) {
       state.err = String(e && e.message || e);
       state.gl = null;
@@ -214,7 +216,7 @@
 
   function prepare() {
     var gl = init();
-    if (!gl) throw new Error('zoomsr: ' + (state.err || 'unavailable'));
+    if (!gl) throw new Error(state.err ? 'zoomsr: ' + state.err : 'WebGL context lost');
     if (!state.weights) throw new Error('zoomsr: weights not loaded');
     if (!state.prog.shuf) {
       state.prog.first = compile(gl, VS, convFS(1, state.ob, true));
@@ -289,7 +291,7 @@
 
   window.ZoomSR = {
     scale: UP,
-    available: function () { return !!init(); },
+    available: function () { return !!init() || !!state.worked; },
     error: function () { return state.err; },
     ready: function () { return !!state.weights; },
     load: load,
