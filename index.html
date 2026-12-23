@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>照片參數邊框｜相機參數浮水印、邊框與數位放大修復</title>
+<title>照片調校｜相機參數邊框、浮水印、散景與數位放大修復</title>
 <meta name="description" content="免費、免安裝的照片工具：替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，有模糊背景、資訊條、底片等畫框；還能事後調整散景、修復數位放大拍糊的照片、去手震、修偏色。iPhone、Android 都能用，照片只在裝置上處理，不會上傳。">
 <link rel="canonical" href="https://en906.github.io/photo-frame/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="照片參數邊框">
+<meta property="og:site_name" content="照片調校 Photo Retune">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:url" content="https://en906.github.io/photo-frame/">
-<meta property="og:title" content="照片參數邊框｜相機參數浮水印、邊框與數位放大修復">
+<meta property="og:title" content="照片調校｜相機參數邊框、浮水印、散景與數位放大修復">
 <meta property="og:description" content="替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、修復數位放大拍糊的照片。免安裝，照片不上傳。">
 <meta property="og:image" content="https://en906.github.io/photo-frame/icons/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -21,15 +21,15 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "照片參數邊框",
-  "alternateName": ["參數邊框", "Photo Frame"],
+  "name": "照片調校",
+  "alternateName": ["Photo Retune", "照片參數邊框"],
   "url": "https://en906.github.io/photo-frame/",
   "image": "https://en906.github.io/photo-frame/icons/og-image.png",
   "description": "替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，還能事後調整散景、修復數位放大拍糊的照片、去手震、修偏色。照片只在裝置上處理，不會上傳。",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "iOS, Android, Windows, macOS",
   "browserRequirements": "需要 JavaScript；數位放大修復和散景需要 WebGL 2",
-  "inLanguage": "zh-Hant",
+  "inLanguage": ["zh-Hant", "en"],
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" },
   "downloadUrl": "https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk",
@@ -41,7 +41,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="參數邊框">
+<meta name="apple-mobile-web-app-title" content="照片調校">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -123,8 +123,9 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 .thumb.add{display:grid;place-items:center;border:1.5px dashed var(--line);color:var(--muted);font-size:1.5rem;line-height:1;background:none}
 
 .panel{grid-area:panel;display:grid;gap:12px;min-width:0}
-.tabs{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.tabs{display:grid;grid-template-columns:repeat(9,auto);gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
 .tab{border:0;background:none;padding:9px 0;border-radius:9px;font-size:clamp(.72rem,3.3vw,.86rem);color:var(--muted);cursor:pointer;white-space:nowrap}
+:lang(en) .tab{font-size:clamp(.7rem,3.05vw,.86rem)}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 3px var(--shadow)}
 .tabpanel{display:grid;gap:12px;min-width:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:grid;gap:12px;min-width:0}
@@ -290,7 +291,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 <div class="app">
   <header class="top">
     <div>
-      <h1>照片參數邊框</h1>
+      <h1>照片調校</h1>
       <p>調色、散景、望遠修復與局部反光處理，照片留在裝置上。</p>
     </div>
     <div class="readout" id="readout" aria-live="polite"></div>
@@ -315,15 +316,15 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 
   <main class="panel">
     <div class="tabs" role="tablist" aria-label="調整項目">
-      <button class="tab" role="tab" type="button" id="tab-photo" aria-controls="panel-photo" aria-selected="false">照片</button>
-      <button class="tab" role="tab" type="button" id="tab-fix" aria-controls="panel-fix" aria-selected="false">修復</button>
-      <button class="tab" role="tab" type="button" id="tab-dof" aria-controls="panel-dof" aria-selected="false">散景</button>
-      <button class="tab" role="tab" type="button" id="tab-style" aria-controls="panel-style" aria-selected="false">風格</button>
-      <button class="tab" role="tab" type="button" id="tab-filter" aria-controls="panel-filter" aria-selected="false">濾鏡</button>
-      <button class="tab" role="tab" type="button" id="tab-text" aria-controls="panel-text" aria-selected="false">文字</button>
-      <button class="tab" role="tab" type="button" id="tab-wm" aria-controls="panel-wm" aria-selected="false">浮水印</button>
-      <button class="tab" role="tab" type="button" id="tab-layout" aria-controls="panel-layout" aria-selected="false">版面</button>
-      <button class="tab" role="tab" type="button" id="tab-out" aria-controls="panel-out" aria-selected="false">輸出</button>
+      <button class="tab" role="tab" type="button" id="tab-photo" aria-controls="panel-photo" aria-selected="false" data-en="Photo">照片</button>
+      <button class="tab" role="tab" type="button" id="tab-fix" aria-controls="panel-fix" aria-selected="false" data-en="Fix">修復</button>
+      <button class="tab" role="tab" type="button" id="tab-dof" aria-controls="panel-dof" aria-selected="false" data-en="Blur">散景</button>
+      <button class="tab" role="tab" type="button" id="tab-style" aria-controls="panel-style" aria-selected="false" data-en="Style">風格</button>
+      <button class="tab" role="tab" type="button" id="tab-filter" aria-controls="panel-filter" aria-selected="false" data-en="Filter">濾鏡</button>
+      <button class="tab" role="tab" type="button" id="tab-text" aria-controls="panel-text" aria-selected="false" data-en="Text">文字</button>
+      <button class="tab" role="tab" type="button" id="tab-wm" aria-controls="panel-wm" aria-selected="false" data-en="Mark">浮水印</button>
+      <button class="tab" role="tab" type="button" id="tab-layout" aria-controls="panel-layout" aria-selected="false" data-en="Frame">版面</button>
+      <button class="tab" role="tab" type="button" id="tab-out" aria-controls="panel-out" aria-selected="false" data-en="Export">輸出</button>
     </div>
     <section class="tabpanel" role="tabpanel" id="panel-photo" aria-labelledby="tab-photo" hidden></section>
     <section class="tabpanel" role="tabpanel" id="panel-fix" aria-labelledby="tab-fix" hidden></section>
@@ -349,7 +350,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     <div class="sheet-h"><h2>原尺寸細節</h2><button class="btn small" id="inspectClose">關閉</button></div>
     <p class="hint" id="inspectMsg" role="status"></p>
     <div id="detailStack"><canvas id="detailBefore"></canvas><canvas id="detailAfter"></canvas><span id="detailLine"></span></div>
-    <div class="detailControl"><span>原圖</span><input type="range" id="detailMix" min="0" max="100" value="50" aria-label="左右拖曳比較原圖及修復效果"><span>修復</span></div>
+    <div class="detailControl"><span>原圖</span><input type="range" id="detailMix" min="0" max="100" value="50" aria-label="左右拖曳比較原圖及修復效果"><span data-en="Repaired">修復</span></div>
     <button type="button" class="btn" id="limitAI">只在這個主體周圍套用 AI</button>
     <p class="hint">此處只預覽望遠修復，不含調色與畫框。局部裁切邊緣可能和整張照片略有差異。</p>
   </div>
@@ -379,12 +380,68 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 <script src="vendor/zoomsr.js?v=2"></script>
 <script src="vendor/depth.js?v=1"></script>
 <script src="vendor/bokeh.js?v=1"></script>
+<script src="vendor/lang-en.js?v=1"></script>
 <script>
 (function () {
   'use strict';
 
   /* ---------- constants ---------- */
   var PREV_LONG = 2000;
+  /* ---------- language ---------- */
+  // The texts in this file are Chinese. When the device's first language is another one, they give way to the English in
+  // vendor/lang-en.js: the page as it stands at once, whatever is added later before it is painted. The iOS app says
+  // which language it is in (PF_LANG); ?lang=en or ?lang=zh in the address overrules everything.
+  var EN = (function () {
+    var asked = /[?&]lang=(\w+)/.exec(location.search), first = asked ? asked[1] : window.PF_LANG || (navigator.languages && navigator.languages[0]) || navigator.language || 'zh';
+    return /^zh/i.test(first) || !window.PF_EN ? null : window.PF_EN;
+  })();
+  var HAN = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/, SPOKEN = ['aria-label', 'aria-valuetext', 'title', 'placeholder', 'alt'];
+  // Texts with parts filled in, longest first, as patterns. A part that ends a sentence does not reach into the next one.
+  var RULES = !EN ? [] : Object.keys(EN).filter(function (k) { return /\{\d\}/.test(k); }).sort(function (a, b) { return b.length - a.length; }).map(function (k) {
+    return [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}(?=。)/g, '([^。]*?)').replace(/\{\d\}/g, '([\\s\\S]*?)') + '$'), EN[k]];
+  });
+  function known(s) {
+    var out = EN[s], m, i;
+    for (i = 0; out === undefined && i < RULES.length; i++) if ((m = RULES[i][0].exec(s))) out = RULES[i][1].replace(/\{(\d)\}/g, function (hole, n) { return tr(m[+n + 1]); });
+    return out;
+  }
+  function tr(text) {
+    if (!EN || !HAN.test(text)) return text;
+    var s = text.trim(), at = text.indexOf(s), out = known(s), i, j, hit;
+    if (out === undefined) {
+      // Several notes, sentences or names in a row are looked up one after the other.
+      if (/ · /.test(s)) out = s.split(/\s+·\s+/).map(tr).join(' · ');
+      else if (/。./.test(s)) {
+        var all = s.match(/[^。]*。|[^。]+$/g), said = [];
+        for (i = 0; i < all.length; i = j) {
+          for (j = all.length, hit = undefined; j > i && (hit = known(all.slice(i, j).join('').trim())) === undefined;) j--;
+          if (j === i) { hit = all[i]; j = i + 1; }
+          said.push(hit);
+        }
+        out = said.join(' ');
+      } else out = s.indexOf('、') > 0 ? s.split('、').map(tr).join(', ') : s;
+    }
+    return text.slice(0, at) + out + text.slice(at + s.length);
+  }
+  function inEnglish(node) {
+    if (node.nodeType === 3) { if (HAN.test(node.data)) { var t = tr(node.data); if (t !== node.data) node.data = t; } return; }
+    if (node.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(node.tagName)) return;
+    if (node.dataset.en) { if (node.textContent !== node.dataset.en) node.textContent = node.dataset.en; return; }
+    SPOKEN.forEach(function (a) { var v = node.getAttribute(a); if (v && HAN.test(v) && tr(v) !== v) node.setAttribute(a, tr(v)); });
+    for (var c = node.firstChild; c; c = c.nextSibling) inEnglish(c);
+  }
+  if (EN) {
+    document.documentElement.lang = 'en';
+    document.title = tr('照片調校');
+    document.querySelector('meta[name="apple-mobile-web-app-title"]').content = tr('照片調校');
+    document.querySelector('link[rel="manifest"]').href = 'manifest.en.webmanifest';
+    inEnglish(document.body);
+    new MutationObserver(function (list, watch) {
+      list.forEach(function (r) { if (r.type === 'childList') r.addedNodes.forEach(inEnglish); else inEnglish(r.target); });
+      watch.takeRecords(); // what was just changed here
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: SPOKEN });
+  }
+
   var MAX_PHOTOS = 30;
   // Canvases up to SAFE_AREA pixels work everywhere (iOS 17 and earlier stop at 4096 × 4096).
   // Where bigger ones work (iOS 18 allows 8192 × 8192), outputs may reach BIG_AREA: a 24 MP photo keeps every pixel
@@ -416,18 +473,26 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   var FONT_OPTS = FONTS.map(function (f) { return [f[0], f[1]]; });
   var WEIGHTS = [[300, '細 300'], [400, '標準 400'], [500, '中 500'], [600, '半粗 600'], [700, '粗 700'], [800, '特粗 800'], [900, '最粗 900']];
   var RATIOS = [['auto', '自動（依照片）'], ['1:1', '1:1 正方形'], ['4:5', '4:5 IG 直式'], ['3:4', '3:4'], ['2:3', '2:3'], ['9:16', '9:16 限時動態']];
-  var TOKENS = [['make', '品牌'], ['model', '機型'], ['f', '光圈'], ['iso', 'ISO'], ['ss', '快門'], ['fl', '焦距'], ['lens', '鏡頭'], ['date', '日期'], ['time', '時間']];
-  var TOKEN_KEY = { aperture: 'f', shutter: 'ss', focal: 'fl' };
-  TOKENS.forEach(function (t) { TOKEN_KEY[t[0]] = t[0]; TOKEN_KEY[t[1].toLowerCase()] = t[0]; });
+  // {品牌} or {Brand} in a text row: both languages are understood, the rows show the one the interface is in.
+  var TOKENS = [['make', '品牌', 'Brand'], ['model', '機型', 'Model'], ['f', '光圈', 'Aperture'], ['iso', 'ISO', 'ISO'], ['ss', '快門', 'Shutter'], ['fl', '焦距', 'Focal length'], ['lens', '鏡頭', 'Lens'], ['date', '日期', 'Date'], ['time', '時間', 'Time']];
+  var TOKEN_KEY = { focal: 'fl' }, TOKEN_NAME = {};
+  TOKENS.forEach(function (t) {
+    t.forEach(function (name) { TOKEN_KEY[name.toLowerCase()] = t[0]; });
+    if (EN) t[1] = t[2];
+    TOKEN_NAME[t[0]] = t[1];
+  });
+  function ownTokens(tpl) {
+    return String(tpl == null ? '' : tpl).replace(/\{\s*([^{}]+?)\s*\}/g, function (m, name) { var k = TOKEN_KEY[name.toLowerCase()]; return k ? '{' + TOKEN_NAME[k] + '}' : m; });
+  }
 
   var DEFAULTS = {
     ratio: 'auto', side: 4, top: 4, bottom: 22, radius: 0, shadow: 35,
     bg: 'blur', bgColor: '#121212', blur: 60, zoom: 1.3, tone: 28,
     textColor: '#ffffff', align: 'center', textY: 0, gap: 1.1, textShadow: false,
     lines: [
-      { on: true, tpl: '{品牌}', font: 'didot', weight: 700, size: 3.0, opacity: 100, spacing: 8, upper: true, logo: false, logoH: 3.4, logoTint: true },
-      { on: true, tpl: '{機型}', font: 'system', weight: 700, size: 2.3, opacity: 100, spacing: 0, upper: false },
-      { on: true, tpl: '{光圈}  {ISO}  {快門}', font: 'system', weight: 500, size: 1.45, opacity: 62, spacing: 3, upper: false }
+      { on: true, tpl: ownTokens('{品牌}'), font: 'didot', weight: 700, size: 3.0, opacity: 100, spacing: 8, upper: true, logo: false, logoH: 3.4, logoTint: true },
+      { on: true, tpl: ownTokens('{機型}'), font: 'system', weight: 700, size: 2.3, opacity: 100, spacing: 0, upper: false },
+      { on: true, tpl: ownTokens('{光圈}  {ISO}  {快門}'), font: 'system', weight: 500, size: 1.45, opacity: 62, spacing: 3, upper: false }
     ],
     wm: { on: false, type: 'text', tpl: '© EN', font: 'system', weight: 600, size: 1.8, color: '#ffffff', opacity: 70, imgH: 6, pos: 'br', scope: 'photo', margin: 2.5, rotate: 0, tile: false, tileGap: 10 },
     frame: { on: false, style: 'blur',
@@ -3720,7 +3785,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function keepList(p, png) {
     var m = p.meta, o = PREFS.out, out = [];
     if (!m) return out;
-    if (o.exif && m.exif) { out.push('拍攝資訊'); if (o.gps && m.gps) out.push('位置'); }
+    if (o.exif && m.exif) { out.push('拍攝資訊'); if (o.gps && m.gps) out.push(EN ? 'location' : '位置'); }
     if (hdrAllowed(p) && !png && m.gainmaps.some(function (g) { return g.kind !== 'apple' || (o.exif && m.exif); })) out.push('HDR');
     return out;
   }
@@ -3745,7 +3810,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var main = new Uint8Array(ab), kept = [];
       var exif = o.exif && m.exif ? exifForExport(m.exif, pl.w, pl.h, o.gps) : null;
       if(!png && exif && exif.length+8>65535)exif=null;
-      if (exif) { kept.push('拍攝資訊'); if (o.gps && m.gps) kept.push('位置'); }
+      if (exif) { kept.push('拍攝資訊'); if (o.gps && m.gps) kept.push(EN ? 'location' : '位置'); }
       if (png) return { blob: exif ? new Blob([pngWithExif(main, exif)], { type: 'image/png' }) : blob, kept: kept };
       var todo = hdrAllowed(p) ? m.gainmaps.filter(function (g) { return g.kind !== 'apple' || exif; }) : [];
       return Promise.all(todo.map(function (g) { return gainmapFor(p, g, pl, todo.length + 1); })).then(function (gains) {
@@ -6541,7 +6606,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       ]),
       card('亮暗與濃淡', [
         stylePad(),
-        rangeRow('sty.tone', '色調', -100, 100, 1, signed),
+        rangeRow('sty.tone', EN ? 'Tone' : '色調', -100, 100, 1, signed),
         rangeRow('sty.color', '顏色', -100, 100, 1, signed),
         showIf(rangeRow('sty.palette', '強度', 0, 100, 1, String), function () { return S.sty.style !== 'standard'; }),
         el('p', { class: 'hint', text: '在方塊上拖曳：上下是色調（亮暗），左右是顏色（濃淡），點兩下回到中間。強度控制風格套多少，0 就等於沒套。' }),
@@ -7066,7 +7131,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       kept.forEach(function (it) {
         photos.forEach(function (p) {
           if (p.sample || handed.get(p.file) !== it.url) return;
-          if (isObj(it.s)) p.s = linkPrefs(merge(clone(DEFAULTS), it.s));
+          if (isObj(it.s)) {
+            p.s = linkPrefs(merge(clone(DEFAULTS), it.s));
+            p.s.lines.concat([p.s.wm]).forEach(function (l) { l.tpl = ownTokens(l.tpl); });
+          }
           if (isObj(it.ov)) p.ov = it.ov;
           p.fix = isObj(it.fix) ? Object.assign({}, FIX_DEF, it.fix) : null;
         });
@@ -7155,7 +7223,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 
   function openDoc(file, title) {
     $('#docTitle').textContent = title;
-    $('#docFrame').src = file;
+    $('#docFrame').src = file + (EN && /privacy/.test(file) ? '#english' : '');
     $('#docSheet').hidden = false;
     document.body.classList.add('noscroll');
     appState();
@@ -7274,7 +7342,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
 
   function exportNote(task, text) {
-    if (APP) tell({ t: 'note', text: text });
+    if (APP) tell({ t: 'note', text: tr(text) });
     else $('#resProgress').textContent = task + ' · ' + text;
   }
   // iOS app: every finished file goes to the app, which shows, saves and shares them on its own result screen.
@@ -7293,7 +7361,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           var id = i + '-' + p.id;
           return r.blob.arrayBuffer().then(function (ab) { return fetch('out/' + id, { method: 'POST', body: ab }); }).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            return tell({ t: 'result', id: id, name: r.name, type: r.blob.type || 'image/jpeg', w: r.size.w, h: r.size.h, bytes: r.blob.size, kept: r.kept || [] });
+            return tell({ t: 'result', id: id, name: r.name, type: r.blob.type || 'image/jpeg', w: r.size.w, h: r.size.h, bytes: r.blob.size, kept: (r.kept || []).map(tr) });
           });
         }).catch(function (e) {
           if (!sheetOpen || (e && e.name === 'AbortError')) return;

@@ -9,6 +9,9 @@ final class WebEditor: NSObject {
     weak var model: EditorModel?
     private lazy var tap = UISelectionFeedbackGenerator()
 
+    /// The app comes in Traditional Chinese and English; everyone else gets English.
+    nonisolated static let isChinese = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
+
     /// Made when it is first shown. A web view that exists before UIKit has started crashes the app at the first touch.
     private(set) lazy var view = makeView()
 
@@ -18,6 +21,8 @@ final class WebEditor: NSObject {
         // The page picks its colour handling by what it runs in, so it has to see the same engine as in Safari.
         configuration.applicationNameForUserAgent = "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1"
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        // The page speaks the language iOS has picked for the app.
+        configuration.userContentController.addUserScript(WKUserScript(source: "window.PF_LANG = '\(Self.isChinese ? "zh" : "en")'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let script = Settings.script {
             configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }

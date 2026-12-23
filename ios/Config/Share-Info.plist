@@ -3,9 +3,10 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>參數邊框</string>
+	<string>Photo Retune</string>
 	<key>CFBundleLocalizations</key>
 	<array>
+		<string>en</string>
 		<string>zh-Hant</string>
 	</array>
 	<key>NSExtension</key>

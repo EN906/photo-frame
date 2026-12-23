@@ -402,11 +402,12 @@
 				};
 			};
 			buildConfigurationList = 2AF8B18AE29E67733B72C0A4 /* Build configuration list for "project" */;
-			developmentRegion = "zh-Hant";
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				"zh-Hant",
+				en,
 				Base,
+				"zh-Hant",
 			);
 			mainGroup = 103C972123D32C5513C4FFBA /* PhotoFrame */;
 			minimizedProjectReferenceProxies = 1;

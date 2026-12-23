@@ -1,7 +1,7 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// 「參數邊框」 in the share sheet: leaves the shared photos where the app picks them up, then opens the app.
+/// 「照片調校」 in the share sheet: leaves the shared photos where the app picks them up, then opens the app.
 /// If iOS does not let it open the app, it says so and the photos wait until the app is opened.
 final class ShareViewController: UIViewController {
     private let spinner = UIActivityIndicatorView(style: .large)
@@ -11,12 +11,12 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        label.text = "加入照片…"
+        label.text = String(localized: "加入照片…")
         label.font = .preferredFont(forTextStyle: .headline)
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         label.textAlignment = .center
-        done.configuration?.title = "完成"
+        done.configuration?.title = String(localized: "完成")
         done.isHidden = true
         done.addAction(UIAction { [weak self] _ in self?.extensionContext?.completeRequest(returningItems: nil) }, for: .touchUpInside)
         spinner.startAnimating()
@@ -40,11 +40,11 @@ final class ShareViewController: UIViewController {
         var count = 0
         for (order, photo) in photos.enumerated() where await copy(photo, order: order) { count += 1 }
         spinner.stopAnimating()
-        guard count > 0 else { finish("這些照片讀不出來。可以打開「參數邊框」，從裡面選照片。"); return }
+        guard count > 0 else { finish(String(localized: "這些照片讀不出來。可以打開「照片調校」，從裡面選照片。")); return }
         if await openApp() {
             extensionContext?.completeRequest(returningItems: nil)
         } else {
-            finish("已加入 \(count) 張照片，打開「參數邊框」就能編輯。")
+            finish(String(localized: "已加入 \(count) 張照片，打開「照片調校」就能編輯。"))
         }
     }
 

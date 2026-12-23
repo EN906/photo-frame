@@ -13,15 +13,15 @@ final class EditorModel {
 
         var title: String {
             switch self {
-            case .photo: "照片"
-            case .fix: "修復"
-            case .dof: "散景"
-            case .style: "風格"
-            case .filter: "濾鏡"
-            case .text: "文字"
-            case .wm: "浮水印"
-            case .layout: "版面"
-            case .out: "輸出"
+            case .photo: String(localized: "照片", table: "Tabs")
+            case .fix: String(localized: "修復", table: "Tabs")
+            case .dof: String(localized: "散景", table: "Tabs")
+            case .style: String(localized: "風格", table: "Tabs")
+            case .filter: String(localized: "濾鏡", table: "Tabs")
+            case .text: String(localized: "文字", table: "Tabs")
+            case .wm: String(localized: "浮水印", table: "Tabs")
+            case .layout: String(localized: "版面", table: "Tabs")
+            case .out: String(localized: "輸出", table: "Tabs")
             }
         }
 
@@ -99,7 +99,7 @@ final class EditorModel {
         lost = Session.load()
         keepFiles(of: lost)
         finishPick([])
-        if let job, !job.isFinished { self.job = nil; notice = "記憶體不足，這次沒有完成。照片和調整都還在，可以再試一次，或先在「輸出」縮小長邊。" }
+        if let job, !job.isFinished { self.job = nil; notice = String(localized: "記憶體不足，這次沒有完成。照片和調整都還在，可以再試一次，或先在「輸出」縮小長邊。") }
     }
 
     /// `files` are the photos open in the page, nil while it is still taking some in.
@@ -172,7 +172,7 @@ final class EditorModel {
     private func showPhotoPicker(limit: Int) {
         guard limit > 0 else {
             finishPick([])
-            notice = "一次最多 30 張，先移除幾張再加。"
+            notice = String(localized: "一次最多 30 張，先移除幾張再加。")
             return
         }
         pickerLimit = min(limit, 30)
@@ -196,7 +196,7 @@ final class EditorModel {
     /// The picker is done. Photos the page asked for go back as its answer; the others are added to it.
     func picked(_ photos: [IncomingPhoto], failed: Int = 0) {
         reading = nil
-        if failed > 0 { notice = "有 \(failed) 張照片讀不出來。如果照片放在 iCloud，請確認有網路再試一次。" }
+        if failed > 0 { notice = String(localized: "有 \(failed) 張照片讀不出來。如果照片放在 iCloud，請確認有網路再試一次。") }
         if reply != nil { finishPick(photos) } else { add(photos) }
     }
 
@@ -262,7 +262,7 @@ final class EditorModel {
             readOne()
         }
         reading = nil
-        if failed > 0 { notice = "有 \(failed) 個檔案打不開，可能不是照片。" }
+        if failed > 0 { notice = String(localized: "有 \(failed) 個檔案打不開，可能不是照片。") }
         add(photos)
     }
 

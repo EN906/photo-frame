@@ -4,13 +4,13 @@ import UniformTypeIdentifiers
 /// For the Shortcuts app: opens the editor with the given photos, for example from a shortcut in the share sheet.
 struct AddPhotosIntent: AppIntent {
     static let title: LocalizedStringResource = "加入照片"
-    static let description = IntentDescription("把照片放進參數邊框，接著調整和輸出。")
+    static let description = IntentDescription("把照片放進照片調校，接著調整和輸出。")
     static let openAppWhenRun = true
 
-    @Parameter(title: "照片", supportedTypeIdentifiers: ["public.image"])
+    @Parameter(title: "要加入的照片", supportedTypeIdentifiers: ["public.image"])
     var photos: [IntentFile]
 
-    static var parameterSummary: some ParameterSummary { Summary("用參數邊框編輯\(\.$photos)") }
+    static var parameterSummary: some ParameterSummary { Summary("用照片調校編輯\(\.$photos)") }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -28,7 +28,7 @@ struct AddPhotosIntent: AppIntent {
 
 struct ChoosePhotosIntent: AppIntent {
     static let title: LocalizedStringResource = "選擇照片"
-    static let description = IntentDescription("打開參數邊框並選擇照片。")
+    static let description = IntentDescription("打開照片調校並選擇照片。")
     static let openAppWhenRun = true
 
     @MainActor
