@@ -483,7 +483,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continue With Last Time (%lld)"
+            "value" : "Resume Last Edit (%lld)"
           }
         },
         "zh-Hant" : {
