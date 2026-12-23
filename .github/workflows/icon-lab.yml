@@ -1,0 +1,39 @@
+# Draws the app icon drafts with Apple's own renderer, in every appearance. Nothing is built or published.
+name: Icon drafts
+on:
+  push:
+    branches: [ios-probe]
+    paths: ['icon-lab/**', '.github/workflows/icon-lab.yml']
+permissions:
+  contents: read
+concurrency:
+  group: icon-lab
+  cancel-in-progress: true
+jobs:
+  draw:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ls -d /Applications/Xcode_*.app | sort -V | tail -8
+          T=""
+          for X in $(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -Vr); do
+            F="$X/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"; [ -x "$F" ] && { T="$F"; break; }
+          done
+          echo "tool: $T"; "$T" --version || true; "$T" --help 2>&1 | head -60 || true
+          mkdir -p out
+          for I in icon-lab/*.icon; do N=$(basename "$I" .icon)
+            for R in Default Dark ClearLight ClearDark TintedLight TintedDark; do
+              "$T" "$I" --export-image --output-file "out/$N-$R.png" --platform iOS --rendition $R --width 512 --height 512 --scale 1 2>&1 | tail -2
+            done
+          done
+          ls -la out | head -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'icons-${{ matrix.os }}', path: out, if-no-files-found: ignore }
