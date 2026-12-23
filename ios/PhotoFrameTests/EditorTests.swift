@@ -441,13 +441,15 @@ final class EditorTests: XCTestCase {
 
     func testLensBlurSoftensTheBackgroundOnly() async throws {
         try await removeAll()
-        let original = try room(name: "IMG_1008.JPG")
+        let original = try room(name: "IMG_1008.JPG"), wall = CGRect(x: 60, y: 100, width: 240, height: 300), box = CGRect(x: 420, y: 700, width: 400, height: 500)
+        let before = (try detail(original, wall), try detail(original, box))
         model.add([try PhotoIntake.adopt(original)])
         try await wait("photo added") { self.model.photoCount == 1 }
         try await setFrame(false)
         model.select(.dof)
         let available = try await js("return DepthNet.available() && Bokeh.available() ? '' : DepthNet.error() + ' ' + Bokeh.error()") as? String
         XCTAssertEqual(available, "", "the graphics chip can do it")
+        try await js("window.__told = []; for (const k of ['error', 'warn']) { const f = console[k]; console[k] = function () { __told.push([...arguments].map(String).join(' ')); f.apply(console, arguments); }; }")
         let start = Date.now
         try await js("document.getElementById('c-dof-on').click(); await new Promise(r => setTimeout(r, 300));")
         var note = "…"
@@ -459,11 +461,10 @@ final class EditorTests: XCTestCase {
         XCTAssertEqual(note, "", "the depth is worked out")
         let blur = try await js("const r = document.getElementById('c-dof-f'); r.value = 2; r.dispatchEvent(new Event('input', { bubbles: true })); const t = performance.now(), a = Bokeh.apply; window.__ms = []; Bokeh.apply = function () { const t = performance.now(); a.apply(this, arguments); __ms.push(Math.round(performance.now() - t)); }; await new Promise(r => setTimeout(r, 2500)); return document.querySelector('#c-dof-f').getAttribute('aria-valuetext') + ' preview ' + __ms.join() + ' ms'") as? String
         let job = try await export()
+        print("LENS BLUR", blur ?? "-", "all runs", try await js("return __ms.join() + ' ms ' + __told.join(' | ')") ?? "-")
         let finished = try XCTUnwrap(job.photos.first)
         XCTAssertEqual([finished.width, finished.height], [1200, 1600])
-        print("LENS BLUR", blur ?? "-", "all runs", try await js("return __ms.join()") ?? "-")
-        let wall = CGRect(x: 60, y: 100, width: 240, height: 300), box = CGRect(x: 420, y: 700, width: 400, height: 500)
-        let before = (try detail(original, wall), try detail(original, box)), after = (try detail(finished.file, wall), try detail(finished.file, box))
+        let after = (try detail(finished.file, wall), try detail(finished.file, box))
         print("LENS BLUR wall", before.0, "->", after.0, "box", before.1, "->", after.1)
         XCTAssertLessThan(after.0, before.0 * 0.35, "the wall behind is soft")
         XCTAssertGreaterThan(after.1, before.1 * 0.9, "the box in front stays sharp")

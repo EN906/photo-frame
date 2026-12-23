@@ -16,7 +16,7 @@ struct EditorView: View {
                     bottomBar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                 }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
-                .navigationTitle("參數邊框")
+                .navigationTitle("照片調校")
                 .navigationBarTitleDisplayMode(.inline)
                 .darkTopBar()
                 .toolbar { topBar }

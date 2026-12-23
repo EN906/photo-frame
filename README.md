@@ -1,4 +1,6 @@
-# 照片參數邊框 Photo Frame
+# 照片調校 Photo Retune
+
+原名：照片參數邊框 Photo Frame
 
 免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
 A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable lens blur, plus AI repair for photos taken with digital zoom. Works on iPhone, Android and desktop; photos never leave your device.
@@ -13,7 +15,7 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable l
 
 作者：EN906
 
-替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能事後調整散景，修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。加到 iPhone 主畫面後：
+替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能事後調整散景，修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。介面跟著系統語言切換：中文系統顯示繁體中文，其他語言顯示英文。加到 iPhone 主畫面後：
 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
@@ -50,7 +52,7 @@ https://en906.github.io/photo-frame/
 
 1. 用 **Safari** 打開上面的網址。
 2. 按「分享」→「加入主畫面」。如果有「以網頁 App 打開」的選項，保持開啟，再按「加入」。
-3. 之後從主畫面的「參數邊框」圖示打開，就是全螢幕的 App。
+3. 之後從主畫面的「照片調校」圖示打開，就是全螢幕的 App。
 
 ### 存照片
 
@@ -58,9 +60,11 @@ https://en906.github.io/photo-frame/
 
 ### iOS App（製作中）
 
-`ios` 資料夾是 iPhone 和 iPad 的 App 專案，還沒上架。編輯畫面和網站是同一份網頁，選照片、存相簿、分享和工具列由 App 自己做，編到一半的照片也會留著，HEIC 照片的 HDR 也帶得進來。打開和安裝的方式在 [`ios/README.md`](ios/README.md)。
+`ios` 資料夾是 iPhone 和 iPad 的 App 專案，還沒上架。編輯畫面和網站是同一份網頁，有繁體中文和英文，跟著系統切換。選照片、存相簿、分享和工具列由 App 自己做，編到一半的照片也會留著，HEIC 照片的 HDR 也帶得進來。打開和安裝的方式在 [`ios/README.md`](ios/README.md)。
 
 ### Android App 版
+
+目前的 1.4.1 版還是用原本的名稱「參數邊框」，介面只有中文。
 
 1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.4.1 版，約 4 MB）。
 2. 打開下載的檔案。第一次會要你允許瀏覽器（或檔案管理員）「安裝不明應用程式」，允許後按「安裝」。需要 Android 10 以上。
@@ -68,9 +72,9 @@ https://en906.github.io/photo-frame/
 
 裝好以後，App 會自己認出這支手機的品牌和機型，範例照片和這支手機拍的照片都會直接帶出來。認錯了，到「照片」裡的「這支手機」改一次就好。別支手機拍的照片如果只寫型號代號，也會盡量換成一般看得懂的名稱。這些都在手機裡查，不會連網。
 
-濾鏡、風格、畫框和修復都和網頁版一樣。差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+濾鏡、風格、畫框和修復都和打包當時的網頁版一樣，散景還沒有放進去。差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
 
-照片也可以從別的 App 傳進來：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
+照片也可以從別的 App 傳進來：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「照片調校」。
 
 要確認 APK 是本人發布的：簽署憑證的 SHA-256 指紋是
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`。
@@ -118,34 +122,34 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 
 Author: EN906
 
-Photo Frame adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed. It can also blur the background after the fact, and repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. Once you add it to your iPhone home screen:
+Photo Retune adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed. It can also blur the background after the fact, and repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. The interface follows your system language: Traditional Chinese on a Chinese system, English everywhere else. Once you add it to your iPhone home screen:
 
 - It opens full screen, like an app
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
-- 散景 (Lens blur) blurs the background as a fast lens would, anywhere from f/0.95 to f/16. Switch it on, then tap the photo to choose what stays sharp; until you do, it focuses on a face or on the subject in front. You can change how deep the sharp zone is, how bright the light spots are and their shape, and whether things in front blur too, and paint over anything it got wrong. An AI model estimates the distances from the single photo, so hair, wire fences, glass and reflections are where mistakes show up. The website downloads the model, about 25 MB, the first time; after that it works offline.
-- Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the 德味 group) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
-- The 德味 group (classic rangefinder-style colour) includes Classic, Vivid, Calm, Rich, Rich Soft and Silver Monochrome. Try Rich Soft for portraits or Night Halation in the film group for neon. All looks are simulated approximations with no connection to any camera or film maker. On iPhone they work directly in Display P3, so colours stay rich.
-- The Style tab offers 14 colour styles plus the original: undertones mainly change the base colour of skin, and moods change the whole photo. Each has brightness, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the 濾鏡 (Filter) tab go on top, and the two can be combined.
+- Lens blur blurs the background as a fast lens would, anywhere from f/0.95 to f/16. Switch it on, then tap the photo to choose what stays sharp; until you do, it focuses on a face or on the subject in front. You can change how deep the sharp zone is, how bright the light spots are and their shape, and whether things in front blur too, and paint over anything it got wrong. An AI model estimates the distances from the single photo, so hair, wire fences, glass and reflections are where mistakes show up. The website downloads the model, about 25 MB, the first time; after that it works offline.
+- Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the rangefinder group) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
+- The rangefinder group includes Classic, Vivid, Calm, Rich, Rich Soft and Silver Mono. Try Rich Soft for portraits or Night Halation in the film group for neon. All looks are simulated approximations with no connection to any camera or film maker. On iPhone they work directly in Display P3, so colours stay rich.
+- The Style tab offers 14 colour styles plus the original: undertones mainly change the base colour of skin, and moods change the whole photo. Each has brightness, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the Filter tab go on top, and the two can be combined.
 - Colour grading in the Filter tab tints the shadows, midtones and highlights separately without changing brightness, like a film grade. Teal & Orange, Warm Sun, Cool Cinema and Vintage Green are one-tap starting points.
-- Sky & Land in the Filter tab finds the sky automatically (smooth, joined to the top edge and sky-like in colour or brightness, with its edge following ridges and rooftops) and adjusts the sky's exposure, cloud detail, saturation and temperature apart from the land's exposure and warm light. Dramatic Sky, Golden Hour and Clear Blue are starting points, and a hold button shows the sky it found. Bright walls and ceilings do not count: a photo without a sky is left alone unless you turn on 不像天空也照樣調整 (Adjust anyway). When the blurred background takes the filter, its sky is adjusted too.
+- Sky & Land in the Filter tab finds the sky automatically (smooth, joined to the top edge and sky-like in colour or brightness, with its edge following ridges and rooftops) and adjusts the sky's exposure, cloud detail, saturation and temperature apart from the land's exposure and warm light. Dramatic Sky, Golden Hour and Clear Blue are starting points, and a hold button shows the sky it found. Bright walls and ceilings do not count: a photo without a sky is left alone unless you turn on “Adjust even if it does not look like sky”. When the blurred background takes the filter, its sky is adjusted too.
 - Combine skin smoothing, glow or film texture with grain. Grain responds to luminance, uses the stronger of the two settings and stays consistent across repeated exports of the same size.
-- The 版面 (Layout) tab offers 6 frame styles: blurred background, an info bar, a 35mm film strip, a CCD camera screen (the focus box in the middle can be turned on or off), instant-photo paper and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
+- The Frame tab offers 6 styles: blurred background, an info bar, a 35mm film strip, a CCD camera screen (the focus box in the middle can be turned on or off), instant-photo paper and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
 - Each photo keeps separate edits in this session. Hold the preview button to see the original. The repair comparison retains grading and framing. When copying edits, each target retains its own reflection selection, AI subject, zoom, stroke protection, chroma noise, shake and glare settings.
 - Use Water to tame glare and retain ripples, Mirror to smooth ripples horizontally, or Glass to reduce haze. Tap the waterline to select the area below it. Paint, erase and undo strokes as needed. Clear the area first for a brush-only selection. Glass uses the existing area or the entire image by default. Clipped or obscured detail cannot be recovered.
 - Reflection, on the same card, mirrors everything above the waterline into the area below it to make a lake reflection, with strength and wave controls; brush strokes can limit where the water is. It is a made-up effect.
-- The 修復 tab also fixes colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
-- For signs and documents, try Text Fidelity (文字保真). Adjust Stroke Protection (筆畫保護) to smooth flat areas and follow existing strokes. Faithful and Text Fidelity leave AI off. Natural uses image detail, size and available lens metadata to choose between no AI and a 14–46% luminance blend. Extreme uses 80%, or 30% if the photo was not enlarged, so fine print keeps its shape. Switching modes resets the photo’s zoom settings and AI subject limit while retaining grading and reflection masks.
-- On iPhone 15 Pro Max originals, the physical focal length helps distinguish the ultra-wide, main and telephoto cameras even at the same equivalent focal length. Without EXIF, the app estimates blur from the image. The repair scale describes detail processing, separate from camera magnification. Automatic deglare looks for concentrated light sources in darker scenes. Manual deglare remains available. Shake is corrected automatically only when it is clear and shows across the whole photo; for slighter shake, move the 去手震 slider yourself.
+- The Fix tab also corrects colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
+- For signs and documents, try Text. Adjust Protect strokes to smooth flat areas and follow existing strokes. Faithful and Text leave AI off. Natural uses image detail, size and available lens metadata to choose between no AI and a 14–46% luminance blend. Extreme uses 80%, or 30% if the photo was not enlarged, so fine print keeps its shape. Switching modes resets the photo’s zoom settings and AI subject limit while retaining grading and reflection masks.
+- On iPhone 15 Pro Max originals, the physical focal length helps distinguish the ultra-wide, main and telephoto cameras even at the same equivalent focal length. Without EXIF, the app estimates blur from the image. The repair scale describes detail processing, separate from camera magnification. Automatic deglare looks for concentrated light sources in darker scenes. Manual deglare remains available. Shake is corrected automatically only when it is clear and shows across the whole photo; for slighter shake, move the Fix shake slider yourself.
 - AI needs WebGL 2 and local model weights. Tap the subject for a full-size comparison or limit AI to the selected region. Check important text against the original, since AI can invent details. Closing the export panel stops AI between tiles.
-- Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, the style, filter, text and layout tabs can each be reset as a whole, and the 輸出 (Export) tab can reset all of one photo's adjustments at once. If you reset something by mistake, tap 復原 (Undo) right away
+- Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own Reset button, the Style, Filter, Text and Frame tabs can each be reset as a whole, and the Export tab can reset all of one photo's adjustments at once. If you reset something by mistake, tap Undo right away
 - The preview uses a smaller copy. The detail comparison isolates telephoto repairs. Large exports process detail and shake in strips. Canvas and memory limits vary by device. Reduce the long edge or disable AI if needed.
 - Compatible inputs can retain EXIF and location. JPEG exports with edits, watermarks or CCD frames default to SDR. Reusing an original gain map after edits may change luminance. HDR is not recomputed. The website cannot read the gain map of a HEIC file; the iOS app can. Check the actual metadata listed at export.
 - The long edge defaults to the original photo size. Unframed photos can be reduced to 2048, 3072 or 4096 pixels. Smaller unframed originals keep their size. For framed photos a selected long edge includes the frame.
 
 Photos are processed only on your device and are never uploaded.
 
-The app's interface is in Traditional Chinese. The steps below give each button's on-screen Chinese label, followed by its meaning in parentheses.
+The Android app is still in Chinese only, under its old name 參數邊框 (Photo Frame). In that section, buttons are given with their Chinese label followed by the meaning.
 
 ### Website
 
@@ -157,15 +161,15 @@ The site is published with GitHub Pages from the `gh-pages` branch. The `main` b
 
 1. Open the link above in **Safari**.
 2. Tap Share, then Add to Home Screen. If you see an "Open as Web App" option, leave it on, then tap Add.
-3. From then on, open it from the 參數邊框 (Photo Frame) icon on your home screen, and it runs as a full-screen app.
+3. From then on, open it from the Photo Retune icon on your home screen, and it runs as a full-screen app.
 
 ### Save photos
 
-After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If you exported several photos at once, tap 全部存到相簿 (Save All to Photos) to save them together.
+After exporting, tap Save to Photos, then choose Save Image. If you exported several photos at once, tap Save all to save them together.
 
 ### iOS app (in progress)
 
-The `ios` folder holds the app for iPhone and iPad. It is not in the App Store yet. The editor is the same page as on the website, while the app itself takes care of choosing photos, saving to Photos, sharing and the toolbars, it keeps photos you have not finished, and it brings in the HDR of HEIC photos. See [`ios/README.md`](ios/README.md) (in Chinese) for how to open and install it.
+The `ios` folder holds the app for iPhone and iPad, in Traditional Chinese and English. It is not in the App Store yet. The editor is the same page as on the website, while the app itself takes care of choosing photos, saving to Photos, sharing and the toolbars, it keeps photos you have not finished, and it brings in the HDR of HEIC photos. See [`ios/README.md`](ios/README.md) (in Chinese) for how to open and install it.
 
 ### Android app
 
@@ -175,9 +179,9 @@ The `ios` folder holds the app for iPhone and iPad. It is not in the App Store y
 
 Once installed, the app finds out the brand and model of your phone by itself and shows them on the sample photo and on photos taken with it. If it gets them wrong, correct them once under 這支手機 (This phone) in the 照片 (Photo) tab. Photos from other phones that carry only a model code get the name people know where possible. All of this is looked up on the phone, without going online.
 
-Filters, styles, frames and repair are the same as on the website. What differs: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+Filters, styles, frames and repair are the same as on the website when the app was packaged; Lens blur is not in it yet. What differs: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
 
-Photos can also come in from other apps: in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
+Photos can also come in from other apps: in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), Photo Retune appears in the Share menu as well.
 
 To check that the APK is the one I published, the SHA-256 fingerprint of its signing certificate is
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
@@ -190,12 +194,12 @@ The Android app is built from the same web page; see [`android/README.md`](andro
 
 ### Privacy
 
-See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#english) for details. It also opens from the bottom of the 輸出 (Export) tab.
+See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#english) for details. It also opens from the bottom of the Export tab.
 
 - The website is public, so anyone with the link can use the tool, but it contains none of your photos or settings.
 - Your export settings, model names, logo and watermark image are stored only in the app on your own device. The website and the Android app do not keep your photos or their adjustments; they are gone when you close them. The iOS app keeps unfinished photos inside the app and clears them when you remove them.
-- By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off 寫入位置 (Write location) in the 輸出 (Export) tab.
-- The AI models for 數位放大修復 (Digital Zoom Repair) and 散景 (Lens blur) are part of the website, and both run on your device, so photos are still never uploaded.
+- By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off Write location in the Export tab.
+- The AI models for Digital zoom repair and Lens blur are part of the website, and both run on your device, so photos are still never uploaded.
 - The Android app normally asks for no permissions: photos come in through the system picker or when you share them to it, and saving goes through Android's gallery interface, so it never reads your other photos. Only after a photo arrives from the camera hand-off does it ask, once, whether it may show notifications (to tell you a new photo is ready for a frame).
 
 ### License
@@ -212,8 +216,8 @@ See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#englis
 - stackblur-canvas 2.7.0 (MIT): background blur
 - pico.js and its facefinder face-detection cascade (MIT): find the faces in a photo so skin smoothing works only on skin
 - jpeg-js 0.4.4 decoder (BSD-3-Clause, based on pdf.js code under Apache-2.0): reads the HDR gain map inside a photo exactly
-- Real-ESRGAN's realesr-general-x4v3 model weights (BSD-3-Clause, Xintao Wang): the AI super-resolution behind 數位放大修復 (Digital Zoom Repair); the code that runs it in the browser with WebGL 2 was written for this project
-- Depth Anything V2 Small model weights (Apache-2.0, Lihe Yang et al.): estimate distances for 散景 (Lens blur); the weights were converted to 8 bits, and the code that runs them was written for this project
+- Real-ESRGAN's realesr-general-x4v3 model weights (BSD-3-Clause, Xintao Wang): the AI super-resolution behind Digital zoom repair; the code that runs it in the browser with WebGL 2 was written for this project
+- Depth Anything V2 Small model weights (Apache-2.0, Lihe Yang et al.): estimate distances for Lens blur; the weights were converted to 8 bits, and the code that runs them was written for this project
 - certified-android-devices (MIT): the list the Android app looks up phone names in
 - Montserrat, Playfair Display, Bebas Neue and IBM Plex Mono: SIL Open Font License 1.1, from Fontsource
 

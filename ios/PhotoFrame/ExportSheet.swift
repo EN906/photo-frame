@@ -65,7 +65,7 @@ struct ExportSheet: View {
             Button("打開設定") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("在設定裡允許「參數邊框」加入照片，就能直接存到相簿。也可以按「分享」再選「儲存影像」。")
+            Text("在設定裡允許「照片調校」加入照片，就能直接存到相簿。也可以按「分享」再選「儲存影像」。")
         }
         .alert("沒有存成功", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("好") {}
@@ -100,14 +100,22 @@ struct ExportSheet: View {
     }
 
     private var progressText: String {
-        let count = job.total > 1 ? "製作中 \(job.current + 1) / \(job.total)" : "製作中"
-        return job.note.isEmpty ? count : count + "・" + job.note
+        let count = job.total > 1 ? String(localized: "製作中 \(job.current + 1) / \(job.total)") : String(localized: "製作中")
+        return job.note.isEmpty ? count : String(localized: "\(count)・\(job.note)")
+    }
+
+    /// Size, weight and what came along from the original.
+    private func facts(_ photo: FinishedPhoto) -> String {
+        let size = "\(photo.width) × \(photo.height)", weight = Int64(photo.bytes).formatted(.byteCount(style: .file))
+        if photo.kept.isEmpty { return String(localized: "\(size)・\(weight)") }
+        let kept = photo.kept.joined(separator: String(localized: "、"))
+        return String(localized: "\(size)・\(weight)・含\(kept)")
     }
 
     private func details(of photo: FinishedPhoto) -> some View {
         VStack(spacing: 3) {
             Text(photo.file.lastPathComponent).font(.footnote.weight(.medium)).lineLimit(1).truncationMode(.middle)
-            Text("\(photo.width) × \(photo.height)・\(Int64(photo.bytes).formatted(.byteCount(style: .file)))" + (photo.kept.isEmpty ? "" : "・含" + photo.kept.joined(separator: "、")))
+            Text(facts(photo))
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             if !job.isFinished { Text(progressText).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
         }
@@ -171,7 +179,7 @@ struct ExportSheet: View {
             } catch PhotoSaver.Problem.notAllowed {
                 asksForAccess = true
             } catch {
-                problem = "可能是空間不足。清出一些空間再試一次，或按「分享」存到別的地方。"
+                problem = String(localized: "可能是空間不足。清出一些空間再試一次，或按「分享」存到別的地方。")
             }
         }
     }
@@ -197,7 +205,7 @@ struct ZoomablePhoto: UIViewRepresentable {
             picture.contentMode = .scaleAspectFit
             picture.preferredImageDynamicRange = .high
             picture.isAccessibilityElement = true
-            picture.accessibilityLabel = "成品預覽"
+            picture.accessibilityLabel = String(localized: "成品預覽")
             addSubview(picture)
             let twice = UITapGestureRecognizer(target: self, action: #selector(toggleZoom))
             twice.numberOfTapsRequired = 2
