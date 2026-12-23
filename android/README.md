@@ -47,8 +47,8 @@ Download: https://github.com/EN906/photo-frame/raw/main/download/photo-frame-and
 - JDK 17 or later; Python with `cryptography` (signing), and `apksigtool` or `androguard` to check the result.
 
 ## Build
-    PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 6 --version-name 1.4
-    cp android/out/photo-frame-android-1.4.apk download/photo-frame-android.apk   # the download link points here
+    PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 7 --version-name 1.4.1
+    cp android/out/photo-frame-android-1.4.1.apk download/photo-frame-android.apk   # the download link points here
     # tests
     python3 android/build_android.py --web-only --version-code 0 --version-name test && python3 android/tests/run_android.py
     javac -d /tmp/dn android/app/src/io/github/en906/photoframe/DeviceName.java android/tests/DeviceNameTest.java
@@ -64,8 +64,9 @@ minSdk 29, targetSdk 34, package `io.github.en906.photoframe`.
 Signing certificate SHA-256: `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
 
 ## Versions
+- 1.4.1 (code 7): the style names, texts, privacy policy and licence pages the website has now, and its fixes.
 - 1.4 (code 6): finds out the phone's brand and model by itself, for the sample photo and the photos it took, and names
-  the codes of other phones too; everything the website gained since 1.3. Test build: the download link still has 1.3.
+  the codes of other phones too; everything the website gained since 1.3. Test build, never on the download link.
 - 1.3 (code 5): photos can come in from other apps (share sheet, 編輯) and from the camera hand-off, with a
   notification for the hand-off; the website's installed app gets the same share target.
 - 1.2.1 (code 4): 一鍵修復 measures zoom softness on the most detailed parts of the photo instead of

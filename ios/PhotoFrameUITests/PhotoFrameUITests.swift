@@ -1,0 +1,191 @@
+import XCTest
+
+/// Goes through the app like a person: choose photos, change something, save, look at the other screens.
+@MainActor
+final class PhotoFrameUITests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws { continueAfterFailure = true }
+
+    // MARK: Helpers
+
+    private func shot(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func pause(_ seconds: Double) { RunLoop.current.run(until: Date.now.addingTimeInterval(seconds)) }
+
+    private func button(_ labels: String..., in place: XCUIApplication) -> XCUIElement {
+        place.buttons.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+    }
+
+    /// The Photos app asks whether it may send notifications; that question would cover everything else.
+    private func answerSystemQuestions() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let no = button("不允許", "Don’t Allow", in: springboard)
+        if no.waitForExistence(timeout: 3) { no.tap(); pause(1) }
+    }
+
+    private func launch() {
+        app.launch()
+        answerSystemQuestions()
+        XCTAssertTrue(app.buttons["選擇照片"].firstMatch.waitForExistence(timeout: 120), "the app is ready")
+        pause(2)
+    }
+
+    private func photos(in place: XCUIApplication) -> XCUIElementQuery {
+        place.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info' OR label BEGINSWITH '照片，' OR label BEGINSWITH '照片, '"))
+    }
+
+    private func choose(_ indexes: [Int]) {
+        app.buttons["選擇照片"].firstMatch.tap()
+        XCTAssertTrue(photos(in: app).firstMatch.waitForExistence(timeout: 40), "the picker shows photos")
+        pause(1.5)
+        for i in indexes { photos(in: app).element(boundBy: i).tap(); pause(0.5) }
+        shot("picker")
+        let add = button("加入", "完成", "Add", "Done", in: app)
+        if !add.exists { print("PICKER", app.debugDescription) }
+        add.tap()
+        XCTAssertTrue(app.buttons["儲存"].firstMatch.waitForExistence(timeout: 90), "the photos are in the editor")
+        pause(4)
+    }
+
+    private func onPage(_ label: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    private func tab(_ name: String, wait: Double = 2.2) {
+        app.buttons["tab-" + name].tap()
+        pause(wait)
+    }
+
+    // MARK: Tests
+
+    func testChooseAdjustAndSave() throws {
+        launch()
+        shot("start")
+        choose([0, 1])
+
+        // Touch things on the page itself.
+        tab("style")
+        XCTAssertTrue(onPage("蜂蜜").waitForExistence(timeout: 15))
+        onPage("蜂蜜").tap()
+        pause(2)
+        XCTAssertEqual(app.state, .runningForeground, "still running after a tap on the page")
+        shot("look")
+        tab("dof")
+        onPage("顯示：散景").tap()
+        pause(3)
+        let working = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '景深中' OR label BEGINSWITH '計算景深' OR label == '準備計算景深'")).firstMatch
+        for _ in 0..<120 where working.exists { pause(2) }
+        XCTAssertFalse(working.exists, "the depth is worked out")
+        pause(3)
+        XCTAssertEqual(app.state, .runningForeground, "still running after the lens blur")
+        shot("dof")
+        tab("layout")
+        onPage("顯示：畫框").tap()
+        pause(5)
+        XCTAssertEqual(app.state, .runningForeground, "still running after switching the frame on")
+        shot("framed")
+        guard app.state == .runningForeground else { return }
+        app.webViews.firstMatch.swipeUp()
+        pause(1)
+        shot("scrolled")
+        for name in ["photo", "fix", "filter", "text", "wm", "out"] {
+            tab(name)
+            shot("tab-" + name)
+        }
+
+        app.buttons["儲存"].firstMatch.tap()
+        pause(1)
+        shot("save-menu")
+        app.buttons["儲存全部 2 張"].firstMatch.tap()
+        let save = app.buttons["save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 120), "the finished pictures are shown")
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: save)
+        waitForExpectations(timeout: 180)
+        pause(2.5)
+        shot("finished")
+        save.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = button("允許", "好", "Allow", "OK", in: springboard)
+        if allow.waitForExistence(timeout: 12) { shot("permission"); allow.tap() }
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label == '已存到相簿'")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 40), "both are saved")
+        pause(1)
+        shot("saved")
+        app.buttons["分享"].firstMatch.tap()
+        pause(4)
+        shot("share-out")
+    }
+
+    /// From the Photos app through the share sheet into the editor.
+    func testSharingFromPhotos() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("the Photos app hides its grid from tests before iOS 26") }
+        launch()
+        let library = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+        library.launch()
+        pause(5)
+        answerSystemQuestions()
+        for _ in 0..<3 {
+            let go = button("繼續", "Continue", "以後再說", "Not Now", in: library)
+            if go.waitForExistence(timeout: 4) { go.tap(); pause(2) }
+        }
+        answerSystemQuestions()
+        guard photos(in: library).firstMatch.waitForExistence(timeout: 15) else { shot("library"); print("LIBRARY", library.debugDescription); XCTFail("no photo to share"); return }
+        photos(in: library).firstMatch.tap()
+        pause(3)
+        if button("繼續", "Continue", in: library).exists { button("繼續", "Continue", in: library).tap(); pause(2) }
+        let share = button("分享", "Share", in: library)
+        guard share.waitForExistence(timeout: 10) else { shot("photo"); XCTFail("no share button"); return }
+        share.tap()
+        pause(5)
+        shot("share-sheet")
+        let mine = library.cells.matching(NSPredicate(format: "label == '參數邊框'")).firstMatch
+        guard mine.waitForExistence(timeout: 10) else { print("SHARE", library.debugDescription); XCTFail("not in the share sheet"); return }
+        mine.tap()
+        pause(7)
+        shot("after-sharing")
+        if app.state != .runningForeground { print("AFTER", library.debugDescription); app.activate() }
+        XCTAssertTrue(app.buttons["儲存"].firstMatch.waitForExistence(timeout: 60), "the shared photo is in the editor")
+        pause(3)
+        shot("shared")
+    }
+
+    func testAbout() throws {
+        launch()
+        app.buttons["關於"].firstMatch.tap()
+        pause(1.5)
+        shot("about")
+        app.buttons["隱私權政策"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '不會上傳'")).firstMatch.waitForExistence(timeout: 30), "the policy opens")
+        shot("privacy")
+    }
+
+    /// Run after the simulator has been switched to dark mode.
+    func testScreensForAppearance() throws {
+        launch()
+        shot("start")
+        choose([2])
+        tab("style")
+        shot("style")
+        tab("fix")
+        shot("fix")
+        app.buttons["儲存"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["save"].firstMatch.waitForExistence(timeout: 120))
+        pause(2.5)
+        shot("finished")
+        app.buttons["完成"].firstMatch.tap()
+        pause(1)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            pause(3)
+            tab("filter", wait: 3)
+            shot("landscape")
+            XCUIDevice.shared.orientation = .portrait
+        }
+    }
+}

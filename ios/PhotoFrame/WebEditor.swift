@@ -1,0 +1,145 @@
+import SwiftUI
+import WebKit
+
+/// The editor page and the messages between it and the app.
+/// The page is the one on the website (index.html in this repo); in the app it leaves its bars, the photo picker,
+/// saving and sharing to the code here.
+@MainActor
+final class WebEditor: NSObject {
+    weak var model: EditorModel?
+    private lazy var tap = UISelectionFeedbackGenerator()
+
+    /// Made when it is first shown. A web view that exists before UIKit has started crashes the app at the first touch.
+    private(set) lazy var view = makeView()
+
+    private func makeView() -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(PageServer(), forURLScheme: PageServer.scheme)
+        // The page picks its colour handling by what it runs in, so it has to see the same engine as in Safari.
+        configuration.applicationNameForUserAgent = "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1"
+        configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        if let script = Settings.script {
+            configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "pframe")
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.allowsLinkPreview = false
+        view.isOpaque = false
+        view.backgroundColor = UIColor(named: "Stage")
+        view.underPageBackgroundColor = UIColor(named: "Stage")
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.keyboardDismissMode = .interactive
+        if #available(iOS 26, *) {
+            // The page paints the area under the navigation bar itself.
+            view.scrollView.topEdgeEffect.isHidden = true
+        }
+        #if DEBUG
+        view.isInspectable = true
+        #endif
+        view.load(URLRequest(url: PageServer.page))
+        return view
+    }
+
+    func call(_ script: String, _ arguments: [String: Any] = [:]) {
+        view.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .page) { result in
+            if case .failure(let error) = result { print("page:", script, error) }
+        }
+    }
+
+    func add(_ photos: [IncomingPhoto]) {
+        call("window.pframe.add(items)", ["items": photos.map(\.message)])
+    }
+
+    /// Returns when all of them are open again.
+    func restore(_ session: [String: Any]) async {
+        _ = try? await view.callAsyncJavaScript("await window.pframe.restore(session)", arguments: ["session": session], in: nil, contentWorld: .page)
+    }
+}
+
+extension WebEditor: WKScriptMessageHandlerWithReply {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard message.frameInfo.isMainFrame, let model,
+              let body = message.body as? [String: Any], let kind = body["t"] as? String
+        else { return (nil, nil) }
+        func int(_ key: String) -> Int { (body[key] as? NSNumber)?.intValue ?? 0 }
+        func text(_ key: String) -> String { body[key] as? String ?? "" }
+
+        switch kind {
+        case "ready":
+            model.pageIsReady()
+        case "state":
+            model.update(tab: text("tab"), count: int("count"), room: int("room"), files: body["files"] as? [String], overlay: body["overlay"] as? Bool ?? false)
+        case "keep":
+            Session.save(text("json"))
+        case "settings":
+            Settings.save(text("json"))
+        case "tap":
+            tap.selectionChanged()
+        case "pick":
+            let photos = text("kind") == "photos"
+            let chosen = await model.pick(photos: photos, max: int("max"))
+            return photos ? (chosen.map(\.message), nil) : (chosen.first?.message, nil)
+        case "export":
+            model.exportBegan(int("n"))
+        case "progress":
+            model.job?.current = int("i")
+            model.job?.note = ""
+        case "note":
+            model.job?.note = text("text")
+        case "result":
+            model.exportFinished(text("id"), name: text("name"), width: int("w"), height: int("h"), bytes: int("bytes"), kept: body["kept"] as? [String] ?? [])
+        case "failed":
+            model.job?.failed += 1
+        case "done":
+            model.exportEnded()
+        default:
+            break
+        }
+        return (nil, nil)
+    }
+}
+
+extension WebEditor: WKNavigationDelegate, WKUIDelegate {
+    /// Only the app's own pages open here. Web links go to Safari.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        if url.scheme == PageServer.scheme || url.scheme == "about" { return .allow }
+        if action.navigationType == .linkActivated { await UIApplication.shared.open(url) }
+        return .cancel
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
+        return nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        model?.pageWentAway()
+        webView.load(URLRequest(url: PageServer.page))
+    }
+}
+
+/// The page fills the screen behind the bars. It learns how much of it they cover from the safe area,
+/// so the last card can be scrolled clear of the tab strip.
+struct WebEditorView: UIViewControllerRepresentable {
+    let editor: WebEditor
+    let barHeight: CGFloat
+
+    func makeUIViewController(context: Context) -> Host { Host(page: editor.view) }
+    func updateUIViewController(_ host: Host, context: Context) { host.additionalSafeAreaInsets.bottom = barHeight }
+
+    final class Host: UIViewController {
+        private let page: WKWebView
+
+        init(page: WKWebView) {
+            self.page = page
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+        override func loadView() { view = page }
+    }
+}

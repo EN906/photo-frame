@@ -29,11 +29,14 @@ summary small{display:block;font-weight:400;color:var(--muted);font-size:.86rem}
 pre{margin:0;padding:0 16px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--muted)}
 .embed .back{display:none}
 .embed main{padding-top:4px}
+.only-ios,.ios .other{display:none}
+.ios .only-ios{display:inline}
 </style>
 <script>
 // Shown over the app instead of as its own page: no link back, and Esc closes it.
-if (window.top !== window) {
-  document.documentElement.className = 'embed';
+if (window.top !== window || location.search === '?app') {
+  // In the iOS app (?app) the parts about the other platforms are left out.
+  document.documentElement.className = location.search === '?app' ? 'embed ios' : 'embed';
   addEventListener('keydown', function (e) {
     if (e.key === 'Escape') try { parent.document.getElementById('docClose').click(); } catch (err) { /* not inside the app */ }
   });
@@ -54,12 +57,12 @@ if (window.top !== window) {
 </ul>
 </div>
 
-<p>這份政策適用於網站 <a target="_blank" rel="noopener" href="https://en906.github.io/photo-frame/">en906.github.io/photo-frame</a>、從這個網站下載的 Android App，以及 iOS App「參數邊框」。</p>
+<p>這份政策適用於網站 <a target="_blank" rel="noopener" href="https://en906.github.io/photo-frame/">en906.github.io/photo-frame</a><span class="other">、從這個網站下載的 Android App</span>，以及 iOS App「參數邊框」。</p>
 
 <h2>照片和拍攝資訊</h2>
 <ul>
 <li>你選的照片，還有照片裡的拍攝資訊（日期、相機、鏡頭、光圈、快門、ISO、位置），只在你的裝置上讀取，用來顯示參數、修復和調色，以及依你的設定寫進輸出的照片。</li>
-<li>放大修復的 AI 和找人臉也都在裝置上計算。找人臉只用來分辨哪裡是皮膚，不會辨識是誰，也不會留下臉部資料。</li>
+<li>放大修復和散景用的 AI，還有找人臉，也都在裝置上計算。找人臉只用來分辨哪裡是皮膚，還有替散景選要清楚的地方，不會辨識是誰，也不會留下臉部資料。</li>
 <li>輸出的照片預設會保留原本就有的拍攝資訊，包括位置。不想帶出去，可以在「輸出」關掉「寫入位置」，或關掉「寫入拍攝日期、相機和鏡頭」。照片分享出去之後，拿到檔案的人看得到裡面的資訊。</li>
 </ul>
 
@@ -67,14 +70,15 @@ if (window.top !== window) {
 <ul>
 <li>輸出設定、你填過的機型名稱、上傳的 Logo 和浮水印圖片，還有上次停在哪一頁，會存在你裝置上的瀏覽器或 App 裡，下次打開還在。開發者看不到。如果你有備份裝置，備份裡可能會包含這些設定。</li>
 <li>從其他 App 傳進來的照片會先暫存在裝置裡，讀進來之後就刪掉。</li>
-<li>照片和每張照片的調整不會保存，關掉就沒了。</li>
+<li>網頁版第一次打開「散景」時，會從這個網站下載約 25 MB 的景深模型，存在瀏覽器裡，之後離線也能用。裡面沒有你的資料。iOS App 已經內建，不用下載。</li>
+<li>網頁版<span class="other">和 Android App </span>不會保存照片和每張照片的調整，關掉就沒了。iOS App 會把正在編輯的照片和調整放在 App 裡，讓你下次接著做。移除照片、改選別的照片，或刪掉 App，就會一起清掉。</li>
 <li>要刪除這些資料，在瀏覽器清除這個網站的資料，或把 App 刪掉就可以。</li>
 </ul>
 
 <h2>App 會要求的權限</h2>
 <ul>
 <li>iOS App：選照片用的是系統的挑選畫面，App 只拿得到你選的那幾張。第一次存到相簿時，系統會問能不能加入照片，這個權限只用來存成品，不能讀你的相簿。不允許的話，還是可以用分享的方式存。</li>
-<li>Android App：平常不需要權限。只有收到相機接力傳來的照片時，會問一次能不能發通知。</li>
+<li class="other">Android App：平常不需要權限。只有收到相機接力傳來的照片時，會問一次能不能發通知。App 會讀這支手機的品牌、型號和裝置名稱，用來把機型帶到照片上，只在手機裡使用，不會傳出去。</li>
 </ul>
 <p>權限都可以隨時在系統設定裡關掉。</p>
 
@@ -112,12 +116,12 @@ if (window.top !== window) {
 </ul>
 </div>
 
-<p>This policy covers the website <a target="_blank" rel="noopener" href="https://en906.github.io/photo-frame/">en906.github.io/photo-frame</a>, the Android app downloaded from it, and the iOS app 參數邊框.</p>
+<p>This policy covers the website <a target="_blank" rel="noopener" href="https://en906.github.io/photo-frame/">en906.github.io/photo-frame</a><span class="other">, the Android app downloaded from it,</span> and the iOS app 參數邊框.</p>
 
 <h2>Photos and camera details</h2>
 <ul>
 <li>The photos you choose, and the camera details inside them (date, camera, lens, aperture, shutter speed, ISO, location), are read only on your device. They are used to show the details, repair and grade the photo, and write the information you want into the exported file.</li>
-<li>The AI used for zoom repair and the face finder also run on your device. The face finder only tells where skin is. It does not recognise anyone and keeps no face data.</li>
+<li>The AI used for zoom repair and the lens blur, and the face finder, also run on your device. The face finder only tells where skin is and helps the lens blur choose what stays sharp. It does not recognise anyone and keeps no face data.</li>
 <li>Exported photos keep the camera details the original had, including its location, by default. To leave them out, turn off 寫入位置 (Write location) or 寫入拍攝日期、相機和鏡頭 (Write date, camera and lens) in the 輸出 (Export) tab. Once you share a photo, anyone who has the file can read the information in it.</li>
 </ul>
 
@@ -125,14 +129,15 @@ if (window.top !== window) {
 <ul>
 <li>Export settings, model names you typed in, logo and watermark images you uploaded, and the last tab you used are stored in the browser or app on your device, so they are still there next time. The developer cannot see them. If you back up your device, the backup may include them.</li>
 <li>Photos sent in from other apps are kept in temporary storage on the device and deleted once they have been read.</li>
-<li>Photos and the adjustments made to each photo are not saved. They are gone when you close the app or page.</li>
+<li>The first time you turn on 散景 (Lens blur) on the website, it downloads a depth model of about 25 MB from this website and keeps it in the browser, so it works offline from then on. It contains none of your data. The iOS app has it built in.</li>
+<li>The website <span class="other">and the Android app do</span><span class="only-ios">does</span> not save photos or the adjustments made to each photo. They are gone when you close <span class="other">them</span><span class="only-ios">it</span>. The iOS app keeps the photos you are working on, with their adjustments, inside the app so you can continue later. Removing a photo, choosing other photos instead, or deleting the app clears them.</li>
 <li>To delete this data, clear the website's data in your browser, or delete the app.</li>
 </ul>
 
 <h2>Permissions</h2>
 <ul>
 <li>iOS app: photos are chosen in the system picker, so the app only gets the ones you pick. The first time you save, iOS asks whether the app may add photos. That permission is used only to save finished pictures and does not let the app read your library. If you decline, you can still save through the share sheet.</li>
-<li>Android app: normally needs no permissions. Only when a photo arrives from the camera hand-off does it ask, once, whether it may show notifications.</li>
+<li class="other">Android app: normally needs no permissions. Only when a photo arrives from the camera hand-off does it ask, once, whether it may show notifications. The app reads the phone's brand, model and device name to put the model on your photos; this stays on the phone.</li>
 </ul>
 <p>You can turn permissions off at any time in the system settings.</p>
 

@@ -1,7 +1,7 @@
 # 照片參數邊框 Photo Frame
 
-免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
-A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair for photos taken with digital zoom. Works on iPhone, Android and desktop; photos never leave your device.
+免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
+A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable lens blur, plus AI repair for photos taken with digital zoom. Works on iPhone, Android and desktop; photos never leave your device.
 
 **網址 Website：https://en906.github.io/photo-frame/** ｜ **Android App（APK）：[下載 Download](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)**
 
@@ -13,11 +13,12 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 
 作者：EN906
 
-替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。加到 iPhone 主畫面後：
+替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能事後調整散景，修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。加到 iPhone 主畫面後：
 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
 - 按「存到相簿」會直接跳出分享選單，存進「照片」
+- 「散景」讓背景像用大光圈鏡頭拍的那樣模糊，光圈從 f/0.95 到 f/16 都能調。打開後點一下照片，選要清楚的地方，沒點的話會先對到人臉或前面的主體。清楚範圍、光斑的亮度和形狀，還有前面的東西要不要一起模糊，都可以改；判斷錯的地方用手塗就能修。遠近是用 AI 從一張照片估計的，頭髮、鐵絲網、玻璃和倒影比較容易出錯。網頁版第一次打開要下載約 25 MB 的模型，之後離線也能用。
 - 「濾鏡」有 22 種模擬配方，另有原色。場景適應預設為 65%（「德味」這組為 25%），依照片明暗、飽和度與膚色微調。設成 0% 可用固定配方。濾鏡強度同時控制配方色彩、顆粒、光暈、暗角和自動日期戳。手動調色與「風格」獨立保留。
 - 「德味」這組可選經典、生動、沉穩、濃郁、濃郁柔和與銀鹽黑白。人像可以先試濃郁柔和，夜景招牌可試底片組的夜燈柔暈。各款都是模擬的近似色調，和相機、底片廠商沒有關係。在 iPhone 上會直接用 Display P3 的顏色計算，色彩比較飽滿。
 - 「風格」有 14 種色調（另有原樣）：膚色底調主要改變皮膚的底色，氛圍調整整張照片。每種都能再調亮暗、濃淡和強度。風格先套用，「濾鏡」分頁的濾鏡、微調和色彩分級再疊在上面，兩者可以一起用。
@@ -34,7 +35,7 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, plus AI repair 
 - AI 需要可用的 WebGL 2 與本機模型。點「點選主體看原尺寸」比較局部細節，或限制 AI 作用範圍。處理結果可能含有錯誤紋理，重要文字請對照原圖。關閉輸出面板可在分塊之間停止 AI。
 - 每個設定都能單獨還原：改過的項目旁邊會出現 ↺，每個區塊有「重設」，風格、濾鏡、文字、版面也能一次還原整頁，「輸出」裡也能把這張的所有調整一次還原；按錯了可以馬上按「復原」
 - 預覽以縮圖即時運算，原尺寸比較只顯示望遠處理。大圖匯出時，細節還原和去手震會分段計算。原尺寸受瀏覽器可用畫布和記憶體限制，遇到輸出失敗可降低長邊或先關閉放大修復。
-- 原圖具備相容資料時，輸出可保留拍攝資訊與位置。JPG 在調色、修復、加浮水印或 CCD 畫框後預設輸出 SDR。手動開啟沿用原 HDR 增益圖可能造成亮度不符。未重算 HDR，HEIC 增益圖也不支援。儲存前請確認成品列出的實際資訊。
+- 原圖具備相容資料時，輸出可保留拍攝資訊與位置。JPG 在調色、修復、加浮水印或 CCD 畫框後預設輸出 SDR。手動開啟沿用原 HDR 增益圖可能造成亮度不符。未重算 HDR，在網頁裡直接打開的 HEIC 檔也讀不到增益圖（iOS App 可以）。儲存前請確認成品列出的實際資訊。
 - 長邊預設原圖。無框也可選 2048、3072 或 4096 像素，小於指定尺寸的無框照片維持原大小。加框時指定的尺寸包含外框。
 
 照片只在手機上處理，不會上傳到任何地方。
@@ -55,15 +56,21 @@ https://en906.github.io/photo-frame/
 
 輸出後按「存到相簿」，再選「儲存影像」。一次輸出多張的話，可以按「全部存到相簿」一起存。
 
+### iOS App（製作中）
+
+`ios` 資料夾是 iPhone 和 iPad 的 App 專案，還沒上架。編輯畫面和網站是同一份網頁，選照片、存相簿、分享和工具列由 App 自己做，編到一半的照片也會留著，HEIC 照片的 HDR 也帶得進來。打開和安裝的方式在 [`ios/README.md`](ios/README.md)。
+
 ### Android App 版
 
-1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.3 版，約 3 MB）。
+1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.4.1 版，約 4 MB）。
 2. 打開下載的檔案。第一次會要你允許瀏覽器（或檔案管理員）「安裝不明應用程式」，允許後按「安裝」。需要 Android 10 以上。
-3. 裝過 1.0 或 1.1 版的話，要先解除安裝舊版再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
+3. 已經裝了 1.2 以後的版本，直接安裝就會更新，設定會留著。1.0 和 1.1 版要先解除安裝再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
 
-App 版目前停在 1.3 版、暫停更新，之後的新功能（例如「德味」這組濾鏡）先只加在網頁版；1.3 版照常能用。App 版和網頁版的差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+裝好以後，App 會自己認出這支手機的品牌和機型，範例照片和這支手機拍的照片都會直接帶出來。認錯了，到「照片」裡的「這支手機」改一次就好。別支手機拍的照片如果只寫型號代號，也會盡量換成一般看得懂的名稱。這些都在手機裡查，不會連網。
 
-照片也可以從別的 App 傳進來（1.3 版起）：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
+濾鏡、風格、畫框和修復都和網頁版一樣。差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+
+照片也可以從別的 App 傳進來：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
 
 要確認 APK 是本人發布的：簽署憑證的 SHA-256 指紋是
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`。
@@ -72,16 +79,16 @@ App 版目前停在 1.3 版、暫停更新，之後的新功能（例如「德�
 
 改了任何檔案，把 `sw.js` 第二行的 CACHE 名稱也改掉（例如在後面加 `-2`），再推到 `gh-pages` 分支（`main` 也一起更新）。手機上把 App 完全關掉、再打開，就會換成新版。
 
-Android App 版是用同一份網頁打包的，打包方式在 [`android/README.md`](android/README.md)。App 版目前暫停更新，網頁版的新功能要等重新打包後才會出現在 App 裡。
+Android App 版是用同一份網頁打包的，打包方式在 [`android/README.md`](android/README.md)。App 版不會跟著網頁版一起更新，網頁版之後加的新功能，要等下次打包新的 APK 才會出現在 App 裡。
 
 ### 隱私
 
 完整說明見[隱私權政策](https://en906.github.io/photo-frame/privacy.html)，網頁裡從「輸出」最下面也打得開。
 
 - 網站本身是公開的，有網址的人都能用這個工具，但網站裡沒有你的任何照片或設定。
-- 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你手機上的這個 App 裡；照片和每張照片的調整不會被記下來，關掉 App 就沒了。
+- 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你裝置上的這個 App 裡；網頁版和 Android App 不會記下照片和每張照片的調整，關掉就沒了。iOS App 會把編到一半的照片留在 App 裡，移除照片就會清掉。
 - 輸出的檔案預設會寫入原圖的位置。要公開分享又不想透露地點，到「輸出」把「寫入位置」關掉。
-- 數位放大修復的 AI 模型放在網站裡，修復也是在你的裝置上算的，照片一樣不會上傳。
+- 數位放大修復和散景的 AI 模型放在網站裡，都是在你的裝置上算的，照片一樣不會上傳。
 - Android App 版平常不需要任何權限：照片從系統的挑選畫面或你按「分享」傳進來，存檔用 Android 的相簿介面，不會讀你其他的照片。只有收到相機接力傳來的照片時，才會問一次能不能發通知（用來提醒你有新照片可以加框）。
 
 ### 授權
@@ -99,6 +106,8 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 - pico.js 和 facefinder 人臉偵測模型（MIT）：找出照片裡的人臉，讓磨皮只作用在皮膚上
 - jpeg-js 0.4.4 解碼器（BSD-3-Clause，源自 pdf.js 的 Apache-2.0 程式）：精確讀出照片裡的 HDR 增益圖
 - Real-ESRGAN 的 realesr-general-x4v3 模型權重（BSD-3-Clause，Xintao Wang）：數位放大修復的 AI 超解析；在瀏覽器裡用 WebGL 2 執行的程式是本專案自己寫的
+- Depth Anything V2 Small 模型權重（Apache-2.0，Lihe Yang 等人）：散景用來估計遠近；權重轉成 8 位元，執行的程式也是本專案自己寫的
+- certified-android-devices（MIT）：Android App 用來查手機名稱的清單
 - Montserrat、Playfair Display、Bebas Neue、IBM Plex Mono：SIL Open Font License 1.1，取自 Fontsource
 
 各元件的授權全文放在 `licenses` 資料夾，也可以看[開源授權頁](https://en906.github.io/photo-frame/licenses.html)。
@@ -109,11 +118,12 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 
 Author: EN906
 
-Photo Frame adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed, and it can repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. Once you add it to your iPhone home screen:
+Photo Frame adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed. It can also blur the background after the fact, and repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. Once you add it to your iPhone home screen:
 
 - It opens full screen, like an app
 - It works offline after the first visit
 - The save button opens the share sheet, so you can save straight to Photos
+- 散景 (Lens blur) blurs the background as a fast lens would, anywhere from f/0.95 to f/16. Switch it on, then tap the photo to choose what stays sharp; until you do, it focuses on a face or on the subject in front. You can change how deep the sharp zone is, how bright the light spots are and their shape, and whether things in front blur too, and paint over anything it got wrong. An AI model estimates the distances from the single photo, so hair, wire fences, glass and reflections are where mistakes show up. The website downloads the model, about 25 MB, the first time; after that it works offline.
 - Choose from 22 simulated looks plus Original. Scene adaptation defaults to 65% (25% for the 德味 group) and responds to tone, saturation and skin-like colours. Set it to zero for the fixed recipe. Intensity includes the preset colour, grain, vignette, glow and automatic date stamp. Manual colour controls and Styles remain independent.
 - The 德味 group (classic rangefinder-style colour) includes Classic, Vivid, Calm, Rich, Rich Soft and Silver Monochrome. Try Rich Soft for portraits or Night Halation in the film group for neon. All looks are simulated approximations with no connection to any camera or film maker. On iPhone they work directly in Display P3, so colours stay rich.
 - The Style tab offers 14 colour styles plus the original: undertones mainly change the base colour of skin, and moods change the whole photo. Each has brightness, colour and strength controls. Styles are applied first; the looks, manual controls and colour grading in the 濾鏡 (Filter) tab go on top, and the two can be combined.
@@ -130,7 +140,7 @@ Photo Frame adds a frame to your photos, along with the camera model and exposur
 - AI needs WebGL 2 and local model weights. Tap the subject for a full-size comparison or limit AI to the selected region. Check important text against the original, since AI can invent details. Closing the export panel stops AI between tiles.
 - Each setting can be reset on its own: a ↺ button appears next to anything you've changed, each section has its own 重設 (Reset) button, the style, filter, text and layout tabs can each be reset as a whole, and the 輸出 (Export) tab can reset all of one photo's adjustments at once. If you reset something by mistake, tap 復原 (Undo) right away
 - The preview uses a smaller copy. The detail comparison isolates telephoto repairs. Large exports process detail and shake in strips. Canvas and memory limits vary by device. Reduce the long edge or disable AI if needed.
-- Compatible inputs can retain EXIF and location. JPEG exports with edits, watermarks or CCD frames default to SDR. Reusing an original gain map after edits may change luminance. HDR is not recomputed. HEIC gain maps are unsupported. Check the actual metadata listed at export.
+- Compatible inputs can retain EXIF and location. JPEG exports with edits, watermarks or CCD frames default to SDR. Reusing an original gain map after edits may change luminance. HDR is not recomputed. The website cannot read the gain map of a HEIC file; the iOS app can. Check the actual metadata listed at export.
 - The long edge defaults to the original photo size. Unframed photos can be reduced to 2048, 3072 or 4096 pixels. Smaller unframed originals keep their size. For framed photos a selected long edge includes the frame.
 
 Photos are processed only on your device and are never uploaded.
@@ -153,15 +163,21 @@ The site is published with GitHub Pages from the `gh-pages` branch. The `main` b
 
 After exporting, tap 存到相簿 (Save to Photos), then choose Save Image. If you exported several photos at once, tap 全部存到相簿 (Save All to Photos) to save them together.
 
+### iOS app (in progress)
+
+The `ios` folder holds the app for iPhone and iPad. It is not in the App Store yet. The editor is the same page as on the website, while the app itself takes care of choosing photos, saving to Photos, sharing and the toolbars, it keeps photos you have not finished, and it brings in the HDR of HEIC photos. See [`ios/README.md`](ios/README.md) (in Chinese) for how to open and install it.
+
 ### Android app
 
-1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.3, about 3 MB).
+1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.4.1, about 4 MB).
 2. Open the downloaded file. The first time, Android asks you to allow your browser (or file manager) to install unknown apps; allow it, then tap Install. Android 10 or later is required.
-3. If you installed version 1.0 or 1.1, uninstall it first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
+3. If you have version 1.2 or later, just install the new one over it; your settings stay. Uninstall version 1.0 or 1.1 first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
 
-The app is staying at version 1.3 for now: updates to it are paused, and new features, such as the 德味 filters, come to the website only. Version 1.3 keeps working as before. How the app differs from the website: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+Once installed, the app finds out the brand and model of your phone by itself and shows them on the sample photo and on photos taken with it. If it gets them wrong, correct them once under 這支手機 (This phone) in the 照片 (Photo) tab. Photos from other phones that carry only a model code get the name people know where possible. All of this is looked up on the phone, without going online.
 
-Photos can also come in from other apps (from 1.3 on): in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
+Filters, styles, frames and repair are the same as on the website. What differs: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+
+Photos can also come in from other apps: in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
 
 To check that the APK is the one I published, the SHA-256 fingerprint of its signing certificate is
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
@@ -170,16 +186,16 @@ To check that the APK is the one I published, the SHA-256 fingerprint of its sig
 
 Whenever you change any file, also change the CACHE name on line 2 of `sw.js` (for example, add `-2` to the end). Then push to the `gh-pages` branch and update `main` as well. On the phone, fully close the app and open it again to load the new version.
 
-The Android app is built from the same web page; see [`android/README.md`](android/README.md). Updates to the app are paused for now, so new website features reach the app only when it is rebuilt.
+The Android app is built from the same web page; see [`android/README.md`](android/README.md). The app is not updated together with the website: new website features reach it with the next APK.
 
 ### Privacy
 
 See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#english) for details. It also opens from the bottom of the 輸出 (Export) tab.
 
 - The website is public, so anyone with the link can use the tool, but it contains none of your photos or settings.
-- Your export settings, model names, logo and watermark image are stored only in the app on your own phone. Your photos and each photo's adjustments are not kept, and are gone when you close the app.
+- Your export settings, model names, logo and watermark image are stored only in the app on your own device. The website and the Android app do not keep your photos or their adjustments; they are gone when you close them. The iOS app keeps unfinished photos inside the app and clears them when you remove them.
 - By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off 寫入位置 (Write location) in the 輸出 (Export) tab.
-- The AI model for 數位放大修復 (Digital Zoom Repair) is part of the website, and the repair also runs on your device, so photos are still never uploaded.
+- The AI models for 數位放大修復 (Digital Zoom Repair) and 散景 (Lens blur) are part of the website, and both run on your device, so photos are still never uploaded.
 - The Android app normally asks for no permissions: photos come in through the system picker or when you share them to it, and saving goes through Android's gallery interface, so it never reads your other photos. Only after a photo arrives from the camera hand-off does it ask, once, whether it may show notifications (to tell you a new photo is ready for a frame).
 
 ### License
@@ -197,6 +213,8 @@ See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#englis
 - pico.js and its facefinder face-detection cascade (MIT): find the faces in a photo so skin smoothing works only on skin
 - jpeg-js 0.4.4 decoder (BSD-3-Clause, based on pdf.js code under Apache-2.0): reads the HDR gain map inside a photo exactly
 - Real-ESRGAN's realesr-general-x4v3 model weights (BSD-3-Clause, Xintao Wang): the AI super-resolution behind 數位放大修復 (Digital Zoom Repair); the code that runs it in the browser with WebGL 2 was written for this project
+- Depth Anything V2 Small model weights (Apache-2.0, Lihe Yang et al.): estimate distances for 散景 (Lens blur); the weights were converted to 8 bits, and the code that runs them was written for this project
+- certified-android-devices (MIT): the list the Android app looks up phone names in
 - Montserrat, Playfair Display, Bebas Neue and IBM Plex Mono: SIL Open Font License 1.1, from Fontsource
 
 The full license text for each component is in the `licenses` folder and on the [open-source licences page](https://en906.github.io/photo-frame/licenses.html).
