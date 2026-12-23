@@ -103,15 +103,16 @@ button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 .readout{font-family:var(--font-mono);font-size:.76rem;letter-spacing:.03em;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0}
 
 .stage{grid-area:stage;position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--stage);margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)))}
-.stage-inner{position:relative;height:min(46vh,540px);display:flex;align-items:center;justify-content:center;padding:14px}
-#preview{display:block;max-width:100%;max-height:100%;box-shadow:0 2px 6px var(--shadow),0 14px 36px var(--shadow)}
+.stage-inner{position:relative;height:min(46vh,540px);display:flex;align-items:center;justify-content:center;padding:14px;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.stage-inner.zoomed,.stage-inner.drawing{touch-action:none}
+#zoomer{position:relative;flex:0 0 auto}
+#zoomer.raw #preview{visibility:hidden}
+#original,#zoneMask{position:absolute;pointer-events:none}
+#preview{display:block;box-shadow:0 2px 6px var(--shadow),0 14px 36px var(--shadow)}
 .badge{position:absolute;left:12px;top:12px;font-size:.74rem;padding:3px 9px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line)}
 .badge.right{left:auto;right:12px;background:var(--accent);color:var(--accent-fg);border-color:transparent;font-weight:600}
-.stage-inner.picking #preview{cursor:crosshair;touch-action:none}
-.pickbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);padding:7px 14px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 2px 10px var(--shadow);font-size:.84rem;line-height:1.35;z-index:2}
-.pickbar span{min-width:0}
-.pickbar{pointer-events:none}
-.pickbar button{pointer-events:auto}
+.stage-inner.picking{touch-action:none}
+.stage-inner.picking #preview{cursor:crosshair}
 .pickdot{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.5),inset 0 0 0 2px rgba(0,0,0,.35);pointer-events:none;z-index:2}
 .hold{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .busy{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:max-content;max-width:90%;font-size:.8rem;padding:6px 12px;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -247,23 +248,42 @@ input[type=color]{width:46px;height:34px;border:1px solid var(--line);border-rad
 .studio-group .btn{flex:1;min-height:42px;white-space:nowrap;padding:9px 7px}
 .studio-group .btn[data-repair]{flex-basis:44%;min-height:44px}
 .studio-group [aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-#zoneMask{pointer-events:none;position:absolute;opacity:.37}
+#zoneMask{opacity:.37}
 input.hue{-webkit-appearance:none;appearance:none;height:10px;border-radius:6px;margin:9px 0;background:linear-gradient(90deg,#f44,#fa3,#ee3,#5d5,#3cc,#38f,#a5f,#f4a,#f44)}
 input.hue::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #0006;box-shadow:0 1px 3px #0005}
 input.hue::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #0006}
 output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;height:.72em;border-radius:50%;background:var(--hue);margin-right:4px;vertical-align:-1px}
-.drawing #preview{cursor:crosshair;touch-action:none}
+.drawing #preview{cursor:crosshair}
 #zoneSummary{font-size:.8rem;color:var(--muted);margin-right:auto}
-#zoneBar{z-index:3}
-#zoneBar button,#pickBar button{padding:4px 2px;white-space:nowrap}
-#viewRaw,#zoomStatus,#dofStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
+#ring{position:absolute;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px #000a,inset 0 0 0 1px #000a;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+#loupe{position:absolute;top:10px;left:10px;width:128px;height:128px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 12px #000b;background:#14171b;pointer-events:none;z-index:4}
+#loupe.right{left:auto;right:10px}
+#toolBar{background:var(--surface);color:var(--fg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));display:grid;gap:6px}
+.tb{display:flex;align-items:center;gap:8px;min-width:0;max-width:620px;width:100%;margin:0 auto}
+.tb input[type=range]{flex:1 1 60px}
+.tb .btn{flex:0 0 auto;min-height:38px;white-space:nowrap}
+.tb .btn.ico{width:40px;padding:0}
+.tb .btn.ico svg{width:20px;height:20px}
+.tb .btn[aria-pressed=true]:not(.primary){background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.tb .val{min-width:3.1em}
+#zoneText{flex:1 1 auto;font-size:.86rem;line-height:1.35;min-width:0}
+#toolModes{display:flex;flex:1 1 auto;gap:2px;padding:2px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);min-width:0}
+#toolModes button{flex:1 1 0;min-width:0;min-height:34px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:.88rem;white-space:nowrap;cursor:pointer}
+#toolModes button[aria-pressed=true]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 2px var(--shadow)}
+#toolModes .key::before{content:"";display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.38em;background:#2fc9b0}
+/* While something is painted the photo gets more room, and the row of photos makes way for the tools. */
+.tooling .strip{display:none}
+.painting .stage-inner{height:min(56svh,620px)}
+#viewRaw,#zoomBtn,#zoomStatus,#dofStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
 #viewRaw{right:10px;cursor:pointer;min-height:38px}
-#zoomStatus,#dofStatus{left:10px;pointer-events:none}
-#zoomStatus:not([hidden])+#dofStatus{bottom:50px}
+#zoomBtn{left:10px;cursor:pointer;min-height:38px;min-width:44px}
+#zoomStatus,#dofStatus{left:10px;bottom:53px;pointer-events:none}
+#zoomStatus:not([hidden])+#dofStatus{bottom:94px}
+.sideseg{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
 .ends{display:flex;justify-content:space-between;margin:-8px calc(4.4rem + 10px) 0 calc(6.4rem + 10px);font-size:.74rem;color:var(--muted)}
 .plain{padding:0 4px}
-#viewRaw:active{background:#080a0c}
-.stage-inner.drawing #viewRaw,.stage-inner.picking #viewRaw,.stage-inner.drawing #sampleBadge,.stage-inner.picking #sampleBadge{display:none}
+#viewRaw:active,#zoomBtn:active{background:#080a0c}
+.drawing #viewRaw,.picking #viewRaw,.drawing #zoomBtn,.picking #zoomBtn,.drawing #sampleBadge,.picking #sampleBadge{display:none}
 #detailStack{touch-action:none;cursor:ew-resize;display:grid;position:relative;justify-self:center;max-width:100%;background:#121416}
 #detailStack canvas{display:block;grid-area:1/1;width:100%;height:auto}
 #detailLine{position:absolute;top:0;bottom:0;width:1px;background:white;box-shadow:0 0 4px #000}
@@ -283,7 +303,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 .in-app .top>div:first-child,.in-app .tabs,.in-app .actions{display:none}
 .in-app .readout{display:block;flex:1 1 100%;text-align:center;font-size:.72rem;letter-spacing:0}
 .in-app .toast{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
-@media (min-width:920px){.in-app .app{padding-top:14px;grid-template-areas:"stage top" "stage strip" "stage panel";grid-template-rows:auto auto 1fr}.in-app .stage-inner{height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 28px)}}
+@media (min-width:920px){.painting .stage-inner{height:min(calc(100vh - 260px),920px)}.in-app .painting .stage-inner{height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 140px)}.in-app .app{padding-top:14px;grid-template-areas:"stage top" "stage strip" "stage panel";grid-template-rows:auto auto 1fr}.in-app .stage-inner{height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 28px)}}
 @media(max-width:370px){.tab{font-size:11px}.studio-group .btn{font-size:12px}.actions .btn{font-size:14px;padding-inline:6px}}
 </style>
 </head>
@@ -300,9 +320,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 
   <section class="stage" aria-label="預覽">
     <div class="stage-inner" id="stageInner">
-      <canvas id="preview" role="img" aria-label="邊框預覽" width="10" height="10"></canvas>
-      <canvas id="zoneMask" hidden aria-hidden="true"></canvas>
-      <div class="pickbar" id="zoneBar" hidden><span id="zoneText"></span><button id="zoneDone" class="linkbtn" type="button">完成</button></div>
+      <div id="zoomer">
+        <canvas id="preview" role="img" aria-label="邊框預覽" width="10" height="10"></canvas>
+        <canvas id="original" hidden aria-hidden="true"></canvas>
+        <canvas id="zoneMask" hidden aria-hidden="true"></canvas>
+      </div>
+      <span id="ring" hidden aria-hidden="true"></span>
+      <canvas id="loupe" hidden aria-hidden="true"></canvas>
+      <button type="button" id="zoomBtn" aria-label="放大預覽" data-en="Zoom">放大</button>
       <button type="button" class="hold" id="viewRaw">按住看原圖</button>
       <span class="badge right" id="rawBadge" hidden>原圖</span>
       <span id="zoomStatus" hidden role="status"></span>
@@ -310,6 +335,19 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       <span class="badge" id="sampleBadge">範例照片</span>
       <span class="badge right" id="origBadge" hidden>修復前</span>
       <div class="busy" id="busy" hidden><span id="busyText">讀取中</span></div>
+    </div>
+    <div id="toolBar" hidden>
+      <div class="tb">
+        <span id="zoneText"></span>
+        <div id="toolModes" role="group" aria-label="塗抹方式"></div>
+        <button type="button" class="btn small ico" id="toolEye" aria-pressed="false" aria-label="看成品" title="看成品"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+        <button type="button" class="btn small ico" id="toolUndo" aria-label="退一筆" title="退一筆"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h9.5a5.5 5.5 0 0 1 0 11H10"/></svg></button>
+        <button type="button" class="btn small primary" id="zoneDone">完成</button>
+      </div>
+      <div class="tb" id="toolSize">
+        <label class="lbl" for="toolBrush">筆刷</label><input type="range" id="toolBrush" min="0" step="1"><output class="val" id="toolBrushVal" for="toolBrush"></output>
+        <button type="button" class="btn small" id="toolSnap" aria-pressed="true">貼齊邊緣</button>
+      </div>
     </div>
   </section>
 
@@ -510,7 +548,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       sky: false, skyEv: 0, skyCon: 0, skySat: 0, skyTemp: 0, landEv: 0, landWarm: 0, skyAny: false },
     sty: { style: 'standard', tone: 0, color: 0, palette: 50, tex: 'none', texAmt: 50, grain: false, grainAmt: 35, grainAuto: false, bg: true },
     // x and y: the spot in focus, 0..1 across and down the photo, -1 while it is found automatically.
-    dof: { on: false, f: 2.8, x: -1, y: -1, zone: 10, light: 25, blades: 0, near: true, text: false, marks: [] },
+    dof: { on: false, f: 2.8, side: 0, x: -1, y: -1, zone: 10, light: 25, blades: 0, near: true, text: false, marks: [] },
     aliases: {}
   };
 
@@ -3221,17 +3259,18 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     requestAnimationFrame(function () { rq = false; renderPreview(); });
   }
   // The preview is drawn at exactly the size it is shown, in device pixels (up to 3x), so the screen never stretches it.
-  function previewFit(L) {
+  // Zoomed in, it has more pixels, as many as the working copy of the photo has to give.
+  function previewFit(L, zoomed) {
     var cs = getComputedStyle(stageInner);
     var aw = stageInner.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
     var ah = stageInner.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
     if (!(aw > 20 && ah > 20)) return null;
     var k = Math.min(aw / L.W, ah / L.H), dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
-    return {
-      w: Math.floor(L.W * k * 100) / 100, h: Math.floor(L.H * k * 100) / 100,
-      long: Math.round(Math.min(2600, Math.max(600, Math.max(L.W, L.H) * k * dpr)))
-    };
+    var side = Math.max(L.W, L.H), long = Math.min(2600, Math.max(600, side * k * dpr));
+    if (zoomed && view.z > 1) long = Math.max(long, Math.min(2600, long * view.z, side * dims(currentPrev).w / L.photo.w));
+    return { w: Math.floor(L.W * k * 100) / 100, h: Math.floor(L.H * k * 100) / 100, long: Math.round(long) };
   }
+  var waited = 0;
   function renderPreview() {
     var my = ++gen;
     var p = currentPhoto();
@@ -3239,22 +3278,163 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     return ensureFonts(S).then(function () {
       if (my !== gen || p!==currentPhoto()) return;
       try {
-        var sd=dims(currentPrev), settings=rawView?startSettings(false):S;
-        var fit=previewFit(frameLayout(sd.w,sd.h,settings)),long=fit?fit.long:1200;
+        var sd=dims(currentPrev), settings=S;
+        // The AI's zoom preview belongs to one size; it is not worked out again for every zoom.
+        var fit=previewFit(frameLayout(sd.w,sd.h,settings),!zrOn(p.fix)),long=fit?fit.long:1200;
         var fix=previewFix(p,currentPrev,long),space=outSpace();
         var target=space===WORK_SPACE?previewCanvas:makeCanvas(1,1);
         try {
-          drawFrame(target,currentPrev,currentPrev,settings,long,valsFor(p),{space:space,cacheKey:'p'+p.id,scene:p.scene,fix:rawView||compareOrig?null:fix,dof:previewDof(p,settings),index:photos.indexOf(p),mp:p.w*p.h/1e6});
+          drawFrame(target,currentPrev,currentPrev,settings,long,valsFor(p),{space:space,cacheKey:'p'+p.id,scene:p.scene,fix:compareOrig?null:fix,dof:previewDof(p,settings),index:photos.indexOf(p),mp:p.w*p.h/1e6});
           if(target!==previewCanvas){previewCanvas.width=target.width;previewCanvas.height=target.height;ctx2d(previewCanvas,WORK_SPACE).drawImage(target,0,0);}
         } finally {if(target!==previewCanvas)releaseCanvas(target);}
         previewCanvas.style.width = fit ? fit.w + 'px' : '';
         previewCanvas.style.height = fit ? fit.h + 'px' : '';
+        applyView();
         if(tool)renderMask();
         updateSkyNote();
-      } catch (e) { console.error(e); }
+        waited = 0;
+      } catch (e) {
+        console.error(e);
+        // The graphics were taken away and are not back yet.
+        if (e && e.lost && ++waited < 6) setTimeout(requestRender, 1000 * waited);
+      }
       checkSoon();
     });
   }
+  /* ---------- zooming into the preview ---------- */
+  // Two fingers, a double tap or the button. z: how many times larger; x, y: how far the photo is pushed from the middle.
+  var view = { z: 1, x: 0, y: 0 }, viewTimer = 0, gesturing = false;
+  function applyView() {
+    var zoomer = $('#zoomer'), w = previewCanvas.offsetWidth * view.z, h = previewCanvas.offsetHeight * view.z, W = stageInner.clientWidth, H = stageInner.clientHeight;
+    // An edge of the photo can come up to a finger's breadth from the middle of the stage, not farther.
+    var mx = Math.max(0, w / 2 - Math.min(w, W) / 2 + (view.z > 1 ? W * 0.3 : 0)), my = Math.max(0, h / 2 - Math.min(h, H) / 2 + (view.z > 1 ? H * 0.3 : 0));
+    view.x = Math.min(mx, Math.max(-mx, view.x)); view.y = Math.min(my, Math.max(-my, view.y));
+    if (view.z === 1) view.x = view.y = 0;
+    zoomer.style.transform = view.z > 1 ? 'translate(' + view.x.toFixed(2) + 'px,' + view.y.toFixed(2) + 'px) scale(' + view.z.toFixed(4) + ')' : '';
+    stageInner.classList.toggle('zoomed', view.z > 1);
+    var b = $('#zoomBtn');
+    b.textContent = view.z > 1 ? trimNum(view.z, 1) + '×' : EN ? 'Zoom' : '放大';
+    b.setAttribute('aria-label', view.z > 1 ? '縮回原本大小' : '放大預覽');
+  }
+  // z: the new size; px, py: the point that stays where it is, from the middle of the stage.
+  function zoomTo(z, px, py) {
+    z = Math.min(8, Math.max(1, z));
+    if (z < 1.04) z = 1;
+    var k = z / view.z;
+    view.x = px - (px - view.x) * k; view.y = py - (py - view.y) * k; view.z = z;
+    applyView(); viewSoon();
+  }
+  // Drawn again with more detail once the fingers rest.
+  function viewSoon() { clearTimeout(viewTimer); viewTimer = setTimeout(requestRender, 220); }
+  function resetView() { if (view.z === 1) return; view.z = 1; applyView(); viewSoon(); }
+  function fromMiddle(x, y) { var r = stageInner.getBoundingClientRect(); return [x - r.left - r.width / 2, y - r.top - r.height / 2]; }
+  function initZoom() {
+    var pinch = null, drag = null, tap = null, from = null, inside = function (e) { return !(e.target.closest && e.target.closest('button')); };
+    function two(e) {
+      var a = e.touches[0], b = e.touches[1], m = fromMiddle((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      return { x: m[0], y: m[1], d: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) };
+    }
+    stageInner.addEventListener('touchstart', function (e) {
+      if (!currentPrev) return;
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        gesturing = true; drag = tap = null; dropStroke();
+        pinch = Object.assign(two(e), { z: view.z, vx: view.x, vy: view.y });
+      } else if (e.touches.length > 2) pinch = null;
+      else if (view.z > 1 && !tool && !wbPick && inside(e)) drag = { x: e.touches[0].clientX, y: e.touches[0].clientY, vx: view.x, vy: view.y };
+    }, { passive: false });
+    stageInner.addEventListener('touchmove', function (e) {
+      if (pinch && e.touches.length === 2) {
+        e.preventDefault();
+        var t = two(e), z = Math.min(8, Math.max(1, pinch.z * t.d / pinch.d)), k = z / pinch.z;
+        view.z = z; view.x = t.x - (pinch.x - pinch.vx) * k; view.y = t.y - (pinch.y - pinch.vy) * k;
+        applyView();
+      } else if (drag && e.touches.length === 1) {
+        e.preventDefault();
+        view.x = drag.vx + e.touches[0].clientX - drag.x; view.y = drag.vy + e.touches[0].clientY - drag.y;
+        applyView();
+      }
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (k) {
+      stageInner.addEventListener(k, function (e) {
+        if (pinch && e.touches.length < 2) { pinch = null; if (view.z < 1.04) view.z = 1; applyView(); if (tool) renderMask(); viewSoon(); }
+        if (!e.touches.length) drag = null;
+      });
+    });
+    // Two taps in the same place. In 散景 a tap chooses what is sharp, so there it takes two fingers or the button.
+    function free() { return currentPrev && !tool && !wbPick && !(activeTab === 'dof' && dofOn(S)); }
+    function toggle(e) { var m = fromMiddle(e.clientX, e.clientY); zoomTo(view.z > 1 ? 1 : 2.5, m[0], m[1]); }
+    previewCanvas.addEventListener('pointerdown', function (e) {
+      if (e.isPrimary) { gesturing = false; from = { x: e.clientX, y: e.clientY }; }
+      if (e.pointerType === 'mouse' && e.button === 0 && view.z > 1 && !tool && !wbPick) {
+        e.preventDefault(); drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+        try { previewCanvas.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+      }
+    });
+    previewCanvas.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerType !== 'mouse') return;
+      view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; applyView();
+    });
+    previewCanvas.addEventListener('pointerup', function (e) {
+      if (e.pointerType === 'mouse') { drag = null; return; }
+      if (!e.isPrimary || gesturing || !free() || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) { tap = null; return; }
+      var t = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+      if (tap && t.at - tap.at < 320 && Math.hypot(t.x - tap.x, t.y - tap.y) < 32) { tap = null; toggle(e); } else tap = t;
+    });
+    previewCanvas.addEventListener('dblclick', function (e) { if (free() && window.matchMedia('(pointer:fine)').matches) toggle(e); });
+    // A trackpad: pinching arrives as a wheel with Ctrl, in Safari on the Mac as a gesture.
+    stageInner.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey || !currentPrev) return;
+      e.preventDefault(); var m = fromMiddle(e.clientX, e.clientY); zoomTo(view.z * Math.exp(-e.deltaY * 0.01), m[0], m[1]);
+    }, { passive: false });
+    var g0 = 1;
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (k) {
+      stageInner.addEventListener(k, function (e) {
+        e.preventDefault();
+        if ('ontouchend' in document) return;
+        if (k === 'gesturestart') g0 = view.z; else { var m = fromMiddle(e.clientX, e.clientY); zoomTo(g0 * e.scale, m[0], m[1]); }
+      });
+    });
+    $('#zoomBtn').addEventListener('click', function () { if (view.z > 1) resetView(); else zoomTo(2.5, 0, 0); });
+  }
+
+  /* ---------- 按住看原圖 ---------- */
+  // The untouched photo is laid over the preview at once, in the place of the photo. Nothing has to be worked out first.
+  // Lets a layer cover the photo within the preview, whatever frame there is around it.
+  function overPhoto(node) {
+    var sd = dims(currentPrev), L = frameLayout(sd.w, sd.h, S), P = L.photo;
+    Object.assign(node.style, { left: 100 * P.x / L.W + '%', top: 100 * P.y / L.H + '%', width: 100 * P.w / L.W + '%', height: 100 * P.h / L.H + '%' });
+    return { w: previewCanvas.offsetWidth * P.w / L.W, h: previewCanvas.offsetHeight * P.h / L.H };
+  }
+  function showOriginal(on) {
+    if (on === rawView) return;
+    var o = $('#original'), p = currentPhoto();
+    if (on) {
+      if (!p || !currentPrev) return;
+      var at = overPhoto(o), d = dims(currentPrev), k = Math.min(1, at.w * view.z * Math.min(3, window.devicePixelRatio || 1) / d.w), w = Math.max(1, Math.round(d.w * k)), h = Math.max(1, Math.round(d.h * k));
+      var c = scaledCopy(currentPrev, w, h, WORK_SPACE);
+      o.width = w; o.height = h; ctx2d(o, WORK_SPACE).drawImage(c, 0, 0); releaseCanvas(c);
+    }
+    rawView = on;
+    o.hidden = !on; $('#rawBadge').hidden = !on; $('#zoomer').classList.toggle('raw', on);
+    if (!on) releaseCanvas(o);
+    renderMask();
+  }
+  function initOriginal() {
+    var b = $('#viewRaw'), since = 0, timer = 0;
+    function press() { clearTimeout(timer); since = performance.now(); try { showOriginal(true); } catch (e) { console.error(e); } }
+    // Long enough to be seen after a short tap, too, and when the phone was busy and both came at once.
+    function release() { clearTimeout(timer); if (rawView) timer = setTimeout(function () { showOriginal(false); }, Math.max(0, 450 - (performance.now() - since))); }
+    b.addEventListener('pointerdown', function (e) { if (e.button > 0) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } press(); });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (k) { b.addEventListener(k, release); });
+    // Without this iOS takes a long press for itself (selecting, a menu) and ends it.
+    b.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
+    b.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } });
+    b.addEventListener('keyup', release);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); showOriginal(false); } });
+  }
+
   var checkTimer = 0;
   function checkSoon() { clearTimeout(checkTimer); checkTimer = setTimeout(revive, 600); }
 
@@ -3707,7 +3887,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       else { paint[i] = map[q]; paint[i + 1] = map[q + 1]; paint[i + 2] = map[q + 2]; }
       paint[i + 3] = 255;
     }
-    Bokeh.apply(guide, w, h, dof.depth, { focus: dof.focus, f: dof.f, zone: dof.zone, light: 0, blades: dof.blades, near: dof.near, scale: dof.scale, paint: paint, linear: true, key: '' });
+    Bokeh.apply(guide, w, h, dof.depth, { focus: dof.focus, lo: dof.lo, hi: dof.hi, f: dof.f, light: 0, blades: dof.blades, near: dof.near, scale: dof.scale, paint: paint, linear: true, key: '' });
     for (y = 0, i = 0; y < h; y++) for (x = 0, q = ((y + y0) * GW + x0) * C; x < w; x++, i += 4, q += C) {
       if (C === 1) map[q] = Math.min(255, 255 * paint[i] / Math.max(1, paint[i + 1]) + 0.5);
       else { map[q] = paint[i]; map[q + 1] = paint[i + 1]; map[q + 2] = paint[i + 2]; }
@@ -3880,6 +4060,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     return getPrev.then(function (prev) {
       if (pendingId !== id || photos.indexOf(p) < 0) { if (prev !== sampleCanvas) closeBitmap(prev); return; }
       var old = currentPrev;
+      if (currentId !== id) { view.z = 1; handGuide = null; }
+      showOriginal(false);
       currentId = id;
       currentPrev = prev;
       S = p.s;
@@ -4007,6 +4189,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     thumbBase.key = null;
     grainTile = null;
     tintCanvas = null; tintColor = '';
+    tint.sig = '';
   }
   function removePhoto(id) {
     var i = -1;
@@ -4020,17 +4203,17 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // Each photo is drawn with its own settings, straight from the original file.
   // Once more from the start if the graphics process ended on the way; what came out would be empty or half drawn.
   function exportSafely(p, task) {
-    var again = true;
+    var again = 0;
     return (function run() {
       markGraphics();
       return exportPhoto(p, task).then(function (r) {
         if (graphicsLost()) throw new Error('graphics process ended');
         return r;
       }).catch(function (e) {
-        if (!again || (e && e.name === 'AbortError') || !(graphicsLost() || /^WebGL (context lost|inference failed)/.test(e && e.message))) throw e;
-        again = false;
+        if (again === 2 || (e && e.name === 'AbortError') || !(graphicsLost() || (e && e.lost) || /^WebGL (context lost|inference failed)/.test(e && e.message))) throw e;
+        again++;
         console.warn('export again', e);
-        return pause(1500).then(function () { forgetDrawings(); return run(); });
+        return pause(again === 1 ? 1500 : 5000).then(function () { try { forgetDrawings(); } catch (x) { /* not back yet */ } return run(); });
       });
     })();
   }
@@ -4063,7 +4246,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           },fix.roi);
           fix=Object.assign({},fix,{_sr:plane,_srK:repairScale(fix,r.w,r.h)});
         }
-        if(dofOn(s))await depthOf(p,function(text){if(task && sheetOpen && text)exportNote(task,text);});
+        if(dofOn(s)){
+          await depthOf(p,function(text){if(task && sheetOpen && text)exportNote(task,text);});
+          if(s.dof.marks.length && !(p.hand && p.hand.sig===marksSig(s.dof.marks))){
+            var small=p.sample?sampleCanvas:await bitmapFromBlob(p.previewBlob);
+            try{makeHand(p,s.dof.marks,small);}finally{if(small!==sampleCanvas)closeBitmap(small);}
+          }
+        }
         if(cancelled())throw new DOMException('Stopped','AbortError');
         O=drawFrame(c,src,bg,s,long,valsFor(p),{space:space,fix:fix,dof:dofFor(p,s,''),scene:p.scene,index:photos.indexOf(p),mp:p.w*p.h/1e6,releaseSource:release});
       }catch(e){releaseCanvas(c);throw e;}
@@ -4238,7 +4427,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     // Switching 散景 on again tries a photo again that failed before.
     if(path==='dof.on'&&currentPhoto())dofFailed.delete(currentPhoto());
     if(path==='flt.adapt'){clearTimeout(thumbsSoon);thumbsSoon=setTimeout(refreshFilterThumbs,220);}
-    saveSoon(); refreshVisibility(); requestRender(); updateSizeHint();
+    saveSoon(); refreshVisibility(); updateSizeHint();
+    if (path === 'dof.marks' && painting() && !toolEye) { appKeep(); refreshUndo(); } else requestRender();
     if (path && /^(aliases|dof\.(on|f|text)$)/.test(path)) updateReadout();
     if (path && /^out\.(exif|gps|hdr|editedHDR|format)$/.test(path)) buildPhotoPanel();
     if (!$('#panel-layout').hidden) frameThumbsSoon();
@@ -4579,8 +4769,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (wbPick === kind) return;
     wbPick = kind;
     stageInner.classList.toggle('picking', !!kind);
-    $('#pickText').textContent = kind === 'skin' ? '點一下臉頰或手臂的皮膚' : '點一下照片上原本應該是白色或灰色的地方';
-    $('#pickBar').hidden = !kind;
+    refreshToolBar();
     $$('#panel-fix [data-pick]').forEach(function (b) {
       var on = b.getAttribute('data-pick') === kind;
       b.setAttribute('aria-pressed', String(on));
@@ -4680,15 +4869,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     ], WB_KEYS);
   }
   function initWbPick() {
-    stageInner.append(
-      el('div', { class: 'pickbar', id: 'pickBar', hidden: true, role: 'status' },
-        el('span', { id: 'pickText' }),
-        el('button', { type: 'button', class: 'linkbtn', onclick: function () { setWbPick(null); } }, '取消')),
-      el('span', { class: 'pickdot', id: 'pickDot', hidden: true, 'aria-hidden': 'true' }));
+    stageInner.append(el('span', { class: 'pickdot', id: 'pickDot', hidden: true, 'aria-hidden': 'true' }));
     var down = null;
     previewCanvas.addEventListener('pointerdown', function (e) { down = wbPick ? { x: e.clientX, y: e.clientY } : null; });
     previewCanvas.addEventListener('pointerup', function (e) {
-      if (!wbPick || !down) return;
+      if (!wbPick || !down || gesturing) return;
       var moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
       down = null;
       if (moved > 14) return;
@@ -4819,39 +5004,120 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
     }
   }
+  function painting() { return tool.indexOf('dof') === 0; }
   function renderMask() {
     var overlay=$('#zoneMask');
     if(!tool || tool==='inspect' || rawView || compareOrig || !currentPrev || !currentPhoto()) {overlay.hidden=true;return;}
-    var r=previewCanvas.getBoundingClientRect(),origin=stageInner.getBoundingClientRect();
-    var sd=dims(currentPrev),L=frameLayout(sd.w,sd.h,S),P=L.photo;
-    var W=r.width*P.w/L.W,H=r.height*P.h/L.H;
-    Object.assign(overlay.style,{left:(r.left-origin.left+r.width*P.x/L.W)+'px',top:(r.top-origin.top+r.height*P.y/L.H)+'px',width:W+'px',height:H+'px'});
-    if(tool.indexOf('dof')===0){
-      overlay.width=Math.max(1,Math.round(W*2));overlay.height=Math.max(1,Math.round(H*2));
-      var og=overlay.getContext('2d');
-      S.dof.marks.concat(stroke?[stroke]:[]).forEach(function(k){paintStroke(og,overlay.width,overlay.height,k,k.soft?'#ff9f43':'#4ce5cc');});
+    var at=overPhoto(overlay), k=Math.min(2*view.z,1600/Math.max(at.w,at.h)), W=Math.max(1,Math.round(at.w*k)), H=Math.max(1,Math.round(at.h*k));
+    if(painting()){
+      if(toolEye&&!stroke){overlay.hidden=true;return;}
+      var t=toolEye?null:sharpTint();
+      overlay.width=W;overlay.height=H;
+      var g=overlay.getContext('2d');
+      if(t){g.imageSmoothingQuality='high';g.drawImage(t,0,0,W,H);}
+      if(stroke){
+        // 塗成模糊 and 擦掉 take the colour away while the finger moves.
+        g.globalCompositeOperation=t&&(stroke.soft||stroke.back)?'destination-out':'source-over';
+        paintStroke(g,W,H,stroke,stroke.soft?'#ff9f43':stroke.back?'#fff8':'#4ce5cc');
+        g.globalCompositeOperation='source-over';
+      }
       overlay.hidden=false;return;
     }
-    var z=fixOf(currentPhoto()).zone;
-    var m=zoneCanvas(Math.max(1,Math.round(W*2)),Math.max(1,Math.round(H*2)),z,stroke);
+    var m=zoneCanvas(W,H,fixOf(currentPhoto()).zone,stroke);
     overlay.width=m.width;overlay.height=m.height;
     overlay.getContext('2d').drawImage(m,0,0);releaseCanvas(m);overlay.hidden=false;
   }
+  // While painting for 散景: what stays sharp as it is set now, in colour. The canvas is kept until something changes.
+  var tint={sig:'',canvas:null};
+  function sharpTint(){
+    var p=currentPhoto(), o=p&&dofFor(p,S,'');
+    if(!o)return null;
+    var sig=p.id+'|'+[o.focus,o.lo,o.hi,o.near].join()+'|'+(o.depth.hand?p.hand.sig:'');
+    if(tint.sig===sig&&tint.canvas)return tint.canvas;
+    try {
+      var G=guideOf(p,currentPrev), r=Bokeh.sharp(G.data,G.w,G.h,o.depth,{focus:o.focus,lo:o.lo,hi:o.hi,near:o.near,f:o.f,scale:o.scale,key:'tint'+p.id},[76,229,204]);
+      releaseCanvas(tint.canvas);
+      var c=makeCanvas(r.w,r.h);c.getContext('2d').putImageData(new ImageData(r.data,r.w,r.h),0,0);
+      tint={sig:sig,canvas:c};
+    } catch(e){console.warn('tint',e);if(e.lost&&++waited<6)setTimeout(renderMask,1000*waited);return null;}
+    return tint.canvas;
+  }
+  // The bar under the photo: what to do with the tool that is on, and the brush. It never covers the photo.
+  var BRUSHES=[.5,1,1.5,2,2.5,3,4,5,6,8,10,12,15,18,22,26,30,35], toolEye=false, snapEdges=true, scrolled=null;
+  var MODES={dof:[['dofSharp','清楚','key'],['dofSoft','模糊'],['dofBack','擦掉']],zone:[['paint','塗抹','key'],['erase','擦除']]};
+  function refreshToolBar(){
+    var kind=tool||(wbPick?'wb':''), dof=painting(), brushy=dof||tool==='paint'||tool==='erase', app=$('.app'), stage=$('.stage');
+    var was=!$('#toolBar').hidden;
+    if(kind&&!was)scrolled=window.scrollY;
+    $('#toolBar').hidden=!kind;
+    app.classList.toggle('tooling',!!kind);app.classList.toggle('painting',brushy);
+    $('#zoneText').textContent=({line:'點選水岸線，下方會套用效果',inspect:'點一下主體，查看原始尺寸',wb:wbPick==='skin'?'點一下臉頰或手臂的皮膚':'點一下照片上原本應該是白色或灰色的地方'})[kind]||'';
+    $('#zoneText').hidden=brushy;$('#toolModes').hidden=!brushy;$('#toolSize').hidden=!brushy;
+    $('#toolUndo').hidden=!brushy;$('#toolEye').hidden=!dof;$('#toolSnap').hidden=!dof;
+    if(brushy)$('#toolModes').replaceChildren.apply($('#toolModes'),MODES[dof?'dof':'zone'].map(function(m){
+      return el('button',{type:'button','data-zone':m[0],class:m[2]||'','aria-pressed':String(tool===m[0]),onclick:function(){setTool(m[0]);}},m[1]);
+    }));
+    $('#toolEye').setAttribute('aria-pressed',String(toolEye));$('#toolSnap').setAttribute('aria-pressed',String(snapEdges));
+    $('#zoneDone').textContent=kind==='inspect'||kind==='wb'?'取消':'完成';
+    refreshUndo();
+    if(!!kind===was)return;
+    // The photo comes to the top of the screen, and the page goes back to where it was afterwards.
+    if(kind){var top=stage.getBoundingClientRect().top-(parseFloat(getComputedStyle(stage).top)||0);if(top>1)window.scrollBy(0,top);}
+    else if(scrolled!==null){window.scrollTo(0,scrolled);scrolled=null;}
+  }
+  function refreshUndo(){
+    var z=currentPhoto()&&fixOf(currentPhoto()).zone;
+    $('#toolUndo').disabled=painting()?!S.dof.marks.length:!(z&&z.strokes.length);
+  }
   function setTool(kind){
-    stroke=null;
+    var was=tool;
+    stroke=null;hideFinger();
     if(kind)setWbPick(null);
     tool=kind;
+    if(!painting())toolEye=false;
     stageInner.classList.toggle('drawing',!!tool);
-    $('#zoneBar').hidden=!kind;
-    $('#zoneText').textContent=({line:'點選水岸線，下方會套用效果',paint:'塗抹要修復的區域',erase:'擦去不需修復的區域',inspect:'點一下主體，查看原始尺寸',dofSharp:'塗抹要保持清楚的地方',dofSoft:'塗抹要變模糊的地方'})[kind]||'';
-    $('#zoneDone').textContent=kind==='inspect'?'取消':'完成';
+    refreshToolBar();
     $$('[data-zone]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.zone===kind));});
+    // The stage changes its size with the brush, and while painting for 散景 the photo is shown without the blur.
+    if(was!==tool)requestRender();
     renderMask();
+  }
+  function dropStroke(){if(stroke){stroke=null;hideFinger();renderMask();}}
+  /* What a finger covers: the brush at its real size where it paints, and an enlarged view of that place in a corner. */
+  function brushPx(){
+    var sd=dims(currentPrev),L=frameLayout(sd.w,sd.h,S),r=previewCanvas.getBoundingClientRect();
+    return brush/200*Math.min(L.photo.w*r.width/L.W,L.photo.h*r.height/L.H);
+  }
+  function showRing(x,y){
+    var ring=$('#ring'),o=stageInner.getBoundingClientRect(),d=Math.max(3,2*brushPx());
+    Object.assign(ring.style,{left:x-o.left+'px',top:y-o.top+'px',width:d+'px',height:d+'px'});ring.hidden=false;
+  }
+  function hideFinger(){$('#ring').hidden=true;$('#loupe').hidden=true;}
+  function showLoupe(x,y){
+    var c=$('#loupe'),rad=brushPx(),size=128,o=stageInner.getBoundingClientRect();
+    if(rad>40){c.hidden=true;return;}
+    var mag=Math.min(9,Math.max(1.8,20/rad)),dpr=Math.min(3,window.devicePixelRatio||1),N=Math.round(size*dpr),half=size/mag/2,g;
+    c.classList.toggle('right',x-o.left<size+40&&y-o.top<size+40);
+    if(c.width!==N)c.width=c.height=N;
+    g=ctx2d(c,WORK_SPACE);g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle='#14171b';g.fillRect(0,0,N,N);
+    g.imageSmoothingQuality='high';
+    [[previewCanvas,1],[$('#zoneMask'),.37]].forEach(function(e){
+      var r=e[0].getBoundingClientRect(),k=e[0].width/r.width;
+      if(e[0].hidden||!r.width)return;
+      // Only the part that lies on the picture is copied; browsers differ in what they do with the rest.
+      var x0=Math.max(r.left,x-half),y0=Math.max(r.top,y-half),x1=Math.min(r.right,x+half),y1=Math.min(r.bottom,y+half),m=N/(2*half);
+      if(x1<=x0||y1<=y0)return;
+      g.globalAlpha=e[1];
+      g.drawImage(e[0],(x0-r.left)*k,(y0-r.top)*k,(x1-x0)*k,(y1-y0)*k,(x0-x+half)*m,(y0-y+half)*m,(x1-x0)*m,(y1-y0)*m);
+    });
+    g.globalAlpha=1;g.lineWidth=3*dpr;g.strokeStyle='#000a';g.beginPath();g.arc(N/2,N/2,Math.max(2,rad*mag)*dpr,0,7);g.stroke();
+    g.lineWidth=1.5*dpr;g.strokeStyle='#fff';g.stroke();
+    c.hidden=false;
   }
   function editZone(z) {
     var p=currentPhoto(), f=Object.assign({},FIX_DEF,p.fix||{});
     f.zone=z;setFix(p,f);fixChanged();renderMask();
-    var undo=$('#zoneUndo');if(undo)undo.disabled=!z||!z.strokes.length;
+    refreshUndo();
     var label=$('#zoneSummary');if(label)label.textContent=zoneSummary(z);
   }
   function zoneSummary(z) {
@@ -4861,7 +5127,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function initStudio(){
     var finger=-1;
-    $('#zoneDone').onclick=function(){setTool('');};
+    $('#zoneDone').onclick=function(){if(wbPick)setWbPick(null);setTool('');};
     $('#inspectClose').onclick=closeInspect;
     $('#detailMix').oninput=function(){$('#detailAfter').style.clipPath='inset(0 0 0 '+this.value+'%)';$('#detailLine').style.left=this.value+'%';};
     var stack=$('#detailStack'),mix=$('#detailMix');
@@ -4872,46 +5138,79 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     stack.addEventListener('pointerdown',function(e){try{stack.setPointerCapture(e.pointerId);}catch(ignore){}slide(e);});
     stack.addEventListener('pointermove',function(e){if(stack.hasPointerCapture(e.pointerId))slide(e);});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('#inspect').hidden)closeInspect();else setTool('');}});
+    function add(e){
+      var a=stroke.points,w=previewCanvas.getBoundingClientRect().width||1,list=e.getCoalescedEvents?e.getCoalescedEvents():[];
+      (list.length?list:[e]).forEach(function(q){
+        var pt=previewPoint(q.clientX,q.clientY);
+        if(pt&&Math.abs(pt.nx-a[a.length-2])+Math.abs(pt.ny-a[a.length-1])>1.2/w)a.push(pt.nx,pt.ny);
+      });
+    }
+    var last=null;
+    function follow(){
+      if(!overlayTick)overlayTick=requestAnimationFrame(function(){
+        overlayTick=0;
+        if(!stroke||!last)return;
+        renderMask();showRing(last.x,last.y);
+        if(last.touch)showLoupe(last.x,last.y);
+      });
+    }
     previewCanvas.addEventListener('pointerdown',function(e){
-      if(!tool || !e.isPrimary)return;
+      if(!tool || !e.isPrimary || e.button>0)return;
       var pt=previewPoint(e.clientX,e.clientY);if(!pt){toast('請在照片內選取');return;}
       e.preventDefault();finger=e.pointerId;
       try {previewCanvas.setPointerCapture(finger);}catch(ignore){}
-      if(tool==='inspect'){inspectAt(pt);return;}
-      if(tool==='line'){editZone({line:pt.ny,strokes:[]});return;}
-      if(tool==='paint'||tool==='erase'){
-        stroke={erase:tool==='erase',size:brush,points:[pt.nx,pt.ny]};renderMask();
-      }
-      if(tool==='dofSharp'||tool==='dofSoft'){stroke={soft:tool==='dofSoft',size:brush,points:[pt.nx,pt.ny]};renderMask();}
+      if(tool==='inspect'||tool==='line'){finger=-1;return;}
+      stroke={size:brush,points:[pt.nx,pt.ny]};
+      if(tool==='erase')stroke.erase=true;
+      if(tool==='dofSoft')stroke.soft=true;
+      if(tool==='dofBack')stroke.back=true;
+      if(painting()&&snapEdges)stroke.snap=true;
+      last={x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};follow();
     });
     previewCanvas.addEventListener('pointermove',function(e){
-      if(!stroke || e.pointerId!==finger)return;
-      var pt=previewPoint(e.clientX,e.clientY);if(!pt)return;
-      var a=stroke.points;if(Math.abs(pt.nx-a[a.length-2])+Math.abs(pt.ny-a[a.length-1])<.002)return;
-      a.push(pt.nx,pt.ny);
-      if(!overlayTick)overlayTick=requestAnimationFrame(function(){overlayTick=0;renderMask();});
+      if(stroke && e.pointerId===finger){last={x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};add(e);follow();}
+      else if(e.pointerType==='mouse'&&!$('#toolSize').hidden&&!e.buttons)showRing(e.clientX,e.clientY);
     });
+    previewCanvas.addEventListener('pointerleave',function(){if(!stroke)hideFinger();});
     previewCanvas.addEventListener('pointerup',function(e){
+      if(gesturing)return;
+      // These two act when the finger is lifted, so that a second finger can still make it a zoom.
+      if(tool==='inspect'||tool==='line'){
+        var pt=e.isPrimary&&previewPoint(e.clientX,e.clientY);
+        if(pt&&tool==='inspect')inspectAt(pt);else if(pt)editZone({line:pt.ny,strokes:[]});
+        return;
+      }
       if(!stroke || e.pointerId!==finger)return;
-      if('soft' in stroke){
-        stroke.points=stroke.points.map(function(v){return Math.round(v*1e4)/1e4;});
+      add(e);hideFinger();
+      stroke.points=stroke.points.map(function(v){return Math.round(v*1e4)/1e4;});
+      if(painting()){
         S.dof.marks=S.dof.marks.concat([stroke]);stroke=null;changed('dof.marks');renderMask();return;
       }
+      stroke.erase=!!stroke.erase;
       var z=fixOf(currentPhoto()).zone || {line:stroke.erase?0:1,strokes:[]};
       var marks=z.strokes.concat([stroke]);stroke=null;
       editZone({line:z.line,strokes:marks});
     });
-    previewCanvas.addEventListener('pointercancel',function(){stroke=null;renderMask();});
-    var orig=$('#viewRaw');
-    function raw(on){
-      if(on===rawView)return;rawView=on;
-      $('#rawBadge').hidden=!on;renderMask();requestRender();
-    }
-    orig.onpointerdown=function(e){e.preventDefault();try{orig.setPointerCapture(e.pointerId);}catch(ignore){}raw(true);};
-    ['pointerup','lostpointercapture','pointercancel','blur'].forEach(function(k){orig.addEventListener(k,function(){raw(false);});});
-    orig.onkeydown=function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();raw(true);}};
-    orig.onkeyup=function(){raw(false);};orig.oncontextmenu=function(e){e.preventDefault();};
-    window.addEventListener('blur',function(){raw(false);setCompare(false);});
+    previewCanvas.addEventListener('pointercancel',dropStroke);
+    // The brush, and what else is in the bar.
+    var width=$('#toolBrush'),value=$('#toolBrushVal'),ringTimer=0;
+    width.max=BRUSHES.length-1;
+    width.value=BRUSHES.reduce(function(b,v,i){return Math.abs(v-brush)<Math.abs(BRUSHES[b]-brush)?i:b;},0);
+    function brushText(){value.textContent=brush+'%';width.setAttribute('aria-valuetext',brush+'%');}
+    brushText();
+    width.oninput=function(){
+      brush=BRUSHES[+width.value];brushText();
+      var r=stageInner.getBoundingClientRect();showRing(r.left+r.width/2,r.top+r.height/2);
+      clearTimeout(ringTimer);ringTimer=setTimeout(function(){if(!stroke)hideFinger();},900);
+    };
+    $('#toolSnap').onclick=function(){snapEdges=!snapEdges;refreshToolBar();};
+    $('#toolEye').onclick=function(){toolEye=!toolEye;refreshToolBar();requestRender();renderMask();};
+    $('#toolUndo').onclick=function(){
+      if(painting()){S.dof.marks=S.dof.marks.slice(0,-1);changed('dof.marks');renderMask();}
+      else {var z=fixOf(currentPhoto()).zone;if(z&&z.strokes.length)editZone({line:z.line,strokes:z.strokes.slice(0,-1)});}
+      refreshUndo();
+    };
+    window.addEventListener('blur',function(){setCompare(false);});
   }
   function localCard(){
     var f=fixOf(currentPhoto()),z=f.zone;
@@ -4938,17 +5237,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       });
       if(id!=='玻璃')setTool('line');
     }
-    var width=el('input',{type:'range',min:2,max:35,value:brush,'aria-label':'筆刷大小'});
-    var value=el('output',{class:'val',text:brush+'%'});
-    width.oninput=function(){brush=+width.value;value.textContent=brush+'%';};
     return fixCard('局部反光與倒影',[
       el('div',{class:'studio-group'},['水面','玻璃','鏡面','倒影'].map(function(name){return b(name,function(){preset(name);},{'data-effect':name});})),
       el('p',{class:'hint',text:'水面保留波紋，玻璃減輕白霧，鏡面柔化水波；倒影會把水岸線上方的景物鏡射到下方，做出湖面倒影。青色顯示作用範圍，完成後會隱藏。'}),
       el('div',{class:'btnrow'},el('b',{id:'zoneSummary',text:zoneSummary(z)}),b('全圖',function(){editZone(null);setTool('');}),b('清空範圍',function(){editZone({line:1,strokes:[]});setTool('paint');})),
-      el('div',{class:'studio-group'},mode('水岸線','line'),mode('塗抹','paint'),mode('擦除','erase'),b('退一筆',function(){
-        var z=fixOf(currentPhoto()).zone;if(z&&z.strokes.length)editZone({line:z.line,strokes:z.strokes.slice(0,-1)});
-      },{id:'zoneUndo',disabled:!z||!z.strokes.length})),
-      el('div',{class:'row'},el('span',{class:'lbl',text:'筆刷大小'}),width,value),
+      el('div',{class:'studio-group'},mode('水岸線','line'),mode('塗抹','paint'),mode('擦除','erase')),
       fixRow('specular','反光抑制',0,100,String),fixRow('ripples','倒影細節',0,100,String),
       fixRow('glass','玻璃去霧',0,100,String),fixRow('mirror','水面平滑',0,100,String),
       fixRow('refl','倒影強度',0,100,String),fixRow('reflRip','倒影水波',0,100,String),
@@ -4997,7 +5290,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function dofNote(text) { var n = $('#dofStatus'); n.textContent = text || ''; n.hidden = !text; }
   // The depth of a photo: { w, h, data } from 0 (farthest) to 1 (nearest), some more: { auto: [x, y] in focus unless
-  // another spot is chosen, scale: less than 1 for a scene with hardly any depth }. Worked out once, one photo at a time.
+  // another spot is chosen, near: the nearest thing around the middle, front: what is nearer than this belongs to it,
+  // low: how far away most of the background is, scale: less than 1 for a scene with hardly any depth }.
+  // Worked out once, one photo at a time.
   var depthQueue = Promise.resolve();
   function depthOf(p, note) {
     if (p.depth) return Promise.resolve(p.depth);
@@ -5023,6 +5318,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var lo = few[Math.floor(few.length * 0.01)], hi = few[Math.floor(few.length * 0.99)], span = Math.max(hi - lo, 1e-4), data = new Float32Array(n);
       for (i = 0; i < n; i++) data[i] = Math.max(-0.05, Math.min(1.1, (out.data[i] - lo) / span));
       var D = { w: out.w, h: out.h, data: data, scale: Math.min(1, span / Math.max(hi, 1e-4) / 0.35) };
+      few = few.map(function (v) { return (v - lo) / span; });
+      D.low = few[Math.floor(few.length * 0.15)];
       D.auto = await focusGuess(p, src, D);
       return D;
     } finally {
@@ -5030,24 +5327,79 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if (src && src !== sampleCanvas) closeBitmap(src);
     }
   }
-  // Where the photo is meant to be sharp: a face, else where the camera focused if that was not simply the middle,
-  // else what is nearest around the middle.
+  // Where the photo is meant to be sharp: a face, or else what is nearest around the middle. Where the camera focused
+  // counts only if that is no farther away: it often falls on the background between the parts of something in front,
+  // and then exactly the wrong half would be blurred.
   async function focusGuess(p, src, D) {
+    var near = sidePoint(D, 1), f = focusDepth(D, near[0], near[1]), front = subjectRange(D, f, near)[0] - 0.03, exif = p.focusAt;
+    D.near = near; D.front = front;
     try {
       loadFaceCascade();
       if (faceLoad) await faceLoad;
       var d0 = dims(src), k = Math.min(1, 640 / Math.max(d0.w, d0.h)), w = Math.max(1, Math.round(d0.w * k)), h = Math.max(1, Math.round(d0.h * k));
       var c = scaledCopy(src, w, h, 'srgb'), faces = facesIn(c.getContext('2d').getImageData(0, 0, w, h).data, w, h);
       releaseCanvas(c);
-      if (faces && faces.length) { faces.sort(function (a, b) { return b[2] - a[2]; }); if (faces[0][2] > 0.06) return [faces[0][0], faces[0][1]]; }
+      if (faces && faces.length) {
+        faces.sort(function (a, b) { return b[2] - a[2]; });
+        // A small one far behind the subject is a passer-by, or no face at all.
+        if (faces[0][2] > 0.12 || (faces[0][2] > 0.06 && focusDepth(D, faces[0][0], faces[0][1]) > front)) return [faces[0][0], faces[0][1]];
+      }
     } catch (e) { console.warn('focus', e); }
-    if (p.focusAt) return p.focusAt;
-    var best = -1, at = [0.5, 0.5], step = Math.max(2, Math.round(D.w / 60));
+    if (exif && focusDepth(D, exif[0], exif[1]) > front) return exif;
+    // Only something at the edge is near: a railing, the ground at one's feet. Then the middle is what it is about.
+    var u = near[0] - 0.5, v = near[1] - 0.5;
+    if (u * u + v * v > 0.12) return exif || [0.5, 0.5];
+    return near;
+  }
+  // The value a quarter of the way up among the depths around a spot, so something thin in front does not count.
+  function lowerDepth(D, cx, cy, r, part) {
+    var v = [], x0 = Math.max(0, cx - r), x1 = Math.min(D.w - 1, cx + r), y1 = Math.min(D.h - 1, cy + r);
+    for (var j = Math.max(0, cy - r); j <= y1; j++) for (var i = x0; i <= x1; i++) v.push(D.data[j * D.w + i]);
+    v.sort(function (a, b) { return a - b; });
+    return v[Math.floor((v.length - 1) * part)];
+  }
+  // What is nearest around the middle (side 1), or what is farthest (side -1): [x, y] in 0..1.
+  function sidePoint(D, side) {
+    var best = -1, at = [0.5, 0.5], step = Math.max(2, Math.round(D.w / 60)), r = Math.max(2, Math.round(D.w * 0.012));
     for (var y = step; y < D.h - step; y += step) for (var x = step; x < D.w - step; x += step) {
-      var u = x / D.w - 0.5, v = y / D.h - 0.5, s = D.data[y * D.w + x] * Math.exp(-(u * u + v * v) / 0.1);
+      var u = x / D.w - 0.5, v = y / D.h - 0.5, z = lowerDepth(D, x, y, r, side > 0 ? 0.25 : 0.75);
+      var s = (side > 0 ? z : 1.05 - z) * Math.exp(-(u * u + v * v) / (side > 0 ? 0.1 : 0.25));
       if (s > best) { best = s; at = [x / D.w, y / D.h]; }
     }
     return at;
+  }
+  // From where to where the depths belong to what is in focus. Things that are apart in depth are heaps in the histogram
+  // of the depths; the heap with the focus in it ends at the dips on both sides. On ground that runs on into the distance
+  // there is no dip; then it is a piece around the focus.
+  function subjectRange(D, f, at) {
+    var B = 60, H = new Float64Array(B), S = new Float64Array(B), x, y, i, k, sum = 0;
+    for (y = 0; y < D.h; y += 2) for (x = 0; x < D.w; x += 2) {
+      var u = x / D.w, v = y / D.h, a = (u - at[0]) * (u - at[0]) + (v - at[1]) * (v - at[1]), b = (u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5);
+      H[Math.min(B - 1, Math.max(0, Math.floor(D.data[y * D.w + x] * B)))] += 0.12 + Math.exp(-a / 0.12) + 0.5 * Math.exp(-b / 0.2);
+    }
+    for (i = 0; i < B; i++) { var n = 0; for (k = -4; k <= 4; k++) { var w = Math.exp(-k * k / 3.92); S[i] += w * H[Math.min(B - 1, Math.max(0, i + k))]; n += w; } S[i] /= n; sum += S[i]; }
+    for (i = 0; i < B; i++) S[i] /= sum;
+    var from = Math.min(B - 1, Math.max(0, Math.floor(f * B)));
+    function end(step) {
+      var top = 0, low = 9, at = -1, i;
+      for (i = Math.max(0, from - 4); i <= Math.min(B - 1, from + 4); i++) top = Math.max(top, S[i]);
+      function foot() {
+        var j = from;
+        while (j !== at && !(S[j] <= low + 0.12 * (top - low) && Math.abs(j - from) >= 2)) j += step;
+        return j;
+      }
+      for (i = from; i >= 0 && i < B; i += step) {
+        if (at < 0) top = Math.max(top, S[i]);
+        if (S[i] < 0.42 * top && S[i] < low) { low = S[i]; at = i; }
+        if (at >= 0 && S[i] > Math.max(1.7 * low, low + 0.0025)) return foot();
+      }
+      return at >= 0 && low < 0.06 * top ? foot() : -1;
+    }
+    var a0 = end(-1), a1 = end(1), lo = a0 < 0 ? (f < 0.3 ? -0.2 : f - 0.1) : (a0 + 0.5) / B, hi = a1 < 0 ? (f > 0.5 ? 1.2 : f + 0.14) : (a1 + 0.5) / B;
+    // Nearly everything would be sharp: keep to a piece around the focus after all.
+    var all = 0; for (i = 0; i < B; i++) if ((i + 0.5) / B >= lo && (i + 0.5) / B <= hi) all += S[i];
+    if (all > 0.85) { lo = Math.max(lo, f - 0.15); hi = Math.min(hi, f + 0.15); }
+    return [Math.min(lo, f - 0.03), Math.max(hi, f + 0.03)];
   }
   // EXIF gives the spot in the file's own pixels, before the photo is turned upright.
   function focusFromExif(t, meta) {
@@ -5062,24 +5414,198 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     for (var j = Math.max(0, cy - r); j <= Math.min(D.h - 1, cy + r); j++) for (var i = Math.max(0, cx - r); i <= Math.min(D.w - 1, cx + r); i++) v.push(D.data[j * D.w + i]);
     return medianOf(v);
   }
-  // What was painted by hand: 清楚 moves a place into the focus, 模糊 sends it to the back.
-  function paintedDepth(p, marks, focus) {
-    var D = p.depth;
-    if (!marks.length) return D;
-    var sig = focus.toFixed(4) + JSON.stringify(marks);
-    if (p.depthPaint && p.depthPaint.sig === sig) return p.depthPaint;
-    var data = new Float32Array(D.data), few = [], i;
-    for (i = 0; i < data.length; i += 11) few.push(data[i]);
-    few.sort(function (a, b) { return a - b; });
-    var far = Math.min(few[Math.floor(few.length * 0.15)], focus - 0.45);
+  // Everything the blur needs for this photo as it is set, null while its depth is not known.
+  function dofFor(p, s, name) {
+    if (!dofOn(s) || !p.depth) return null;
+    var f = s.dof, D = p.depth, back = !(f.x >= 0) && +f.side === 1, at = f.x >= 0 ? [f.x, f.y] : back ? D.far || (D.far = sidePoint(D, -1)) : D.auto;
+    var key = back + '|' + at.join();
+    if (!D.range || D.range.key !== key) {
+      var focus = focusDepth(D, at[0], at[1]);
+      D.range = { key: key, f: focus, ends: back ? [-0.2, Math.max(focus + 0.05, D.front - 0.03)] : subjectRange(D, focus, at) };
+    }
+    // 清楚範圍: at 10 all of the subject, less and less of it below that, and more than it above.
+    var r = D.range, k = Math.min(1, f.zone / 10), more = Math.max(0, f.zone - 10) / 200, hand = handOf(p, f.marks);
+    var o = { depth: D, focus: r.f, lo: r.f - (r.f - r.ends[0]) * k - more, hi: r.f + (r.ends[1] - r.f) * k + more, f: f.f, light: f.light / 100, blades: +f.blades, near: !!f.near, scale: D.scale };
+    if (hand) o.depth = { w: D.w, h: D.h, data: D.data, hand: { w: hand.w, h: hand.h, data: hand.data, far: Math.min(D.low, r.f - 0.7) } };
+    o.sig = [r.f.toFixed(4), o.lo.toFixed(4), o.hi.toFixed(4), o.f, o.light, o.blades, o.near, hand ? hand.sig : ''].join();
+    o.name = name || '';
+    return o;
+  }
+
+  /* ---------- 手動修正: what is painted by hand ---------- */
+  // A stroke is { size, points } and soft for 塗成模糊, back for 擦掉, snap when it keeps to the edges of what is under it.
+  // They are worked out on a copy of the photo of this size.
+  var HAND_LONG = 1000, handGuide = null, strokeMasks = new Map();
+  function guideOf(p, src) {
+    if (handGuide && handGuide.id === p.id) return handGuide;
+    var d = dims(src), k = Math.min(1, HAND_LONG / Math.max(d.w, d.h)), w = Math.max(1, Math.round(d.w * k)), h = Math.max(1, Math.round(d.h * k));
+    var c = scaledCopy(src, w, h, 'srgb'), px = c.getContext('2d').getImageData(0, 0, w, h).data;
+    releaseCanvas(c);
+    var n = w * h, grey = new Float32Array(n), bin = new Uint16Array(n), x, y, q, i;
+    for (i = 0; i < n; i++) grey[i] = (0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2]) / 255;
+    // The colour of each pixel and its neighbours, in 12 steps for each channel.
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var l = x ? -4 : 0, r = x < w - 1 ? 4 : 0, u = y ? -4 * w : 0, o = y < h - 1 ? 4 * w : 0, b = 0;
+      i = y * w + x; q = 4 * i;
+      for (var j = 0; j < 3; j++, q++) b = b * 12 + Math.min(11, Math.floor((4 * px[q] + 2 * (px[q + l] + px[q + r] + px[q + u] + px[q + o]) + px[q + l + u] + px[q + r + u] + px[q + l + o] + px[q + r + o]) / 16 * 12 / 255));
+      bin[i] = b;
+    }
+    return handGuide = { id: p.id, w: w, h: h, data: px, grey: grey, bin: bin };
+  }
+  function marksSig(marks) { return JSON.stringify(marks); }
+  // Red: painted sharp, green: painted soft. Kept with the photo until something else is painted.
+  function handOf(p, marks) {
+    if (!marks.length) return null;
+    var sig = marksSig(marks);
+    if (p.hand && p.hand.sig === sig) return p.hand;
+    return p === currentPhoto() && currentPrev ? makeHand(p, marks, currentPrev) : null;
+  }
+  function makeHand(p, marks, src) {
+    var G = guideOf(p, src), n = G.w * G.h, data = new Uint8Array(n * 4);
     marks.forEach(function (m) {
-      var cv = makeCanvas(D.w, D.h), g = cv.getContext('2d', { willReadFrequently: true });
-      paintStroke(g, D.w, D.h, m, '#fff');
-      var a = g.getImageData(0, 0, D.w, D.h).data;
-      for (i = 0; i < data.length; i++) if (a[4 * i + 3] > 127) data[i] = m.soft ? Math.min(data[i], far) : focus;
-      releaseCanvas(cv);
+      var k = strokeMask(p, G, m), to = m.back ? -1 : m.soft ? 1 : 0;
+      for (var y = 0, i = 0; y < k.h; y++) for (var x = 0, q = ((k.y + y) * G.w + k.x) * 4; x < k.w; x++, i++, q += 4) {
+        var a = k.a[i];
+        if (!a) continue;
+        for (var c = 0; c < 2; c++) data[q + c] = c === to ? Math.max(data[q + c], a) : Math.min(data[q + c], 255 - a);
+      }
     });
-    return p.depthPaint = { sig: sig, w: D.w, h: D.h, data: data, scale: D.scale };
+    return p.hand = { sig: marksSig(marks), w: G.w, h: G.h, data: data };
+  }
+  function strokeMask(p, G, m) {
+    var key = p.id + marksSig(m), k = strokeMasks.get(key);
+    if (k) return k;
+    var P = [], r = Math.max(0.7, m.size * Math.min(G.w, G.h) / 200), i;
+    for (i = 0; i < m.points.length; i += 2) P.push([m.points[i] * G.w, m.points[i + 1] * G.h]);
+    var x0 = G.w, y0 = G.h, x1 = 0, y1 = 0;
+    P.forEach(function (q) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+    x0 = Math.max(0, Math.floor(x0 - r - 2)); y0 = Math.max(0, Math.floor(y0 - r - 2)); x1 = Math.min(G.w, Math.ceil(x1 + r + 3)); y1 = Math.min(G.h, Math.ceil(y1 + r + 3));
+    k = { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+    k.a = new Uint8Array(k.w * k.h);
+    if (m.snap && r > 6) pieces(P, r).forEach(function (part) { snapPiece(G, part, r, k); });
+    else {
+      var cv = makeCanvas(k.w, k.h), g = cv.getContext('2d', { willReadFrequently: true });
+      g.translate(-x0, -y0); paintStroke(g, G.w, G.h, m, '#fff');
+      var d = g.getImageData(0, 0, k.w, k.h).data;
+      for (i = 0; i < k.a.length; i++) k.a[i] = d[4 * i + 3];
+      releaseCanvas(cv);
+    }
+    if (strokeMasks.size > 150) strokeMasks.clear();
+    strokeMasks.set(key, k);
+    return k;
+  }
+  // A long stroke passes different things, so it is looked at in pieces that overlap.
+  function pieces(P, r) {
+    var out = [], cur = [P[0]], long = 0, i, j;
+    for (i = 1; i < P.length; i++) {
+      var a = P[i - 1], b = P[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / (r * 0.4)));
+      for (j = 1; j <= n; j++) {
+        cur.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); long += d / n;
+        if (long > 4 * r) { out.push(cur); cur = cur.slice(-Math.max(2, Math.floor(cur.length * 0.35))); long = 1.4 * r; }
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+  // Which part of a piece of the stroke is meant: colours that are common just outside of it and rare in its middle are
+  // left out, as far as the two differ at all. What is left is smoothed along the edges of the photo (guided filter).
+  function snapPiece(G, P, r, k) {
+    var far = r * 1.9 + 3, x0 = G.w, y0 = G.h, x1 = 0, y1 = 0, i, x, y, c;
+    P.forEach(function (q) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+    x0 = Math.max(0, Math.floor(x0 - far)); y0 = Math.max(0, Math.floor(y0 - far)); x1 = Math.min(G.w, Math.ceil(x1 + far) + 1); y1 = Math.min(G.h, Math.ceil(y1 + far) + 1);
+    var w = x1 - x0, h = y1 - y0, n = w * h, D = pathDistance(P, x0, y0, w, h), N = 1728, core = new Float32Array(N), ring = new Float32Array(N), nc = 0, nr = 0;
+    if (w < 3 || h < 3) return;
+    function at(i) { return (y0 + Math.floor(i / w)) * G.w + x0 + i % w; }
+    for (i = 0; i < n; i++) {
+      if (D[i] <= Math.max(1, 0.45 * r)) { core[G.bin[at(i)]]++; nc++; }
+      else if (D[i] > r * 1.05 + 1 && D[i] <= r * 1.9 + 2) { ring[G.bin[at(i)]]++; nr++; }
+    }
+    [core, ring].forEach(function (H, t) {
+      [1, 12, 144].forEach(function (s) {
+        var o = H.slice();
+        for (i = 0; i < N; i++) { c = Math.floor(i / s) % 12; H[i] = 0.5 * o[i] + 0.25 * ((c ? o[i - s] : 0) + (c < 11 ? o[i + s] : 0)); }
+      });
+      var sum = Math.max(1, t ? nr : nc);
+      for (i = 0; i < N; i++) H[i] /= sum;
+    });
+    var differ = 0, e = 0.3 / Math.max(20, nc) + 1e-4;
+    for (i = 0; i < N; i++) differ += Math.abs(core[i] - ring[i]) / 2;
+    var trust = smooth(0.12, 0.32, differ) * smooth(6, 14, r) * (nr > 20 ? 1 : 0), a = new Float32Array(n);
+    for (i = 0; i < n; i++) {
+      if (D[i] > r + 8) continue;
+      var b = G.bin[at(i)], q = Math.min(0.98, Math.max(0.02, (core[b] + e) / (core[b] + ring[b] + 2 * e)));
+      a[i] = 1 / (1 + Math.exp(-(trust * (2.4 * Math.log(q / (1 - q)) + 0.95 - 0.45 * Math.min(1, D[i] / r)) + (1 - trust) * 3)));
+    }
+    if (trust > 0) {
+      var s = Math.round(Math.min(4, 1 + r * 0.12)), I = new Float32Array(n), II = new Float32Array(n), Ia = new Float32Array(n);
+      for (i = 0; i < n; i++) { I[i] = G.grey[at(i)]; II[i] = I[i] * I[i]; Ia[i] = I[i] * a[i]; }
+      var mI = boxMean(I, w, h, s), mA = boxMean(a, w, h, s), mII = boxMean(II, w, h, s), mIa = boxMean(Ia, w, h, s), A = new Float32Array(n), B = new Float32Array(n);
+      for (i = 0; i < n; i++) { A[i] = (mIa[i] - mI[i] * mA[i]) / (mII[i] - mI[i] * mI[i] + 0.0012); B[i] = mA[i] - A[i] * mI[i]; }
+      A = boxMean(A, w, h, s); B = boxMean(B, w, h, s);
+      for (i = 0; i < n; i++) a[i] = Math.min(1, Math.max(0, (A[i] * I[i] + B[i] - 0.34) / 0.22));
+      fillGaps(a, D, w, h, r);
+    }
+    for (y = 0, i = 0; y < h; y++) for (x = 0; x < w; x++, i++) {
+      var v = Math.round(255 * a[i] * Math.min(1, Math.max(0, r + 0.5 - D[i]))), X = x + x0 - k.x, Y = y + y0 - k.y;
+      if (v && X >= 0 && Y >= 0 && X < k.w && Y < k.h && v > k.a[Y * k.w + X]) k.a[Y * k.w + X] = v;
+    }
+  }
+  // Holes inside the stroke, and nicks too small to be meant, are filled again.
+  function fillGaps(a, D, w, h, r) {
+    var n = w * h, seen = new Uint8Array(n), least = 0.12 * r * r, i, j, stack = [], part = [];
+    for (i = 0; i < n; i++) {
+      if (seen[i] || a[i] > 0.5 || D[i] > r) continue;
+      var open = false; stack.length = part.length = 0; stack.push(i); seen[i] = 1;
+      while (stack.length) {
+        j = stack.pop(); part.push(j);
+        var x = j % w, next = [x ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w];
+        for (var t = 0; t < 4; t++) {
+          var o = next[t];
+          if (o < 0 || o >= n || seen[o] || a[o] > 0.5) continue;
+          if (D[o] > r) { open = true; continue; }
+          seen[o] = 1; stack.push(o);
+        }
+      }
+      if (!open || part.length < least) for (j = 0; j < part.length; j++) a[part[j]] = 1;
+    }
+  }
+  // How far every pixel of a box is from a line of points that lie close together.
+  function pathDistance(P, x0, y0, w, h) {
+    var n = w * h, sx = new Float32Array(n).fill(1e9), sy = new Float32Array(n).fill(1e9), D = new Float32Array(n).fill(1e18), i, x, y;
+    function offer(i, x, y, px, py) { var d = (px - x - 0.5) * (px - x - 0.5) + (py - y - 0.5) * (py - y - 0.5); if (d < D[i]) { D[i] = d; sx[i] = px; sy[i] = py; } }
+    for (i = 0; i < P.length; i++) {
+      var a = P[Math.max(0, i - 1)], b = P[i], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2));
+      for (var j = 1; j <= m; j++) {
+        var px = a[0] + (b[0] - a[0]) * j / m - x0, py = a[1] + (b[1] - a[1]) * j / m - y0;
+        x = Math.min(w - 1, Math.max(0, Math.floor(px))); y = Math.min(h - 1, Math.max(0, Math.floor(py)));
+        offer(y * w + x, x, y, px, py);
+      }
+    }
+    function from(i, x, y, dx, dy) { var u = x + dx, v = y + dy; if (u >= 0 && v >= 0 && u < w && v < h) { var o = v * w + u; if (D[o] < 1e17) offer(i, x, y, sx[o], sy[o]); } }
+    for (var turn = 0; turn < 2; turn++) {
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) { i = y * w + x; from(i, x, y, -1, 0); from(i, x, y, 0, -1); from(i, x, y, -1, -1); from(i, x, y, 1, -1); }
+        for (x = w - 2; x >= 0; x--) from(y * w + x, x, y, 1, 0);
+      }
+      for (y = h - 1; y >= 0; y--) {
+        for (x = w - 1; x >= 0; x--) { i = y * w + x; from(i, x, y, 1, 0); from(i, x, y, 0, 1); from(i, x, y, 1, 1); from(i, x, y, -1, 1); }
+        for (x = 1; x < w; x++) from(y * w + x, x, y, -1, 0);
+      }
+    }
+    for (i = 0; i < n; i++) D[i] = Math.sqrt(D[i]);
+    return D;
+  }
+  function boxMean(a, w, h, r) {
+    var t = new Float32Array(w * h), o = new Float32Array(w * h), x, y, s, i, m = 2 * r + 1;
+    for (y = 0; y < h; y++) {
+      for (s = 0, i = -r; i <= r; i++) s += a[y * w + Math.min(w - 1, Math.max(0, i))];
+      for (x = 0; x < w; x++) { t[y * w + x] = s / m; s += a[y * w + Math.min(w - 1, x + r + 1)] - a[y * w + Math.max(0, x - r)]; }
+    }
+    for (x = 0; x < w; x++) {
+      for (s = 0, i = -r; i <= r; i++) s += t[Math.min(h - 1, Math.max(0, i)) * w + x];
+      for (y = 0; y < h; y++) { o[y * w + x] = s / m; s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; }
+    }
+    return o;
   }
   function paintStroke(g, w, h, m, color) {
     var pts = m.points, r = Math.max(0.5, m.size * Math.min(w, h) / 200);
@@ -5090,20 +5616,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i] * w, pts[i + 1] * h);
     g.stroke();
   }
-  // Everything the blur needs for this photo as it is set, null while its depth is not known.
-  function dofFor(p, s, name) {
-    if (!dofOn(s) || !p.depth) return null;
-    var f = s.dof, at = f.x >= 0 ? [f.x, f.y] : p.depth.auto, focus = focusDepth(p.depth, at[0], at[1]), D = paintedDepth(p, f.marks, focus);
-    var o = { depth: D, focus: focus, f: f.f, zone: f.zone / 200, light: f.light / 100, blades: +f.blades, near: !!f.near, scale: D.scale };
-    o.sig = [focus.toFixed(4), o.f, o.zone, o.light, o.blades, o.near, D.sig || ''].join();
-    o.name = name || '';
-    return o;
-  }
+
   // The preview shows the photo as it is until its depth is there. Something that failed is not tried again by itself.
   var dofFailed = new WeakSet();
   function previewDof(p, s) {
-    if (!dofOn(s) || rawView) return null;
-    if (p.depth) return dofFor(p, s, 'p' + p.id);
+    if (!dofOn(s)) return null;
+    // While painting the photo stays as it is, so that its edges can be seen.
+    if (p.depth) return painting() && !toolEye ? null : dofFor(p, s, 'p' + p.id);
     if (!p.depthJob && !dofFailed.has(p) && !exporting) {
       depthOf(p).then(function () { if (p === currentPhoto()) requestRender(); }, function (e) {
         if (e && e.name === 'AbortError') return;
@@ -5115,7 +5634,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   // Blurs the pixels in place. key: what else these pixels depend on, so the edges found for them can be used again.
   function dofData(d, w, h, dof, key) {
-    Bokeh.apply(d, w, h, dof.depth, { focus: dof.focus, f: dof.f, zone: dof.zone, light: dof.light, blades: dof.blades, near: dof.near, scale: dof.scale, key: dof.name && key ? dof.name + '|' + w + 'x' + h + '|' + key : '' });
+    Bokeh.apply(d, w, h, dof.depth, { focus: dof.focus, lo: dof.lo, hi: dof.hi, f: dof.f, light: dof.light, blades: dof.blades, near: dof.near, scale: dof.scale, key: dof.name && key ? dof.name + '|' + w + 'x' + h + '|' + key : '' });
   }
   function dofText(s) { return 'F' + trimNum(s.dof.f, 2); }
 
@@ -5129,7 +5648,21 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     input.addEventListener('input', function () { S.dof.f = STOPS[+input.value]; show(); changed('dof.f'); });
     return el('div', { class: 'row', 'data-path': 'dof.f' }, labCell('dof.f', el('label', { for: id, text: '光圈' }), '光圈'), input, out);
   }
-  function focusText() { return S.dof.x >= 0 ? '對焦在你點的地方' : '對焦由程式判斷'; }
+  // What is sharp: the front, the back, or the place that was tapped. Choosing front or back again leaves the tapped place.
+  function sideRow() {
+    var id = idOf('dof.side'), seg = el('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': id + '-l' });
+    [[0, '前面'], [1, '後面']].forEach(function (o) {
+      var rid = id + '-' + o[0], r = el('input', { type: 'radio', name: id, id: rid, value: String(o[0]), class: 'vh' });
+      r.addEventListener('change', function () { if (!r.checked) return; S.dof.side = o[0]; S.dof.x = S.dof.y = -1; syncSide(); changed('dof.side'); });
+      seg.append(r, el('label', { for: rid, text: o[1] }));
+    });
+    return el('div', { class: 'row wide', 'data-path': 'dof.side' }, labCell('dof.side', el('span', { class: 'lbl', id: id + '-l', text: '清楚的是' }), '清楚的是'), el('div', { class: 'sideseg' }, seg, el('span', { class: 'hint', id: 'dofFocus' })));
+  }
+  function syncSide() {
+    var tapped = S.dof.x >= 0, n = $('#dofFocus');
+    [0, 1].forEach(function (v) { var r = document.getElementById(idOf('dof.side') + '-' + v); if (r) r.checked = !tapped && +S.dof.side === v; });
+    if (n) n.textContent = tapped ? '你點的地方' : '也可以點照片';
+  }
   function buildDofPanel() {
     var panel = $('#panel-dof'), p = currentPhoto();
     if (!p) { panel.replaceChildren(); return; }
@@ -5141,17 +5674,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     lookForModel();
     function b(label, fn, attr) { return el('button', Object.assign({ type: 'button', class: 'btn small', onclick: fn }, attr || {}), label); }
     function brushBtn(label, name) { return b(label, function () { setTool(tool === name ? '' : name); }, { 'data-zone': name, 'aria-pressed': String(tool === name) }); }
-    function marksChanged() { changed('dof.marks'); renderMask(); }
-    var width = el('input', { type: 'range', min: 1, max: 30, value: brush, 'aria-label': '筆刷大小' }), size = el('output', { class: 'val', text: brush + '%' });
-    width.oninput = function () { brush = +width.value; size.textContent = brush + '%'; };
-    var intro = el('p', { class: 'hint' }, '讓背景像用大光圈鏡頭拍的那樣模糊。打開後點一下照片，選要清楚的地方。',
+    var intro = el('p', { class: 'hint' }, '讓背景像用大光圈鏡頭拍的那樣模糊。前面的主體會保持清楚，選錯了就改成「後面」，或直接點照片上要清楚的地方。',
       showIf(el('span', { text: '第一次打開會下載約 ' + modelSize() + ' 的景深模型，之後離線也能用。' }), function () { return !modelHere; }));
     var main = card('散景', [
       stopRow(),
       el('div', { class: 'ends', id: 'dofEnds' }, el('span', { text: '模糊多' }), el('span', { text: '清楚多' })),
-      el('div', { class: 'row sw', 'data-path': 'dof.x' }, el('span', { class: 'lbl', id: 'dofFocus', text: focusText() }),
-        showIf(b('改回自動', function () { S.dof.x = S.dof.y = -1; $('#dofFocus').textContent = focusText(); changed('dof.x'); }), function () { return S.dof.x >= 0; })),
-      el('span', { hidden: true, 'data-path': 'dof.y' }),
+      sideRow(),
+      el('span', { hidden: true, 'data-path': 'dof.x' }), el('span', { hidden: true, 'data-path': 'dof.y' }),
       rangeRow('dof.zone', '清楚範圍', 0, 60, 1, String),
       rangeRow('dof.light', '光斑亮度', 0, 100, 1, String),
       segRow('dof.blades', '光斑形狀', [[0, '圓形'], [6, '六角形']], true),
@@ -5160,28 +5689,26 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     ], 'dof.on');
     main.insertBefore(intro, main.children[1]);
     var paint = showIf(card('手動修正', [
-      el('p', { class: 'hint', text: '有地方判斷錯了，就用手塗。藍綠色會保持清楚，橘色會變模糊。' }),
-      el('div', { class: 'studio-group' }, brushBtn('塗成清楚', 'dofSharp'), brushBtn('塗成模糊', 'dofSoft'),
-        b('退一筆', function () { S.dof.marks = S.dof.marks.slice(0, -1); marksChanged(); }, { id: 'dofUndo' })),
-      el('div', { class: 'row' }, el('span', { class: 'lbl', text: '筆刷大小' }), width, size),
+      el('p', { class: 'hint', text: '有地方判斷錯了，就用手塗。塗的時候會先顯示沒有模糊的照片，藍綠色是會保持清楚的地方。兩指可以放大照片，細的地方用小筆刷慢慢塗。' }),
+      el('div', { class: 'studio-group' }, brushBtn('塗成清楚', 'dofSharp'), brushBtn('塗成模糊', 'dofSoft'), brushBtn('擦掉塗抹', 'dofBack')),
       el('span', { hidden: true, 'data-path': 'dof.marks' })
     ]), function () { return dofOn(S); });
     var note = showIf(el('p', { class: 'hint', text: '景深是從照片估計出來的，頭髮、鐵絲網、玻璃和倒影比較容易出錯。用「人像」模式拍的照片選進來時已經模糊過，要從頭調，先在「照片」App 裡把「人像」關掉再選一次。照片不會上傳。' }), function () { return dofOn(S); });
     panel.replaceChildren(main, paint, el('section', { class: 'plain' }, note), tabResetRow('dof'));
-    refreshVisibility();
+    syncSide(); refreshVisibility();
   }
   // A tap on the preview while 散景 is open chooses what is sharp.
   function initDof() {
     var down = null;
     previewCanvas.addEventListener('pointerdown', function (e) { down = e.isPrimary && activeTab === 'dof' && dofOn(S) && !tool && !wbPick ? { x: e.clientX, y: e.clientY } : null; });
     previewCanvas.addEventListener('pointerup', function (e) {
-      if (!down) return;
+      if (!down || gesturing) { down = null; return; }
       var moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y), pt = moved > 14 ? null : previewPoint(e.clientX, e.clientY);
       down = null;
       if (!pt) return;
-      S.dof.x = Math.round(pt.nx * 1e4) / 1e4; S.dof.y = Math.round(pt.ny * 1e4) / 1e4;
+      S.dof.x = Math.round(pt.nx * 1e4) / 1e4; S.dof.y = Math.round(pt.ny * 1e4) / 1e4; S.dof.side = 0;
       showPickDot(e.clientX, e.clientY);
-      var n = $('#dofFocus'); if (n) n.textContent = focusText();
+      syncSide();
       if (APP) tell({ t: 'tap' });
       changed('dof.x');
     });
@@ -6709,7 +7236,6 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // After each preview: 天空與地景 is on, but nothing in this photo looks like sky, so nothing was adjusted.
   var skyMissing = false, skyToldId = null;
   function updateSkyNote() {
-    if (rawView) return;
     var p = currentPhoto(), none = skyOn(S) && !skyUsable(skyView, S);
     if (none === skyMissing) return;
     skyMissing = none;
@@ -6732,10 +7258,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (!on) { overlay.hidden = true; if (tool) renderMask(); return; }
     if (!skyOn(S) || !currentPrev) { toast('先選一個天空效果或拉一個滑桿'); return; }
     if (!skyUsable(skyView, S)) { toast('這張照片找不到像天空的區域'); return; }
-    var r = previewCanvas.getBoundingClientRect(), origin = stageInner.getBoundingClientRect();
-    var sd = dims(currentPrev), L = frameLayout(sd.w, sd.h, S), P = L.photo, m = skyView;
-    var W = r.width * P.w / L.W, H = r.height * P.h / L.H;
-    Object.assign(overlay.style, { left: (r.left - origin.left + r.width * P.x / L.W) + 'px', top: (r.top - origin.top + r.height * P.y / L.H) + 'px', width: W + 'px', height: H + 'px' });
+    var m = skyView;
+    overPhoto(overlay);
     var c = makeCanvas(m.w, m.h), g = c.getContext('2d'), im = g.createImageData(m.w, m.h);
     for (var i = 0; i < m.a.length; i++) { im.data[4 * i] = 76; im.data[4 * i + 1] = 229; im.data[4 * i + 2] = 204; im.data[4 * i + 3] = Math.round(m.a[i] * 255); }
     g.putImageData(im, 0, 0);
@@ -7495,6 +8019,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function init() {
     previewCanvas = $('#preview');
     stageInner = $('#stageInner');
+    initZoom();
+    initOriginal();
     initWbPick();
     initStudio();
     initDof();

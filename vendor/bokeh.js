@@ -4,14 +4,17 @@
    together from far to near. So what is sharp keeps clean edges, its colours do not bleed into the background, and
    something near the lens spreads over what is behind it, as with a real lens.
    Bokeh.available() checks for WebGL2 with float render targets.
-   Bokeh.apply(rgba, w, h, depth, o) changes rgba in place. depth: { w, h, data } from 0 (far) to 1 (near), any size.
-   o: { focus: 0..1, f: f-number, zone: 0..1 kept sharp around the focus, light: 0..1 brighter light spots, blades: 0 or 6,
-   near: blur what is in front of the focus too, scale: 0..1 less blur for a scene with little depth, key: a name for this
-   photo and size, so moving a slider reuses the edges found before, paint: another RGBA picture of the same size to blur
-   in place of rgba, which then only shows where the edges are, linear: its values are light already } */
+   Bokeh.apply(rgba, w, h, depth, o) changes rgba in place. depth: { w, h, data } from 0 (far) to 1 (near), any size, and
+   optionally hand: { w, h, data, far }, RGBA bytes of what was painted by hand: red moves a place into the focus, green
+   sends it to the depth far.
+   o: { focus: 0..1, lo, hi: the depths that stay sharp around it, f: f-number, light: 0..1 brighter light spots, blades:
+   0 or 6, near: blur what is in front of the focus too, scale: 0..1 less blur for a scene with little depth, key: a name
+   for this photo and size, so moving a slider reuses the edges found before, paint: another RGBA picture of the same size
+   to blur in place of rgba, which then only shows where the edges are, linear: its values are light already }
+   Bokeh.sharp(rgba, w, h, depth, o, color) returns { w, h, data }: the colour where the photo stays sharp, clear elsewhere. */
 (function () {
   'use strict';
-  var WORK = 1600, R1 = 1.5, STEP = 1.4, MAXR = 0.034, KNEE = 0.1, STRIP = 512, PAD = 8, IDLE = 60000;
+  var WORK = 1600, R1 = 1.5, STEP = 1.4, MAXR = 0.034, KNEE = 0.06, STRIP = 512, PAD = 8, IDLE = 60000;
   var st = { gl: null, err: '', prog: {}, pool: [], keep: null, idle: 0 };
 
   var VS = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0);gl_Position=vec4(p,0.0,1.0);}';
@@ -20,9 +23,10 @@
     'float luma(vec3 c){return dot(c,vec3(0.2126,0.7152,0.0722));}\n' +
     'vec3 lin(vec3 c){return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(0.04045,c));}\n' +
     'vec3 enc(vec3 c){c=clamp(c,0.0,1.0);return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(0.0031308,c));}\n';
-  // uLens: focus, largest radius in pixels of the working copy, half the sharp zone, knee. Radius > 0 in front of the focus.
+  // uLens: focus, largest radius in pixels of the working copy, and from where to where it is sharp. The blur grows with
+  // the distance from the focus, as in a lens, once a depth is outside the sharp range. Radius > 0 in front of the focus.
   var LENS = 'uniform vec4 uLens;uniform int uPlain;\nvec3 dec(vec3 c){return uPlain==1?c:lin(c);}\n' +
-    'float coc(float d){float x=d-uLens.x,a=max(abs(x)-uLens.z,0.0);return sign(x)*uLens.y*a*a/(a+uLens.w)*(1.0+uLens.w);}\n' +
+    'float coc(float d){float e=max(max(uLens.z-d,d-uLens.w),0.0),t=min(e*' + (1 + KNEE).toFixed(2) + '/(e+' + KNEE.toFixed(2) + '),1.0);return uLens.y*(d-uLens.x)*t*t;}\n' +
     'float lev(float r){return log2(max(r,0.001)/' + R1.toFixed(2) + ')/log2(' + STEP.toFixed(2) + ');}\n' +
     // At the edge of hair two depths share a pixel. x: the nearer one, y: the farther one, z: the share of the nearer.
     // d: the depth of the pixel, and the nearest and farthest around it, which are never halfway between the two.
@@ -44,6 +48,8 @@
     settle: 'uniform sampler2D uI,uA;out vec4 o;void main(){vec3 p=texture(uI,(gl_FragCoord.xy+0.5)/uSize).rgb;float n=0.0,w=1e-8;ivec2 m=ivec2(uSize)-1;\n' +
       'for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){vec2 e=vec2(i,j);vec3 c=texture(uI,(gl_FragCoord.xy+0.5+e)/uSize).rgb-p;float t=exp(-dot(e,e)/8.0-dot(c,c)/0.0072);n+=t*texelFetch(uA,clamp(XY+ivec2(i,j),ivec2(0),m),0).r;w+=t;}\n' +
       'vec4 a=texelFetch(uA,XY,0);float d=n/w,r=a.z-a.y,s=smoothstep(0.3,0.7,(d-a.y)/max(r,1e-6))*r+a.y;o=vec4(mix(d,s,smoothstep(0.05,0.15,r)));}',
+    // What was painted by hand: red into the focus, green to the back.
+    hand: 'uniform sampler2D uX,uHand;uniform vec2 uTo;out vec4 o;void main(){float d=texelFetch(uX,XY,0).r;vec2 m=smoothstep(0.3,0.7,texture(uHand,UV).rg);o=vec4(mix(mix(d,min(d,uTo.y),m.y),uTo.x,m.x));}',
     // The depth itself, the nearest one and the farthest one within two pixels.
     around: 'uniform sampler2D uX;out vec4 o;void main(){vec2 m=vec2(-9.0,9.0);ivec2 s=ivec2(uSize)-1;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){float v=texelFetch(uX,clamp(XY+ivec2(i,j),ivec2(0),s),0).r;m=vec2(max(m.x,v),min(m.y,v));}o=vec4(texelFetch(uX,XY,0).r,m,1.0);}',
     // Largest and smallest depth in blocks of the working copy, then in a line of blocks.
@@ -82,6 +88,8 @@
       'for(int j=0;j<6;j++)for(int i=0;i<6;i++){ivec2 q=min(ivec2(g+(vec2(i,j)+0.5)*k/6.0),m);vec3 d=texelFetch(uD,q,0).rgb,e=pair(d,texelFetch(uM,q,0));float h=smoothstep(0.02,0.35,e.z);\n' +
       'float w=uNear==1?1.0-max(smoothstep(1.0,3.0,coc(d.g)),h*smoothstep(1.0,3.0,coc(e.x))):dot(vec2(e.z,1.0-h)*(1.0-smoothstep(0.04,0.12,d.g-e.xy)),vec2(smoothstep(0.5,2.0,-coc(e.x)),smoothstep(0.5,2.0,-coc(e.y))));A+=vec4(dec(texelFetch(uP,q,0).rgb),1.0)*w;}o=A/36.0;}',
     spread: 'uniform sampler2D uA;uniform float uTop;out vec4 o;void main(){vec4 a=vec4(0.0);float k=1.0;for(float l=0.0;l<=uTop;l+=1.0){a+=textureLod(uA,UV,l)*k;k*=0.02;}o=vec4(a.rgb/max(a.a,1e-12),1.0);}',
+    // Where it stays sharp, for showing it while painting.
+    tint: LENS + 'uniform sampler2D uD;uniform vec4 uColor;out vec4 o;void main(){float s=0.0;for(int i=0;i<4;i++){float d=texture(uD,UV+(vec2(float(i&1),float(i>>1))-0.5)*0.5/uSize).r;s+=1.0-smoothstep(0.01,0.06,max(uLens.z-d,d-uLens.w));}o=vec4(uColor.rgb,uColor.a*s*0.25);}',
     // The finished picture, strip by strip at full size.
     finish: LENS + SHARE + 'uniform sampler2D uS,uI,uD,uFit,uRim,uBg,uFr,uFill;uniform vec2 uOut,uFrom;uniform float uTop,uScale;uniform int uPad,uGuide,uFront;out vec4 o;\n' +
       'float keen(float r){return r>0.0?1.0:clamp(-lev(-r),0.0,1.0);}\n' +
@@ -115,12 +123,15 @@
   function forget() { st.gl = null; st.prog = {}; st.pool = []; st.keep = null; st.err = ''; }
   function init() {
     if (st.gl && st.gl.isContextLost()) forget();
-    if (st.gl || (st.err && !st.worked)) return st.gl;
+    if (st.gl || (st.err && !st.worked && !st.gone)) return st.gl;
+    st.gone = false;
     try {
       var c = document.createElement('canvas');
       c.width = c.height = 1;
       var gl = c.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
       if (!gl) throw new Error('no WebGL2');
+      // Right after the graphics were lost a new context can be lost, too: whatever it is asked, the answer is no.
+      if (gl.isContextLost()) { st.gone = true; throw new Error('WebGL context lost'); }
       if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float render targets');
       if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) throw new Error('GPU limits');
       c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (st.gl === gl) forget(); });
@@ -197,9 +208,9 @@
     return out;
   }
   // The working copy, the depth along its edges and the local floor of brightness: the same for any lens setting.
-  function prepare(d, w, h, depth, key, job) {
-    var gl = st.gl, k = st.keep;
-    if (k && key && k.key === key && k.depth === depth.data) { job.small = k.small; return k; }
+  function prepare(d, w, h, depth, o, job) {
+    var gl = st.gl, k = st.keep, hand = depth.hand, key = o.key ? o.key + (hand ? '|' + o.focus.toFixed(4) : '') : '';
+    if (k && key && k.key === key && k.depth === depth.data && k.hand === (hand && hand.data)) { job.small = k.small; return k; }
     if (k) { drop([k.I, k.D, k.H, k.M, k.F, k.E]); st.keep = null; }
     var s = Math.min(1, WORK / Math.max(w, h)), W = Math.max(1, Math.round(w * s)), H = Math.max(1, Math.round(h * s));
     var small = job.small || (job.small = s < 1 ? reduce(d, w, h, W, H) : new Uint8Array(d.buffer, d.byteOffset, w * h * 4).slice());
@@ -211,6 +222,11 @@
     pass('shrink', C, { uI: I }, { uFrom: [W, H] });
     pass('edges', a, { uI: I, uC: C, uD: low }, { uLow: [depth.w, depth.h] });
     pass('settle', b, { uI: I, uA: a });
+    if (hand) {
+      var by = fill(make(hand.w, hand.h, gl.RGBA8), gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(hand.data.buffer, hand.data.byteOffset, hand.w * hand.h * 4)), b2 = get(W, H, gl.R16F);
+      pass('hand', b2, { uX: b, uHand: by }, { uTo: [o.focus, hand.far] });
+      give(b); drop([by]); b = b2;
+    }
     pass('around', D, { uX: b });
     var q = Math.min(1, 500 / Math.max(W, H)), qw = Math.max(8, Math.round(W * q)), qh = Math.max(8, Math.round(H * q)), x = get(qw, qh, gl.R16F), y = get(qw, qh, gl.R16F);
     pass('grey', x, { uI: I });
@@ -225,39 +241,60 @@
     pass('fit', [F, E], { uI: I, uX: b, uSpan: s2 }, { uFrom: [W, H], uStep: win / 6 });
     pass('matte', M, { uI: I, uFit: F, uRim: E });
     give(a, b, x, y, C, s1, s2); drop([low]);
-    return st.keep = { key: key || '', depth: depth.data, small: small, W: W, H: H, I: I, D: D, H: Hi, M: M, F: F, E: E, Hh: H };
+    return st.keep = { key: key, depth: depth.data, hand: hand && hand.data, small: small, W: W, H: H, I: I, D: D, H: Hi, M: M, F: F, E: E, Hh: H };
   }
-  function radius(x, big, zone) { var a = Math.max(Math.abs(x) - zone, 0); return big * a * a / (a + KNEE) * (1 + KNEE); }
+  function radius(d, L) { var e = Math.max(L[2] - d, d - L[3], 0), t = Math.min(e * (1 + KNEE) / (e + KNEE), 1); return L[1] * Math.abs(d - L[0]) * t * t; }
 
   // iOS can take the graphics context away, when memory is short or the app was in the background. The work then goes on
   // with a new one, from the first strip that is not done.
-  function apply(d, w, h, depth, o) {
+  function apply(d, w, h, depth, o) { twice(draw, d, w, h, depth, o); }
+  function sharp(d, w, h, depth, o, color) { return twice(show, d, w, h, depth, Object.assign({ color: color }, o)); }
+  function twice(work, d, w, h, depth, o) {
     var job = { from: 0, above: null, small: null, paint: null };
-    try { render(d, w, h, depth, o, job); } catch (e) {
+    try { return render(work, d, w, h, depth, o, job); } catch (e) {
       if (!e.lost) throw e;
       forget();
-      render(d, w, h, depth, o, job);
+      return render(work, d, w, h, depth, o, job);
     }
   }
-  function render(d, w, h, depth, o, job) {
+  function render(work, d, w, h, depth, o, job) {
     var gl = init();
-    if (!gl) throw new Error('bokeh: ' + (st.err || 'unavailable'));
+    if (!gl) throw Object.assign(new Error('bokeh: ' + (st.err || 'unavailable')), { lost: st.gone });
     if (w > gl.getParameter(gl.MAX_TEXTURE_SIZE)) throw new Error('bokeh: photo too wide');
     clearTimeout(st.idle);
-    try { draw(gl, d, w, h, depth, o, job); } catch (e) { if (gl.isContextLost()) e.lost = true; throw e; }
+    try { return work(gl, d, w, h, depth, o, job); } catch (e) { if (gl.isContextLost()) e.lost = true; throw e; }
+  }
+  function show(gl, d, w, h, depth, o, job) {
+    var K = prepare(d, w, h, depth, o, job), k = Math.min(1, 1200 / Math.max(K.W, K.Hh)), W = Math.max(1, Math.round(K.W * k)), H = Math.max(1, Math.round(K.Hh * k)), t = make(W, H, gl.RGBA8), out = new Uint8ClampedArray(W * H * 4);
+    try {
+      pass('tint', t, { uD: K.D }, { uLens: [o.focus, 1, o.lo, o.near ? o.hi : 9], uColor: [o.color[0] / 255, o.color[1] / 255, o.color[2] / 255, 1] });
+      gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(out.buffer));
+      if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('bokeh: WebGL failed');
+    } finally { if (st.gl === gl && !gl.isContextLost()) { drop([t]); after(gl, o.key); } }
+    return { w: W, h: H, data: out };
+  }
+  // Only what the next slider step needs stays on the GPU, and not for long.
+  function after(gl, key) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!key) { release(); return; }
+    if (st.pool.length > 60) { drop(st.pool); st.pool = []; }
+    st.idle = setTimeout(release, IDLE);
   }
   function draw(gl, d, w, h, depth, o, job) {
-    var K = prepare(d, w, h, depth, o.key, job), W = K.W, H = K.Hh, big = MAXR * Math.max(W, H) * 1.4 / o.f * (o.scale || 1), lens = [o.focus, big, o.zone || 0, KNEE], i, side;
+    var K = prepare(d, w, h, depth, o, job), W = K.W, H = K.Hh, big = MAXR * Math.max(W, H) * 1.4 / o.f * (o.scale || 1), lens = [o.focus, big, 'lo' in o ? o.lo : o.focus, 'hi' in o ? o.hi : o.focus], i, side;
     // Which layers the photo has at all, on either side of the focus.
     var used = [{}, {}], top = [-1, -1], data = depth.data, lg = Math.log(STEP);
-    for (i = 0; i < data.length; i++) {
-      var x = data[i] - o.focus; side = x > 0 ? 1 : 0;
-      if (side && !o.near) continue;
-      var u = Math.log(Math.max(radius(x, big, lens[2]), 0.001) / R1) / lg;
-      if (u <= -1) continue;
+    function mark(v) {
+      side = v > o.focus ? 1 : 0;
+      if (side && !o.near) return;
+      var u = Math.log(Math.max(radius(v, lens), 0.001) / R1) / lg;
+      if (u <= -1) return;
       for (var l = Math.max(0, Math.floor(u) - 1); l <= Math.floor(u) + 2; l++) used[side][l] = 1;
       top[side] = Math.max(top[side], Math.floor(u) + 1);
     }
+    for (i = 0; i < data.length; i++) mark(data[i]);
+    if (depth.hand) mark(depth.hand.far);
     var bg = get(W, H), fr = null, back = null, plain = o.linear ? 1 : 0, P = K.I;
     if (o.paint) {
       if (!job.paint) job.paint = W < w || H < h ? reduce(o.paint, w, h, W, H) : new Uint8Array(o.paint.buffer, o.paint.byteOffset, w * h * 4).slice();
@@ -309,13 +346,7 @@
     } finally {
       if (st.gl === gl && !gl.isContextLost()) {
         drop([S, Z, P === K.I ? null : P]); give(bg, fr, back);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        if (!o.key) release();
-        else {
-          // Only what the next slider step needs stays on the GPU, and not for long.
-          if (st.pool.length > 60) { drop(st.pool); st.pool = []; }
-          st.idle = setTimeout(release, IDLE);
-        }
+        after(gl, o.key);
       }
     }
   }
@@ -326,5 +357,5 @@
     if (st.keep) { drop([st.keep.I, st.keep.D, st.keep.H, st.keep.M, st.keep.F, st.keep.E]); st.keep = null; }
   }
 
-  window.Bokeh = { available: function () { return !!init(); }, error: function () { return st.err; }, apply: apply, release: release };
+  window.Bokeh = { available: function () { return !!init() || !!st.worked; }, error: function () { return st.err; }, apply: apply, sharp: sharp, release: release };
 })();
