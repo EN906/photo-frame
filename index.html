@@ -268,7 +268,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 .tb .val{min-width:3.1em}
 #zoneText{flex:1 1 auto;font-size:.86rem;line-height:1.35;min-width:0}
 #toolModes{display:flex;flex:1 1 auto;gap:2px;padding:2px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);min-width:0}
-#toolModes button{flex:1 1 0;min-width:0;min-height:34px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:.88rem;white-space:nowrap;cursor:pointer}
+#toolModes button{flex:1 1 auto;min-width:0;min-height:34px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:.88rem;white-space:nowrap;cursor:pointer}
 #toolModes button[aria-pressed=true]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 2px var(--shadow)}
 #toolModes .key::before{content:"";display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.38em;background:#2fc9b0}
 /* While something is painted the photo gets more room, and the row of photos makes way for the tools. */
@@ -327,7 +327,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       </div>
       <span id="ring" hidden aria-hidden="true"></span>
       <canvas id="loupe" hidden aria-hidden="true"></canvas>
-      <button type="button" id="zoomBtn" aria-label="放大預覽" data-en="Zoom">放大</button>
+      <button type="button" id="zoomBtn" aria-label="放大預覽"></button>
       <button type="button" class="hold" id="viewRaw">按住看原圖</button>
       <span class="badge right" id="rawBadge" hidden>原圖</span>
       <span id="zoomStatus" hidden role="status"></span>
@@ -3396,6 +3396,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       });
     });
     $('#zoomBtn').addEventListener('click', function () { if (view.z > 1) resetView(); else zoomTo(2.5, 0, 0); });
+    applyView();
   }
 
   /* ---------- 按住看原圖 ---------- */
@@ -5053,10 +5054,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     app.classList.toggle('tooling',!!kind);app.classList.toggle('painting',brushy);
     $('#zoneText').textContent=({line:'點選水岸線，下方會套用效果',inspect:'點一下主體，查看原始尺寸',wb:wbPick==='skin'?'點一下臉頰或手臂的皮膚':'點一下照片上原本應該是白色或灰色的地方'})[kind]||'';
     $('#zoneText').hidden=brushy;$('#toolModes').hidden=!brushy;$('#toolSize').hidden=!brushy;
-    $('#toolUndo').hidden=!brushy;$('#toolEye').hidden=!dof;$('#toolSnap').hidden=!dof;
-    if(brushy)$('#toolModes').replaceChildren.apply($('#toolModes'),MODES[dof?'dof':'zone'].map(function(m){
-      return el('button',{type:'button','data-zone':m[0],class:m[2]||'','aria-pressed':String(tool===m[0]),onclick:function(){setTool(m[0]);}},m[1]);
-    }));
+    $('#toolUndo').hidden=!brushy;$('#toolEye').hidden=!dof;$('#toolSnap').hidden=!dof||tool==='dofBack';
+    var modes=$('#toolModes'),set=dof?'dof':'zone';
+    // Only when the tools are other ones, so that the button that was just pressed stays the one in use.
+    if(brushy&&modes.dataset.set!==set){
+      modes.dataset.set=set;
+      modes.replaceChildren.apply(modes,MODES[set].map(function(m){return el('button',{type:'button','data-zone':m[0],class:m[2]||'',onclick:function(){setTool(m[0]);}},m[1]);}));
+    }
     $('#toolEye').setAttribute('aria-pressed',String(toolEye));$('#toolSnap').setAttribute('aria-pressed',String(snapEdges));
     $('#zoneDone').textContent=kind==='inspect'||kind==='wb'?'取消':'完成';
     refreshUndo();
@@ -5137,7 +5141,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     }
     stack.addEventListener('pointerdown',function(e){try{stack.setPointerCapture(e.pointerId);}catch(ignore){}slide(e);});
     stack.addEventListener('pointermove',function(e){if(stack.hasPointerCapture(e.pointerId))slide(e);});
-    document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('#inspect').hidden)closeInspect();else setTool('');}});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('#inspect').hidden)closeInspect();else{if(wbPick)setWbPick(null);setTool('');}}});
     function add(e){
       var a=stroke.points,w=previewCanvas.getBoundingClientRect().width||1,list=e.getCoalescedEvents?e.getCoalescedEvents():[];
       (list.length?list:[e]).forEach(function(q){
@@ -5164,7 +5168,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if(tool==='erase')stroke.erase=true;
       if(tool==='dofSoft')stroke.soft=true;
       if(tool==='dofBack')stroke.back=true;
-      if(painting()&&snapEdges)stroke.snap=true;
+      if(painting()&&snapEdges&&!stroke.back)stroke.snap=true;
       last={x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};follow();
     });
     previewCanvas.addEventListener('pointermove',function(e){
@@ -5482,10 +5486,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     x0 = Math.max(0, Math.floor(x0 - r - 2)); y0 = Math.max(0, Math.floor(y0 - r - 2)); x1 = Math.min(G.w, Math.ceil(x1 + r + 3)); y1 = Math.min(G.h, Math.ceil(y1 + r + 3));
     k = { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
     k.a = new Uint8Array(k.w * k.h);
-    if (m.snap && r > 6) pieces(P, r).forEach(function (part) { snapPiece(G, part, r, k); });
+    var line = m.snap && m.size <= 6 ? traceThin(G, P, r) : null;
+    if (m.snap && r > 6 && !line) pieces(P, r).forEach(function (part) { snapPiece(G, part, r, k); });
     else {
       var cv = makeCanvas(k.w, k.h), g = cv.getContext('2d', { willReadFrequently: true });
-      g.translate(-x0, -y0); paintStroke(g, G.w, G.h, m, '#fff');
+      g.translate(-x0, -y0);
+      if (line) {
+        g.beginPath(); line.forEach(function (q) { g.lineTo(q[0], q[1]); }); g.closePath();
+        // A little more than the line, for its soft edge.
+        g.fillStyle = g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineWidth = 1.4; g.fill(); g.stroke();
+      } else paintStroke(g, G.w, G.h, m, '#fff');
       var d = g.getImageData(0, 0, k.w, k.h).data;
       for (i = 0; i < k.a.length; i++) k.a[i] = d[4 * i + 3];
       releaseCanvas(cv);
@@ -5493,6 +5503,134 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (strokeMasks.size > 150) strokeMasks.clear();
     strokeMasks.set(key, k);
     return k;
+  }
+  // A small brush that follows something thin (a cable, a bar, the gap between two things) means that thing and not what
+  // is beside it. The stroke is laid out straight, and the line is looked for in it that differs most from both its sides.
+  // Returns the two edges of the line, or null if there is none along the whole stroke.
+  function traceThin(G, P, r) {
+    var i, j, c, s, t, L = 0, Q = [P[0]];
+    for (i = 1; i < P.length; i++) {
+      var a = P[i - 1], b = P[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d);
+      for (j = 1; j <= n; j++) Q.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]);
+      L += d;
+    }
+    var N = Q.length;
+    if (L < Math.max(16, 5 * r) || L > 1500 || r < 2.5) return null;
+    // Scribbling back and forth is painting an area.
+    var cells = new Set(), step = Math.max(1, r / 2);
+    for (i = 0; i < N; i++) cells.add(Math.round(Q[i][0] / step) + ',' + Math.round(Q[i][1] / step));
+    if (cells.size * step < 0.62 * L) return null;
+    var soft = Math.max(2, Math.round(r * 0.8)), C = Q.map(function (q, i) {
+      var k = Math.min(soft, i, N - 1 - i), x = 0, y = 0;
+      for (var j = i - k; j <= i + k; j++) { x += Q[j][0]; y += Q[j][1]; }
+      return [x / (2 * k + 1), y / (2 * k + 1)];
+    });
+    var W = [1.5, 2.5, 4, 6, 9, 13, 18].filter(function (w) { return w <= Math.max(2.5, 1.05 * r); }), wide = W[W.length - 1];
+    var T = Math.ceil(1.15 * r), E = T + Math.ceil(1.1 * wide + 4), M = 2 * E + 1, S = new Float32Array(N * M * 3), nx = new Float32Array(N), ny = new Float32Array(N);
+    for (s = 0; s < N; s++) {
+      var p = C[Math.max(0, s - 2)], q = C[Math.min(N - 1, s + 2)], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1;
+      nx[s] = -dy / l; ny[s] = dx / l;
+      for (t = -E; t <= E; t++) {
+        var x = Math.min(G.w - 1.001, Math.max(0, C[s][0] + nx[s] * t - 0.5)), y = Math.min(G.h - 1.001, Math.max(0, C[s][1] + ny[s] * t - 0.5)), x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, o = 4 * (y0 * G.w + x0), u = 4 * G.w;
+        for (c = 0; c < 3; c++) S[(s * M + t + E) * 3 + c] = ((G.data[o + c] * (1 - fx) + G.data[o + 4 + c] * fx) * (1 - fy) + (G.data[o + u + c] * (1 - fx) + G.data[o + u + 4 + c] * fx) * fy) / 255;
+      }
+    }
+    // Sums along the cross-section, over three neighbouring ones, to get means quickly.
+    var sum = new Float64Array(N * (M + 1) * 3);
+    for (s = 0; s < N; s++) for (c = 0; c < 3; c++) for (t = 0; t < M; t++) {
+      var v = 0, m = 0;
+      for (j = -1; j <= 1; j++) if (s + j >= 0 && s + j < N) { v += S[((s + j) * M + t) * 3 + c]; m++; }
+      sum[(s * (M + 1) + t + 1) * 3 + c] = sum[(s * (M + 1) + t) * 3 + c] + v / m;
+    }
+    function mean(s, a, b, c) {
+      // From a to b across, both in pixels from the middle, with parts of pixels at the ends.
+      function at(e) { e = Math.min(M, Math.max(0, e + E + 0.5)); var f = Math.floor(e), g = e - f, k = (s * (M + 1) + f) * 3 + c; return sum[k] + (g ? (sum[k + 3] - sum[k]) * g : 0); }
+      return (at(b) - at(a)) / (b - a);
+    }
+    function apart(s, t, w) {
+      var h = w / 2, b = Math.max(1.5, 0.55 * w), dot = 0, l = 0, r = 0;
+      for (var c = 0; c < 3; c++) {
+        var m = mean(s, t - h, t + h, c), e = m - mean(s, t - h - 1 - b, t - h - 1, c), f = m - mean(s, t + h + 1, t + h + 1 + b, c);
+        dot += e * f; l += e * e; r += f * f;
+      }
+      return dot > 0 ? Math.sqrt(Math.min(l, r)) : 0;
+    }
+    var K = 2 * T + 1, CAP = 0.3;
+    // The best way through the values A from one end to the other; `not` is a way to stay clear of, by `room`.
+    function way(A, not, room) {
+      var sc = new Float32Array(N * K), from = new Int8Array(N * K), s, t, d;
+      for (s = 0; s < N; s++) for (t = 0; t < K; t++) {
+        var top = s ? -1e9 : 0;
+        if (s) for (d = -1; d <= 1; d++) if (t + d >= 0 && t + d < K) { var v = sc[(s - 1) * K + t + d] - (d ? 0.012 : 0); if (v > top) { top = v; from[s * K + t] = d; } }
+        sc[s * K + t] = top + (not && Math.abs(t - T - not[s]) < room ? 0 : Math.min(CAP, A[s * K + t]));
+      }
+      var end = 0, at = new Float32Array(N), got = new Float32Array(N);
+      for (t = 1; t < K; t++) if (sc[(N - 1) * K + t] > sc[(N - 1) * K + end]) end = t;
+      for (s = N - 1, t = end; s >= 0; s--) { at[s] = t - T; got[s] = not && Math.abs(t - T - not[s]) < room ? 0 : A[s * K + t]; t += from[s * K + t]; }
+      return { at: at, got: got };
+    }
+    function median(a) { a = Array.from(a).sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
+    function score(got, a, b) { var q = 0; for (var i = a; i <= b; i++) q += Math.min(CAP, got[i]); return q / (b - a + 1); }
+    var found = W.map(function (w) {
+      var A = new Float32Array(N * K), s, t;
+      for (s = 0; s < N; s++) for (t = 0; t < K; t++) A[s * K + t] = apart(s, t - T, w);
+      var one = way(A), got = one.got, a = 0, b = N - 1, mid = median(got);
+      // The ends of the stroke may reach beyond the line.
+      function few(i) { var v = 0, n = 0; for (var j = Math.max(0, i - 3); j <= Math.min(N - 1, i + 3); j++) { v += got[j]; n++; } return v / n; }
+      while (a < b && few(a) < 0.4 * mid) a++;
+      while (b > a && few(b) < 0.4 * mid) b--;
+      var weak = 0, i; for (i = a; i <= b; i++) if (got[i] < 0.35 * mid || got[i] < 0.03) weak++;
+      return { w: w, A: A, at: one.at, got: got, a: a, b: b, mid: mid, q: score(got, a, b), weak: weak / (b - a + 1) };
+    });
+    // The widest that is about as clear as the clearest: a bar and not the light on its upper side.
+    var most = Math.max.apply(null, found.map(function (f) { return f.q; })), best = found.filter(function (f) { return f.q >= 0.8 * most; }).pop();
+    // On both sides of it is the same: otherwise it is the edge of something. And there is no other one like it next to it.
+    var ends = [], h = best.w / 2 + 1, wd = Math.max(1.5, 0.55 * best.w);
+    for (s = best.a; s <= best.b; s++) {
+      var dd = 0, tt = best.at[s];
+      for (c = 0; c < 3; c++) { var z = mean(s, tt - h - wd, tt - h, c) - mean(s, tt + h, tt + h + wd, c); dd += z * z; }
+      ends.push(Math.sqrt(dd) / Math.max(0.02, best.got[s]));
+    }
+    var second = way(best.A, best.at, best.w + 2), other = score(second.got, best.a, best.b) / best.q;
+    // It has one colour all along, and does not jump about.
+    var col = [[], [], []], stray = 0, rough = 0;
+    for (s = best.a; s <= best.b; s++) for (c = 0; c < 3; c++) col[c].push(mean(s, best.at[s] - Math.max(0.5, best.w / 4), best.at[s] + Math.max(0.5, best.w / 4), c));
+    var main = col.map(median), len = best.b - best.a + 1;
+    for (i = 0; i < len; i++) stray += Math.min(1, Math.hypot(col[0][i] - main[0], col[1][i] - main[1], col[2][i] - main[2]) / Math.max(0.02, best.mid)) / len;
+    for (s = best.a + 6; s <= best.b - 6; s++) rough += Math.abs(best.at[s - 6] - 2 * best.at[s] + best.at[s + 6]) / 6 / Math.max(1, len - 12);
+    if (best.q < 0.06 || best.weak > 0.12 || best.b - best.a < 0.65 * N || median(ends) > 0.55 || other > 0.6 || stray > 0.53 || rough > 0.36) return null;
+    // How far the line reaches to both sides: halfway between its colour and the one beside it.
+    var w = best.w, edge = [new Float32Array(N), new Float32Array(N)];
+    function level(s, a, b, k) { var o = [0, 0, 0], n = 0; for (var j = Math.max(best.a, s - k); j <= Math.min(best.b, s + k); j++) { for (var c = 0; c < 3; c++) o[c] += mean(j, best.at[j] + a, best.at[j] + b, c); n++; } return o.map(function (v) { return v / n; }); }
+    for (s = best.a; s <= best.b; s++) {
+      var mc = level(s, -Math.max(0.5, w / 4), Math.max(0.5, w / 4), 3);
+      [-1, 1].forEach(function (z, side) {
+        var h = w / 2 + 1, b = Math.max(1.5, 0.55 * w), mo = z < 0 ? level(s, -h - b, -h, 3) : level(s, h, h + b, 3), e2 = 0, before = 1, out = w * 0.5, c, k;
+        for (c = 0; c < 3; c++) e2 += (mc[c] - mo[c]) * (mc[c] - mo[c]);
+        for (k = 0.5; k <= 0.9 * w + 2; k += 0.5) {
+          var v = 0, u = best.at[s] + z * k;
+          for (c = 0; c < 3; c++) v += (mean(s, u - 0.5, u + 0.5, c) - mo[c]) * (mc[c] - mo[c]);
+          v /= e2 || 1;
+          if (v < 0.5) { out = k - 0.5 + 0.5 * (before - 0.5) / Math.max(0.05, before - v); break; }
+          before = v; out = k;
+        }
+        edge[side][s] = out;
+      });
+    }
+    function calm(a) {
+      var o = new Float32Array(N), s;
+      for (s = best.a; s <= best.b; s++) { var v = Array.from(a.subarray(Math.max(best.a, s - 6), Math.min(best.b, s + 6) + 1)).sort(function (x, y) { return x - y; }); o[s] = v[v.length >> 1]; }
+      return o;
+    }
+    function even(a, k) { var o = new Float32Array(N), s; for (s = best.a; s <= best.b; s++) { var v = 0, n = 0; for (var j = Math.max(best.a, s - k); j <= Math.min(best.b, s + k); j++) { v += a[j]; n++; } o[s] = v / n; } return o; }
+    var mid = even(best.at, 2), lo = even(calm(edge[0]), 2), hi = even(calm(edge[1]), 2), left = [], right = [];
+    // Something broad is painted as an area.
+    if (median(lo.subarray(best.a, best.b + 1)) + median(hi.subarray(best.a, best.b + 1)) > 14) return null;
+    for (s = best.a; s <= best.b; s++) {
+      left.push([C[s][0] + nx[s] * (mid[s] - lo[s]), C[s][1] + ny[s] * (mid[s] - lo[s])]);
+      right.push([C[s][0] + nx[s] * (mid[s] + hi[s]), C[s][1] + ny[s] * (mid[s] + hi[s])]);
+    }
+    return left.concat(right.reverse());
   }
   // A long stroke passes different things, so it is looked at in pieces that overlap.
   function pieces(P, r) {
@@ -5689,7 +5827,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     ], 'dof.on');
     main.insertBefore(intro, main.children[1]);
     var paint = showIf(card('手動修正', [
-      el('p', { class: 'hint', text: '有地方判斷錯了，就用手塗。塗的時候會先顯示沒有模糊的照片，藍綠色是會保持清楚的地方。兩指可以放大照片，細的地方用小筆刷慢慢塗。' }),
+      el('p', { class: 'hint', text: '有地方判斷錯了，就用手塗。塗的時候會先顯示沒有模糊的照片，藍綠色是會保持清楚的地方。電線、欄杆這種細的東西，用 5% 以下的筆刷沿著它畫過去，會自動對準。兩指可以放大照片。' }),
       el('div', { class: 'studio-group' }, brushBtn('塗成清楚', 'dofSharp'), brushBtn('塗成模糊', 'dofSoft'), brushBtn('擦掉塗抹', 'dofBack')),
       el('span', { hidden: true, 'data-path': 'dof.marks' })
     ]), function () { return dofOn(S); });
