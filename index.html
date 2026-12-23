@@ -424,10 +424,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 <script src="vendor/stackblur.min.js"></script>
 <script src="vendor/pico.js"></script>
 <script src="vendor/jpeg-decoder.js"></script>
-<script src="vendor/zoomsr.js?v=2"></script>
-<script src="vendor/depth.js?v=1"></script>
-<script src="vendor/bokeh.js?v=1"></script>
-<script src="vendor/lang-en.js?v=1"></script>
+<script src="vendor/zoomsr.js?v=3"></script>
+<script src="vendor/depth.js?v=2"></script>
+<script src="vendor/bokeh.js?v=2"></script>
+<script src="vendor/lang-en.js?v=2"></script>
 <script>
 (function () {
   'use strict';
@@ -8198,8 +8198,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function init() {
     previewCanvas = $('#preview');
     stageInner = $('#stageInner');
-    // When a button turns up while a finger is dragging (↺ beside a slider, say), iOS takes that for what the next tap
-    // was meant to do, and the tap presses nothing. It starts afresh once the page hears about every finger.
+    // When a finger on the photo makes a button turn up (重設, after the first stroke), iOS takes that for what the next
+    // tap was meant to do, and the tap presses nothing. It starts afresh once the page hears about every finger.
     window.addEventListener('touchstart', function () {}, { passive: true });
     initZoom();
     initOriginal();
