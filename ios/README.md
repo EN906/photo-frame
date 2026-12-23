@@ -15,9 +15,14 @@
 
 ## 裝到自己的 iPhone
 
-1. 從 Mac 的 App Store 安裝最新版 Xcode，在 Xcode 的設定裡登入自己的 Apple 帳號。用 Xcode 打開專案，左邊選最上面的 PhotoFrame，在 Signing & Capabilities 幫 PhotoFrame 和 PhotoFrameShare 兩個 target 選自己的 Team。
-2. 接上 iPhone，上方選自己的手機，按執行。
-3. 第一次要在手機的「設定 → 隱私權與安全性」打開「開發者模式」，並在「一般 → VPN 與裝置管理」信任自己的開發者帳號。
+需要 M1 以後的 Mac 和 macOS 26.6 以上，這是 Xcode 27 的要求。空間留 40 GB 左右比較保險。
+
+1. 從 Mac 的 App Store 安裝 Xcode。第一次打開時勾選 iOS，等它下載完。
+2. 在 Xcode 的 Settings → Apple Accounts 登入自己的 Apple 帳號。
+3. 下載這個專案（Code → Download ZIP）並解壓縮，打開 `ios/PhotoFrame.xcodeproj`。
+4. 左邊選最上面的 PhotoFrame，在 Signing & Capabilities 幫 PhotoFrame 和 PhotoFrameShare 兩個 target 選自己的 Team。
+5. 用線接上 iPhone，手機按「信任」。從 Xcode 上方選裝置的選單打開 Manage Devices，選自己的手機，看到 Pair 就按。再到手機的「設定 → 隱私權與安全性」打開「開發者模式」，手機會重新開機。
+6. 上方選自己的手機，按執行。手機說不信任開發者的話，到「設定 → 一般 → VPN 與裝置管理」信任自己的帳號，再按一次執行。
 
 用免費的 Apple 帳號也可以，但裝好的 App 七天後會失效，要重新裝一次。
 
