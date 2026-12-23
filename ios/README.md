@@ -11,7 +11,7 @@
 - 輸出後直接存進相簿，日期和位置照原本的排，也可以分享到其他 App。預覽會用 HDR 顯示。
 - 其他 App 可以把照片分享進來，也可以用捷徑 App 的「加入照片」。
 - 正在編輯的照片和調整會留在 App 裡。系統為了記憶體把頁面關掉時會自動復原，下次打開也能接著做。
-- 不連網路。網頁由 App 內建的 `pframe://` 提供，見 `PageServer.swift`。
+- 不連網路。網頁由 App 內建的 `pframe://` 提供，見 `PageServer.swift`；放大修復和散景的模型也都包在裡面。
 
 ## 裝到自己的 iPhone
 
@@ -30,4 +30,4 @@ Debug 版的 Bundle ID 結尾是 `.dev`，不會占用正式版的 `io.github.en
 
 ## 測試
 
-`PhotoFrameTests` 在 App 裡跑真的網頁，檢查加照片、輸出的檔案內容、HEIC 轉檔、HDR 和復原；`PhotoFrameUITests` 照使用者的操作走一遍並截圖。想拿自己的照片試，放進 Mac 的 `/tmp/photoframe-samples` 再跑測試就會一起檢查，照片不會進 repo。推到 `ios` 分支時，GitHub 會自動在 iOS 18 和 27 的模擬器上跑（`.github/workflows/ios.yml`）。
+`PhotoFrameTests` 在 App 裡跑真的網頁，檢查加照片、輸出的檔案內容、HEIC 轉檔、HDR、散景和復原；`PhotoFrameUITests` 照使用者的操作走一遍並截圖。想拿自己的照片試，放進 Mac 的 `/tmp/photoframe-samples` 再跑測試就會一起檢查，照片不會進 repo。推到 `ios` 分支時，GitHub 會自動在 iOS 18 和 27 的模擬器上跑（`.github/workflows/ios.yml`）。
