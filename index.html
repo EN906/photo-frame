@@ -272,9 +272,16 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 #toolModes button{flex:1 1 auto;min-width:0;min-height:34px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:.88rem;white-space:nowrap;cursor:pointer}
 #toolModes button[aria-pressed=true]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 2px var(--shadow)}
 #toolModes .key::before{content:"";display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.38em;background:#2fc9b0}
-/* While something is painted the photo gets more room, and the row of photos makes way for the tools. */
+/* The row of photos makes way for the tools. */
 .tooling .strip{display:none}
-.painting .stage-inner{height:min(56svh,620px)}
+/* While something is painted, the photo and the tools have the whole screen to themselves and nothing scrolls. */
+@media (max-width:919.98px){
+  .painting .top,.painting .panel,.painting~.actions{display:none}
+  .painting .stage{position:fixed;inset:env(safe-area-inset-top,0px) 0 0;margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+  .painting .stage-inner{height:auto;min-height:0}
+  .painting #toolBar{border-bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  .painting~.toast{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
+}
 #viewRaw,#zoomBtn,#zoomStatus,#dofStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
 #viewRaw{right:10px;cursor:pointer;min-height:38px}
 #zoomBtn{left:10px;cursor:pointer;min-height:38px;min-width:44px}
@@ -3281,6 +3288,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (fit) { previewCanvas.style.width = fit.w + 'px'; previewCanvas.style.height = fit.h + 'px'; }
     applyView();
   }
+  // The stage gets another size when the window does, when the brush comes out, and when the app hides its tabs.
+  var drawnAt = '', stageTimer = 0;
+  function stageResized() {
+    refit();
+    clearTimeout(stageTimer);
+    stageTimer = setTimeout(function () { if (currentPrev && drawnAt !== previewCanvas.style.width + previewCanvas.style.height) requestRender(); }, 90);
+  }
   var waited = 0;
   function renderPreview() {
     var my = ++gen;
@@ -3300,6 +3314,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         } finally {if(target!==previewCanvas)releaseCanvas(target);}
         previewCanvas.style.width = fit ? fit.w + 'px' : '';
         previewCanvas.style.height = fit ? fit.h + 'px' : '';
+        drawnAt = previewCanvas.style.width + previewCanvas.style.height;
         applyView();
         if(tool)renderMask();
         updateSkyNote();
@@ -5076,11 +5091,15 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     $('#toolEye').setAttribute('aria-pressed',String(toolEye));$('#toolSnap').setAttribute('aria-pressed',String(snapEdges));
     $('#zoneDone').textContent=kind==='inspect'||kind==='wb'?'取消':'完成';
     refreshUndo();
+    appState();
     if(!!kind===was)return;
     // The photo comes to the top of the screen, and the page goes back to where it was afterwards.
-    if(kind){var top=stage.getBoundingClientRect().top-(parseFloat(getComputedStyle(stage).top)||0);if(top>1)window.scrollBy(0,top);}
+    if(kind&&alone())window.scrollTo(0,0);
+    else if(kind){var top=stage.getBoundingClientRect().top-(parseFloat(getComputedStyle(stage).top)||0);if(Math.abs(top)>1)window.scrollBy(0,top);}
     else if(scrolled!==null){window.scrollTo(0,scrolled);scrolled=null;}
   }
+  // Only the photo and the tools are shown (see .painting in the styles). The app hides its tabs then.
+  function alone(){return $('.app').classList.contains('painting')&&!window.matchMedia('(min-width:920px)').matches;}
   function refreshUndo(){
     var z=currentPhoto()&&fixOf(currentPhoto()).zone;
     $('#toolUndo').disabled=painting()?!S.dof.marks.length:!(z&&z.strokes.length);
@@ -7823,7 +7842,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     appTimer = setTimeout(function () {
       appTimer = 0;
       var real = photos.filter(function (p) { return !p.sample; });
-      tell({ t: 'state', tab: activeTab, count: real.length, room: photoRoom(), overlay: !$('#inspect').hidden || !$('#docSheet').hidden,
+      tell({ t: 'state', tab: activeTab, count: real.length, room: photoRoom(), overlay: !$('#inspect').hidden || !$('#docSheet').hidden || alone(),
         files: taking ? null : real.map(function (p) { return handed.get(p.file) || ''; }).filter(Boolean) });
     }, 0);
   }
@@ -8143,7 +8162,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         refreshSheetButtons();
       });
     });
-    window.addEventListener('resize', requestRender);
+    window.addEventListener('resize', function () { requestRender(); appState(); });
+    if (window.ResizeObserver) new ResizeObserver(stageResized).observe(stageInner);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(revive, 50); });
     window.addEventListener('graphicslost', function () { clearTimeout(checkTimer); checkTimer = setTimeout(revive, 900); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', requestRender);

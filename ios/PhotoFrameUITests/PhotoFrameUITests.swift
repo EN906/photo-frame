@@ -88,6 +88,7 @@ final class PhotoFrameUITests: XCTestCase {
         pause(2)
         shot("brush")
         XCTAssertGreaterThanOrEqual(done.frame.minY, photo.frame.maxY - 1, "its buttons are below the photo")
+        if app.frame.width < 920 { XCTAssertGreaterThan(done.frame.minY, app.frame.maxY - 160, "at the bottom of the screen, where the app's tabs were") }
         XCTAssertFalse(undo.isEnabled, "nothing is painted yet")
         look("painting")
         let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
@@ -99,6 +100,7 @@ final class PhotoFrameUITests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: done)
         waitForExpectations(timeout: 20)
         pause(5)
+        XCTAssertTrue(sharp.isHittable, "the page is back where it was")
     }
 
     // MARK: Tests
