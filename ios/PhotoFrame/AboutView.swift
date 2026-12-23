@@ -6,7 +6,8 @@ struct AboutView: View {
 
     private var version: String {
         let info = Bundle.main.infoDictionary
-        return "\(info?["CFBundleShortVersionString"] as? String ?? "")（\(info?["CFBundleVersion"] as? String ?? "")）"
+        let version = info?["CFBundleShortVersionString"] as? String ?? "", build = info?["CFBundleVersion"] as? String ?? ""
+        return String(localized: "\(version)（\(build)）")
     }
 
     var body: some View {
@@ -28,7 +29,7 @@ struct AboutView: View {
                     Text("會在瀏覽器打開 GitHub。留言是公開的，請不要貼不想公開的照片。")
                 }
             }
-            .navigationTitle("關於參數邊框")
+            .navigationTitle("關於照片調校")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
@@ -56,7 +57,8 @@ struct DocumentPage: View {
             view.uiDelegate = context.coordinator
             view.isOpaque = false
             view.backgroundColor = .systemBackground
-            view.load(URLRequest(url: URL(string: "pframe://app/\(file)?app")!))
+            // The privacy policy has its English part further down on the same page.
+            view.load(URLRequest(url: URL(string: "pframe://app/\(file)?app" + (WebEditor.isChinese ? "" : "#english"))!))
             return view
         }
 

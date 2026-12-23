@@ -80,6 +80,14 @@ final class EditorTests: XCTestCase {
         model.export(all: all)
         try await wait("export", 240) { self.model.job?.isFinished == true }
         let job = try XCTUnwrap(model.job)
+        // The files go away with the export sheet, so the tests get copies of their own.
+        job.photos = try job.photos.map { photo in
+            let folder = URL.temporaryDirectory.appending(path: "kept-" + job.id.uuidString + "-" + photo.id)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let copy = folder.appending(path: photo.file.lastPathComponent)
+            try FileManager.default.copyItem(at: photo.file, to: copy)
+            return FinishedPhoto(id: photo.id, file: copy, width: photo.width, height: photo.height, bytes: photo.bytes, kept: photo.kept)
+        }
         model.job = nil
         return job
     }

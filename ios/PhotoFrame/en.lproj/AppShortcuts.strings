@@ -1,0 +1,3 @@
+/* What people can say to Siri. */
+"用${applicationName}選照片" = "Choose photos with ${applicationName}";
+"打開${applicationName}選照片" = "Open ${applicationName} and choose photos";

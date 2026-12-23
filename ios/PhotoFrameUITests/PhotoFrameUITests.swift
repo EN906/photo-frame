@@ -37,11 +37,11 @@ final class PhotoFrameUITests: XCTestCase {
     }
 
     private func photos(in place: XCUIApplication) -> XCUIElementQuery {
-        place.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info' OR label BEGINSWITH '照片，' OR label BEGINSWITH '照片, '"))
+        place.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info' OR label BEGINSWITH '照片，' OR label BEGINSWITH '照片, ' OR label BEGINSWITH 'Photo, '"))
     }
 
     private func choose(_ indexes: [Int]) {
-        app.buttons["選擇照片"].firstMatch.tap()
+        button("選擇照片", "Choose Photos", in: app).tap()
         XCTAssertTrue(photos(in: app).firstMatch.waitForExistence(timeout: 40), "the picker shows photos")
         pause(1.5)
         for i in indexes { photos(in: app).element(boundBy: i).tap(); pause(0.5) }
@@ -49,7 +49,7 @@ final class PhotoFrameUITests: XCTestCase {
         let add = button("加入", "完成", "Add", "Done", in: app)
         if !add.exists { print("PICKER", app.debugDescription) }
         add.tap()
-        XCTAssertTrue(app.buttons["儲存"].firstMatch.waitForExistence(timeout: 90), "the photos are in the editor")
+        XCTAssertTrue(button("儲存", "Save", in: app).waitForExistence(timeout: 90), "the photos are in the editor")
         pause(4)
     }
 
@@ -122,6 +122,56 @@ final class PhotoFrameUITests: XCTestCase {
         shot("share-out")
     }
 
+    /// Everything on the screen with Chinese in it, for the walk through the app in English. What WebKit itself says
+    /// about an area of the page ("Preview, 片段") follows the language of the simulator and does not count.
+    private func chinese() -> [String] {
+        app.debugDescription.split(separator: "\n").map {
+            $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "(, |label: ')(橫幅|主要|片段|標籤頁面板|應用程式狀態)'", with: "'", options: .regularExpression)
+        }.filter { $0.range(of: "[\u{4e00}-\u{9fff}]", options: .regularExpression) != nil }
+    }
+
+    /// On a phone set to another language the whole app is in English.
+    func testEnglish() throws {
+        app.launchArguments += ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launch()
+        answerSystemQuestions()
+        XCTAssertTrue(app.buttons["Choose Photos"].firstMatch.waitForExistence(timeout: 120), "a language the app does not speak gives English")
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Choose Photos"].firstMatch.waitForExistence(timeout: 120), "the app is ready")
+        pause(3)
+        shot("start")
+        XCTAssertEqual(chinese(), [], "start")
+        choose([0, 1])
+        for name in ["photo", "fix", "dof", "style", "filter", "text", "wm", "layout", "out"] {
+            tab(name)
+            shot("tab-" + name)
+            XCTAssertEqual(chinese(), [], name)
+        }
+        app.buttons["About"].firstMatch.tap()
+        pause(1.5)
+        shot("about")
+        XCTAssertEqual(chinese(), [], "about")
+        app.buttons["Privacy Policy"].firstMatch.tap()
+        let sentence = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'never uploaded'")).firstMatch
+        XCTAssertTrue(sentence.waitForExistence(timeout: 60), "the policy opens")
+        pause(1.5)
+        shot("privacy")
+        XCTAssertTrue(sentence.exists && app.windows.firstMatch.frame.contains(sentence.frame), "at its English part")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Choose Photos"].firstMatch.waitForExistence(timeout: 120), "the app is ready again")
+        pause(2)
+        shot("again")
+        choose([1])
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["save"].firstMatch.waitForExistence(timeout: 120), "the finished picture is shown")
+        pause(4)
+        shot("finished")
+        XCTAssertEqual(chinese(), [], "finished")
+    }
+
     /// From the Photos app through the share sheet into the editor.
     func testSharingFromPhotos() throws {
         guard #available(iOS 26, *) else { throw XCTSkip("the Photos app hides its grid from tests before iOS 26") }
@@ -144,7 +194,7 @@ final class PhotoFrameUITests: XCTestCase {
         share.tap()
         pause(5)
         shot("share-sheet")
-        let mine = library.cells.matching(NSPredicate(format: "label == '參數邊框'")).firstMatch
+        let mine = library.cells.matching(NSPredicate(format: "label == '照片調校'")).firstMatch
         guard mine.waitForExistence(timeout: 10) else { print("SHARE", library.debugDescription); XCTFail("not in the share sheet"); return }
         mine.tap()
         pause(7)

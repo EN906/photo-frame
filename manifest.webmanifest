@@ -1,7 +1,7 @@
 {
-  "name": "照片參數邊框",
-  "short_name": "參數邊框",
-  "description": "替照片加上模糊背景邊框、機型與拍攝參數，文字、Logo、浮水印都能調整。",
+  "name": "照片調校",
+  "short_name": "照片調校",
+  "description": "照片調色、散景、修復，加上機型與拍攝參數的邊框和浮水印。照片不上傳。",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",
