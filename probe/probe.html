@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>probe</title><body>
+<canvas id="shown" width="600" height="400" style="width:300px"></canvas><pre id="p"></pre>
+<script>
+var t0 = performance.now();
+function log(s) { var l = ((performance.now() - t0) / 1000).toFixed(1) + ' ' + s; document.getElementById('p').textContent += l + '\n'; fetch('/log', { method: 'POST', body: 'probe ' + l }).catch(function () {}); }
+addEventListener('error', function (e) { log('ERROR ' + e.message); });
+function mk(w, h, o) { var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d', o); g.fillStyle = '#c33'; g.fillRect(0, 0, w, h); return c; }
+var things = {}, shown = document.getElementById('shown'), sg = shown.getContext('2d'); sg.fillStyle = '#39c'; sg.fillRect(0, 0, 600, 400);
+things.shown = shown; things.small = mk(96, 96); things.mid = mk(256, 256); things.big = mk(3000, 2000); things.cpu = mk(256, 256, { willReadFrequently: true });
+['shown', 'small', 'mid', 'big', 'cpu'].forEach(function (n) { ['contextlost', 'contextrestored'].forEach(function (e) { things[n].addEventListener(e, function () { log('event ' + e + ' on ' + n + ', isContextLost ' + things[n].getContext('2d').isContextLost()); }); }); });
+var w = document.createElement('canvas'), gl = w.getContext('webgl2');
+w.addEventListener('webglcontextlost', function (e) { log('event webglcontextlost'); e.preventDefault(); }); w.addEventListener('webglcontextrestored', function () { log('event webglcontextrestored'); });
+function alpha(src) { var t = performance.now(), c = document.createElement('canvas'); c.width = c.height = 8; try { var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, 8, 8); var d = g.getImageData(0, 0, 8, 8).data, s = 0; for (var i = 3; i < 256; i += 4) s += d[i]; s = Math.round(s / 64); } catch (e) { s = 'throws ' + e.name + ' ' + e.message; } var ms = Math.round(performance.now() - t); return s + (ms > 50 ? ' (' + ms + ' ms)' : ''); }
+function look(n) { var o = []; for (var k in things) o.push(k + ' ' + alpha(things[k])); o.push('webgl lost ' + (gl ? gl.isContextLost() : 'none')); log(n + ': ' + o.join(', ')); }
+createImageBitmap(things.mid).then(function (b) { things.bitmap = b; look('start'); var n = 0, last = ''; setInterval(function () { n++; var o = []; for (var k in things) o.push(alpha(things[k]).toString().replace(/ \(.*/, '')); var s = o.join(',') + ' ' + (gl && gl.isContextLost()); if (s !== last) { last = s; look('tick ' + n); } }, 500); });
+</script>
