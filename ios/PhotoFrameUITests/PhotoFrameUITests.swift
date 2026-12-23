@@ -122,9 +122,12 @@ final class PhotoFrameUITests: XCTestCase {
         shot("share-out")
     }
 
-    /// Everything on the screen with Chinese in it, for the walk through the app in English.
+    /// Everything on the screen with Chinese in it, for the walk through the app in English. What WebKit itself says
+    /// about an area of the page ("Preview, 片段") follows the language of the simulator and does not count.
     private func chinese() -> [String] {
-        app.debugDescription.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.range(of: "[\u{4e00}-\u{9fff}]", options: .regularExpression) != nil }
+        app.debugDescription.split(separator: "\n").map {
+            $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "(, |label: ')(橫幅|主要|片段|標籤頁面板|應用程式狀態)'", with: "'", options: .regularExpression)
+        }.filter { $0.range(of: "[\u{4e00}-\u{9fff}]", options: .regularExpression) != nil }
     }
 
     /// On a phone set to another language the whole app is in English.
@@ -151,8 +154,11 @@ final class PhotoFrameUITests: XCTestCase {
         shot("about")
         XCTAssertEqual(chinese(), [], "about")
         app.buttons["Privacy Policy"].firstMatch.tap()
-        pause(4)
+        let sentence = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'never uploaded'")).firstMatch
+        XCTAssertTrue(sentence.waitForExistence(timeout: 60), "the policy opens")
+        pause(1.5)
         shot("privacy")
+        XCTAssertTrue(sentence.exists && app.windows.firstMatch.frame.contains(sentence.frame), "at its English part")
         app.terminate()
         app.launch()
         XCTAssertTrue(app.buttons["Choose Photos"].firstMatch.waitForExistence(timeout: 120), "the app is ready again")

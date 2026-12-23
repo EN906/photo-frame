@@ -111,8 +111,11 @@
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('bokeh link ' + key + ': ' + gl.getProgramInfoLog(p));
     return st.prog[key] = { p: p, u: {} };
   }
+  // Nothing on the GPU can be used any more; the next call starts with a new context.
+  function forget() { st.gl = null; st.prog = {}; st.pool = []; st.keep = null; st.err = ''; }
   function init() {
-    if (st.gl || st.err) return st.gl;
+    if (st.gl && st.gl.isContextLost()) forget();
+    if (st.gl || (st.err && !st.worked)) return st.gl;
     try {
       var c = document.createElement('canvas');
       c.width = c.height = 1;
@@ -120,8 +123,8 @@
       if (!gl) throw new Error('no WebGL2');
       if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float render targets');
       if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096) throw new Error('GPU limits');
-      c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); st.gl = null; st.prog = {}; st.pool = []; st.keep = null; st.err = ''; });
-      st.gl = gl; st.vao = gl.createVertexArray(); st.fb = gl.createFramebuffer();
+      c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (st.gl === gl) forget(); });
+      st.gl = gl; st.vao = gl.createVertexArray(); st.fb = gl.createFramebuffer(); st.worked = true; st.err = '';
     } catch (e) {
       st.err = String(e && e.message || e);
       st.gl = null;
@@ -194,12 +197,12 @@
     return out;
   }
   // The working copy, the depth along its edges and the local floor of brightness: the same for any lens setting.
-  function prepare(d, w, h, depth, key) {
+  function prepare(d, w, h, depth, key, job) {
     var gl = st.gl, k = st.keep;
-    if (k && key && k.key === key && k.depth === depth.data) return k;
+    if (k && key && k.key === key && k.depth === depth.data) { job.small = k.small; return k; }
     if (k) { drop([k.I, k.D, k.H, k.M, k.F, k.E]); st.keep = null; }
     var s = Math.min(1, WORK / Math.max(w, h)), W = Math.max(1, Math.round(w * s)), H = Math.max(1, Math.round(h * s));
-    var small = s < 1 ? reduce(d, w, h, W, H) : new Uint8Array(d.buffer, d.byteOffset, w * h * 4);
+    var small = job.small || (job.small = s < 1 ? reduce(d, w, h, W, H) : new Uint8Array(d.buffer, d.byteOffset, w * h * 4).slice());
     var I = fill(make(W, H, gl.RGBA8), gl.RGBA, gl.UNSIGNED_BYTE, small);
     var low = make(depth.w, depth.h, gl.R32F), half = new Float32Array(depth.data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -222,16 +225,29 @@
     pass('fit', [F, E], { uI: I, uX: b, uSpan: s2 }, { uFrom: [W, H], uStep: win / 6 });
     pass('matte', M, { uI: I, uFit: F, uRim: E });
     give(a, b, x, y, C, s1, s2); drop([low]);
-    return st.keep = { key: key || '', depth: depth.data, W: W, H: H, I: I, D: D, H: Hi, M: M, F: F, E: E, Hh: H };
+    return st.keep = { key: key || '', depth: depth.data, small: small, W: W, H: H, I: I, D: D, H: Hi, M: M, F: F, E: E, Hh: H };
   }
   function radius(x, big, zone) { var a = Math.max(Math.abs(x) - zone, 0); return big * a * a / (a + KNEE) * (1 + KNEE); }
 
+  // iOS can take the graphics context away, when memory is short or the app was in the background. The work then goes on
+  // with a new one, from the first strip that is not done.
   function apply(d, w, h, depth, o) {
+    var job = { from: 0, above: null, small: null, paint: null };
+    try { render(d, w, h, depth, o, job); } catch (e) {
+      if (!e.lost) throw e;
+      forget();
+      render(d, w, h, depth, o, job);
+    }
+  }
+  function render(d, w, h, depth, o, job) {
     var gl = init();
     if (!gl) throw new Error('bokeh: ' + (st.err || 'unavailable'));
     if (w > gl.getParameter(gl.MAX_TEXTURE_SIZE)) throw new Error('bokeh: photo too wide');
     clearTimeout(st.idle);
-    var K = prepare(d, w, h, depth, o.key), W = K.W, H = K.Hh, big = MAXR * Math.max(W, H) * 1.4 / o.f * (o.scale || 1), lens = [o.focus, big, o.zone || 0, KNEE], i, side;
+    try { draw(gl, d, w, h, depth, o, job); } catch (e) { if (gl.isContextLost()) e.lost = true; throw e; }
+  }
+  function draw(gl, d, w, h, depth, o, job) {
+    var K = prepare(d, w, h, depth, o.key, job), W = K.W, H = K.Hh, big = MAXR * Math.max(W, H) * 1.4 / o.f * (o.scale || 1), lens = [o.focus, big, o.zone || 0, KNEE], i, side;
     // Which layers the photo has at all, on either side of the focus.
     var used = [{}, {}], top = [-1, -1], data = depth.data, lg = Math.log(STEP);
     for (i = 0; i < data.length; i++) {
@@ -243,7 +259,10 @@
       top[side] = Math.max(top[side], Math.floor(u) + 1);
     }
     var bg = get(W, H), fr = null, back = null, plain = o.linear ? 1 : 0, P = K.I;
-    if (o.paint) P = fill(make(W, H, gl.RGBA8), gl.RGBA, gl.UNSIGNED_BYTE, W < w || H < h ? reduce(o.paint, w, h, W, H) : new Uint8Array(o.paint.buffer, o.paint.byteOffset, w * h * 4));
+    if (o.paint) {
+      if (!job.paint) job.paint = W < w || H < h ? reduce(o.paint, w, h, W, H) : new Uint8Array(o.paint.buffer, o.paint.byteOffset, w * h * 4).slice();
+      P = fill(make(W, H, gl.RGBA8), gl.RGBA, gl.UNSIGNED_BYTE, job.paint);
+    }
     function spread(near, out) {
       var sw = Math.max(4, Math.round(W / 8)), sh = Math.max(4, Math.round(H / 8)), s = get(sw, sh, gl.RGBA16F, true);
       pass('seed', s, { uP: P, uD: K.D, uM: K.M }, { uFrom: [W, H], uLens: lens, '#uPlain': plain, '#uNear': near });
@@ -268,9 +287,11 @@
       spread(1, back);
     }
     // At full size, a strip at a time. The rows above a strip are kept from before they were changed.
-    var guide = !o.paint && w / W > 1.15, dst = o.paint || d, src = new Uint8Array(dst.buffer, dst.byteOffset, w * h * 4), above = null, S = make(w, Math.min(h, STRIP) + 2 * PAD, gl.RGBA8), Z = make(w, Math.min(h, STRIP), gl.RGBA8), blank = fr || bg;
+    var guide = !o.paint && w / W > 1.15, dst = o.paint || d, src = new Uint8Array(dst.buffer, dst.byteOffset, w * h * 4), above = job.above, S = make(w, Math.min(h, STRIP) + 2 * PAD, gl.RGBA8), Z = make(w, Math.min(h, STRIP), gl.RGBA8), blank = fr || bg;
     try {
-      for (var y0 = 0; y0 < h; y0 += STRIP) {
+      if (gl.isContextLost()) throw new Error('bokeh: WebGL failed');
+      var got = new Uint8Array(w * Math.min(h, STRIP) * 4);
+      for (var y0 = job.from; y0 < h; y0 += STRIP) {
         var y1 = Math.min(h, y0 + STRIP), end = Math.min(h, y1 + PAD);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
         if (above) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, PAD, gl.RGBA, gl.UNSIGNED_BYTE, above);
@@ -279,11 +300,14 @@
         pass('finish', Z, { uS: S, uI: K.I, uD: K.D, uFit: K.F, uRim: K.E, uBg: bg, uFr: blank, uFill: back || bg },
           { uLens: lens, '#uPlain': plain, uOut: [w, h], uFrom: [W, H], uTop: y0, uScale: w / W, '#uPad': PAD, '#uGuide': guide ? 1 : 0, '#uFront': fr ? 1 : 0 }, null, [w, y1 - y0]);
         gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
-        gl.readPixels(0, 0, w, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, src.subarray(y0 * w * 4, y1 * w * 4));
+        gl.readPixels(0, 0, w, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, got);
+        if (gl.isContextLost()) throw new Error('bokeh: WebGL failed');
+        src.set(got.subarray(0, w * (y1 - y0) * 4), y0 * w * 4);
+        job.from = y1; job.above = above;
       }
-      if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('bokeh: WebGL failed');
+      if (gl.getError() !== gl.NO_ERROR) throw new Error('bokeh: WebGL failed');
     } finally {
-      if (st.gl) {
+      if (st.gl === gl && !gl.isContextLost()) {
         drop([S, Z, P === K.I ? null : P]); give(bg, fr, back);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         if (!o.key) release();

@@ -101,7 +101,8 @@
 
   /* ---------- GL ---------- */
   function init() {
-    if (st.gl || st.err) return st.gl;
+    if (st.gl && st.gl.isContextLost()) forget();
+    if (st.gl || (st.err && !st.worked)) return st.gl;
     try {
       var c = document.createElement('canvas');
       c.width = c.height = 1;
@@ -110,8 +111,8 @@
       st.f32 = !!gl.getExtension('EXT_color_buffer_float');
       if (!st.f32 && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float render targets');
       if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 4) throw new Error('GPU limits');
-      c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); forget(); });
-      st.gl = gl; st.vao = gl.createVertexArray(); st.fb = gl.createFramebuffer();
+      c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (st.gl === gl) forget(); });
+      st.gl = gl; st.vao = gl.createVertexArray(); st.fb = gl.createFramebuffer(); st.worked = true; st.err = '';
     } catch (e) {
       st.err = String(e && e.message || e);
       st.gl = null;
@@ -217,7 +218,16 @@
   // Lets the page breathe, and keeps any one GPU job short enough for the phone's watchdog.
   function breathe() { st.gl.flush(); return new Promise(function (r) { setTimeout(r, 0); }); }
 
+  // iOS can take the graphics context away, when memory is short or the app was in the background. It then starts again
+  // with a new one.
   async function run(src, opt) {
+    try { return await once(src, opt); } catch (e) {
+      if (!e.lost) throw e;
+      forget();
+      return once(src, opt);
+    }
+  }
+  async function once(src, opt) {
     opt = opt || {};
     var gl = init();
     if (!gl) throw new Error('depth: ' + (st.err || 'unavailable'));
@@ -307,6 +317,9 @@
       if (gl.getError() !== gl.NO_ERROR || lost()) throw new Error('depth: WebGL inference failed');
       if (opt.progress) opt.progress(1);
       return out;
+    } catch (e) {
+      if (e.name !== 'AbortError' && lost()) e.lost = true;
+      throw e;
     } finally {
       st.busy--;
       if (!lost()) {
