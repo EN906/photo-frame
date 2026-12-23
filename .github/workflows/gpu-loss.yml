@@ -29,9 +29,9 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 pick.py); echo "ID=$ID" >> $GITHUB_ENV; xcrun simctl boot $ID
           mkdir -p probe/new probe/old && cp -r index.html privacy.html licenses.html manifest.webmanifest vendor fonts icons probe/new/
           git fetch -q --depth 1 origin main && git archive FETCH_HEAD index.html privacy.html licenses.html manifest.webmanifest vendor fonts icons | tar x -C probe/old
-          (xcodebuild build -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=x86_64 > build.log 2>&1; echo "build $?" >> build.log)
-          grep -E "error|BUILD" build.log | head; xcrun simctl bootstatus $ID | tail -1
-          nohup python3 probe/serve.py > server.log 2>&1 &
+          false && (xcodebuild build -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=x86_64 > build.log 2>&1; echo "build $?" >> build.log)
+          xcrun simctl bootstatus $ID | tail -1
+          nohup python3 probe/serve.py >> server.log 2>&1 &
           for i in $(seq 1 30); do sleep 1; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/new/ && break; done; cat server.log
       - name: Pages in Safari
         run: |
@@ -44,25 +44,14 @@ jobs:
             local seen="" n=0 g
             for i in $(seq 1 900); do g=$(gpu); if [ -n "$g" ] && [ "$g" != "$seen" ]; then seen=$g; sleep ${3:-0}; kill -$1 $g; n=$((n+1)); echo "---- $1 to $g" >> server.log; [ $n -ge $2 ] && return; fi; sleep 0.1; done; }
           fresh() { xcrun simctl terminate $ID com.apple.mobilesafari 2>/dev/null; pkill -9 -f 'simruntime.*com.apple.WebKit' ; sleep 3; }
-          say "probe"; open "http://127.0.0.1:8765/probe.html"; sleep 45; say "kill the graphics process $(gpu)"; kill -9 $(gpu); sleep 20; say "stop it $(gpu)"; kill -STOP $(gpu); sleep 50; shot probe
-          for V in old new; do
-            fresh; say "$V: plain start"; open "http://127.0.0.1:8765/$V/?plain"; sleep 35; shot $V-plain; say "$V: kill while open $(gpu)"; kill -9 $(gpu); sleep 20; shot $V-killed-open
-            fresh; say "$V: killed at the start, twice"; at_start KILL 2 0.6 & open "http://127.0.0.1:8765/$V/?killed"; sleep 60; wait; shot $V-killed-start
-            fresh; say "$V: no answer at the start"; at_start STOP 1 0.6 & open "http://127.0.0.1:8765/$V/?stopped"; sleep 100; wait; shot $V-stopped-start
-          done
-      - name: The app
-        if: ${{ !cancelled() }}
-        run: |
-          set +e
-          gpu() { pgrep -f 'simruntime.*com.apple.WebKit.GPU' | tail -1; }
-          at_start() { local seen="" n=0 g; for i in $(seq 1 900); do g=$(gpu); if [ -n "$g" ] && [ "$g" != "$seen" ]; then seen=$g; sleep $3; kill -$1 $g; n=$((n+1)); echo "$(date +%T) $1 to $g"; [ $n -ge $2 ] && return; fi; sleep 0.1; done; }
-          xcrun simctl terminate $ID com.apple.mobilesafari; pkill -9 -f 'simruntime.*com.apple.WebKit'; sleep 2
-          xcrun simctl install $ID dd/Build/Products/Debug-iphonesimulator/PhotoFrame.app
-          for W in "KILL 2 0.6 40" "STOP 1 0.6 90" "STOP 2 0.6 130"; do set -- $W
-            echo "== app: $1 $2 times at the start"; at_start $1 $2 $3 & xcrun simctl launch $ID io.github.en906.photoframe.dev; sleep $4; xcrun simctl io $ID screenshot --type=jpeg app-$1-$2.jpg > /dev/null 2>&1; xcrun simctl terminate $ID io.github.en906.photoframe.dev; pkill -9 -f 'simruntime.*com.apple.WebKit'; sleep 3; done
+          seen() { for i in $(seq 1 $3); do [ "$(grep -c "$2" $1)" -ge "${4:-1}" ] && return 0; sleep 0.2; done; echo "---- never saw $2" >> server.log; }
+          fresh; say "new: plain start"; open "http://127.0.0.1:8765/new/?plain"; sleep 35; say "new: kill while open $(gpu)"; kill -9 $(gpu); sleep 15; shot new-killed-open; say "new: no answer while open $(gpu)"; kill -STOP $(gpu); sleep 45; shot new-stopped-open
+          for V in new old; do for D in 0.2 0.8 2.0; do
+            fresh; say "$V: export, killed after $D s"; open "http://127.0.0.1:8765/$V/?export$D"; seen server.log "export$D.*EXPORT 1" 600 $([ $V = old ] && echo 2 || echo 1); sleep $D; kill -9 $(gpu); seen server.log "export$D.*END" 900 $([ $V = old ] && echo 2 || echo 1); shot $V-export-$D
+          done; done
       - name: Results in the log
         if: ${{ !cancelled() }}
         run: |
           cat server.log
-          mkdir -p small && cp server.log build.log small/; for f in *.jpg; do sips -Z 1000 -s formatOptions 70 "$f" --out "small/$f" >/dev/null; done || true
+          mkdir -p small && cp server.log small/; for f in *.jpg; do sips -Z 1000 -s formatOptions 70 "$f" --out "small/$f" >/dev/null; done || true
           echo "@@BEGIN"; tar czf - small | base64 -b 3000; echo "@@END"
