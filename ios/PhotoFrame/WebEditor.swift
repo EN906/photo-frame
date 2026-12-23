@@ -68,13 +68,18 @@ final class WebEditor: NSObject {
         }
     }
 
-    func add(_ photos: [IncomingPhoto]) {
-        call("window.pframe.add(items)", ["items": photos.map(\.message)])
-    }
+    /// Both return when the photos are open, or false when the page went away meanwhile.
+    func add(_ photos: [IncomingPhoto]) async -> Bool { await finish("await window.pframe.add(items)", ["items": photos.map(\.message)]) }
+    func restore(_ session: [String: Any]) async -> Bool { await finish("await window.pframe.restore(session)", ["session": session]) }
 
-    /// Returns when all of them are open again.
-    func restore(_ session: [String: Any]) async {
-        _ = try? await view.callAsyncJavaScript("await window.pframe.restore(session)", arguments: ["session": session], in: nil, contentWorld: .page)
+    private func finish(_ script: String, _ arguments: [String: Any]) async -> Bool {
+        do {
+            _ = try await view.callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: .page)
+            return true
+        } catch {
+            print("page:", script, error)
+            return false
+        }
     }
 }
 
