@@ -8199,7 +8199,7 @@ if ('serviceWorker' in navigator) {
 ['original','toolBar','ring'].forEach(function(i){new MutationObserver(function(){put(i+(document.getElementById(i).hidden?' off':' on'));}).observe(document.getElementById(i),{attributes:true,attributeFilter:['hidden']});});
 window.addEventListener('error',function(e){put('ERR '+e.message);});
 setInterval(function(){var t='TL '+L.join(' | ');if(t!==told){told=t;n.textContent=t;}},500);
-DepthNet.load=function(){return Promise.resolve();};DepthNet.tidy=function(){};DepthNet.run=async function(){var w=84,h=63,d=new Float32Array(w*h);for(var i=0;i<d.length;i++)d[i]=.2+Math.floor(i/w)/h;return {w:w,h:h,data:d};};
+window.RealDepth=Object.assign({},DepthNet);DepthNet.load=function(){return Promise.resolve();};DepthNet.tidy=function(){};DepthNet.run=async function(){var w=84,h=63,d=new Float32Array(w*h);for(var i=0;i<d.length;i++)d[i]=.2+Math.floor(i/w)/h;return {w:w,h:h,data:d};};
 })();</script>
 </body>
 </html>

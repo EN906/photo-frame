@@ -380,6 +380,38 @@ final class EditorTests: XCTestCase {
         }
     }
 
+    func testNumbers() async throws {
+        let told = try await js(#"""
+        const W = 1200, H = 1600, hz = 672, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+        const col = (r, a, b) => { g.fillStyle = 'rgb(' + r + ',' + a + ',' + b + ')'; }, shape = (p) => { g.beginPath(); p.forEach((q) => g.lineTo(q[0], q[1])); g.closePath(); g.fill(); };
+        col(178, 196, 214); g.fillRect(0, 0, W, H);
+        for (let x = 0, i = 0; x < W; x += 12, i++) { if (i % 2) col(120, 136, 150); else col(205, 214, 222); g.fillRect(x, 0, 6, hz); }
+        const rows = [...Array(15).keys()].map((k) => hz + (H - hz) * Math.pow(k / 14, 2)), side = (k, y) => 600 + k * 420 * (y - hz + 30) / (H - hz);
+        for (let r = 0; r < 14; r++) for (let k = -12; k < 12; k++) { if ((r + k) % 2 === 0) col(92, 64, 44); else col(196, 150, 96); shape([[side(k, rows[r]), rows[r]], [side(k + 1, rows[r]), rows[r]], [side(k + 1, rows[r + 1]), rows[r + 1]], [side(k, rows[r + 1]), rows[r + 1]]]); }
+        col(40, 28, 20); g.beginPath(); g.ellipse(627, 1381, 327, 55, 0, 0, 7); g.fill();
+        col(188, 40, 36); g.fillRect(360, 576, 504, 800); col(236, 226, 210);
+        for (let y = 576; y < 1376; y += 12) for (let x = 360; x < 864; x += 12) if ((x + y) / 12 % 2 === 1) g.fillRect(x, y, 12, Math.min(12, 1376 - y));
+        col(110, 22, 20); shape([[864, 576], [934, 526], [934, 1306], [864, 1376]]); col(226, 90, 80); shape([[360, 576], [430, 526], [934, 526], [864, 576]]);
+        const out = {}, gl = document.createElement('canvas').getContext('webgl2'), info = gl.getExtension('WEBGL_debug_renderer_info');
+        out.gpu = gl.getParameter(gl.RENDERER) + ' / ' + (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
+        out.ext = gl.getSupportedExtensions().filter((e) => /float|half/.test(e)).join();
+        out.high = [gl.FRAGMENT_SHADER, gl.VERTEX_SHADER].map((s) => { const p = gl.getShaderPrecisionFormat(s, gl.HIGH_FLOAT); return p.precision + ':' + p.rangeMax; }).join();
+        await RealDepth.load(async () => (await fetch('vendor/depth-s.bin?v=1')).arrayBuffer());
+        for (const long of [196, 616]) {
+          const t = performance.now(), o = await RealDepth.run(c, { long: long }), s = [];
+          for (let j = 0; j < 16; j++) for (let i = 0; i < 12; i++) s.push(+o.data[Math.floor((j + .5) / 16 * o.h) * o.w + Math.floor((i + .5) / 12 * o.w)].toFixed(3));
+          out['d' + long] = { w: o.w, h: o.h, ms: Math.round(performance.now() - t), s: s };
+        }
+        // The blur alone, with a depth that is known: the left half far away, the right half in focus.
+        const px = g.getImageData(0, 0, W, H), D = new Float32Array(120 * 160); for (let i = 0; i < D.length; i++) D[i] = i % 120 < 60 ? .1 : .9;
+        Bokeh.apply(px.data, W, H, { w: 120, h: 160, data: D }, { focus: .9, lo: .8, hi: 1.2, f: 1.4, light: .25, blades: 0, near: true, scale: 1, key: '' });
+        const rough = (x0, x1) => { let n = 0, v = 0; for (let y = 100; y < 400; y++) for (let x = x0; x < x1; x++) { v += Math.abs(px.data[4 * (y * W + x)] - px.data[4 * (y * W + x + 1)]); n++; } return +(v / n).toFixed(3); };
+        out.blur = [rough(60, 300), rough(700, 1100)];
+        return JSON.stringify(out);
+        """#) as? String
+        print("NUMBERS", told ?? "-")
+    }
+
     func testZoomRepairRuns() async throws {
         try await removeAll()
         model.add([try PhotoIntake.adopt(try photo(.jpeg, width: 640, height: 480, name: "IMG_1005.JPG"))])
