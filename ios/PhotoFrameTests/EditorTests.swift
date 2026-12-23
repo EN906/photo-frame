@@ -394,6 +394,7 @@ final class EditorTests: XCTestCase {
     // MARK: Lens blur
 
     /// A drawn room: a striped wall at the back, a floor that comes towards the viewer and a box with a fine pattern in front.
+    /// Its details say that the camera had focused on the wall, as it does when something in front has gaps.
     private func room(name: String) throws -> URL {
         let width = 1200, height = 1600, horizon = 672.0, space = CGColorSpace(name: CGColorSpace.sRGB)!
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
@@ -430,7 +431,11 @@ final class EditorTests: XCTestCase {
         let file = URL.temporaryDirectory.appending(path: name)
         try? FileManager.default.removeItem(at: file)
         let target = try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(target, context.makeImage()!, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+        let details: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: 0.95,
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifSubjectArea: [180, 250, 200, 200]] as [CFString: Any],
+        ]
+        CGImageDestinationAddImage(target, context.makeImage()!, details as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(target))
         return file
     }
@@ -451,6 +456,7 @@ final class EditorTests: XCTestCase {
         try await removeAll()
         let original = try room(name: "IMG_1008.JPG"), wall = CGRect(x: 60, y: 100, width: 240, height: 300), box = CGRect(x: 420, y: 700, width: 400, height: 500)
         let before = (try detail(original, wall), try detail(original, box))
+        XCTAssertNotNil((try properties(original)[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifSubjectArea], "the photo says where the camera focused")
         model.add([try PhotoIntake.adopt(original)])
         try await wait("photo added") { self.model.photoCount == 1 }
         try await setFrame(false)

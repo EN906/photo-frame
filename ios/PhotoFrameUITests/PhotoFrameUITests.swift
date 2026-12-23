@@ -62,6 +62,44 @@ final class PhotoFrameUITests: XCTestCase {
         pause(wait)
     }
 
+    /// Asks for a picture of the screen while a finger is still down, which a test cannot take itself. Whoever runs the
+    /// tests can make this folder and take one whenever a file turns up in it (see ios.yml).
+    private func look(_ name: String) { try? Data().write(to: URL(filePath: "/tmp/photoframe-look/" + name)) }
+
+    /// Two fingers enlarge the photo, holding the button shows the original, and what a finger paints stays sharp.
+    private func fingersOnThePhoto() {
+        let photo = onPage("邊框預覽"), small = onPage("縮回原本大小")
+        photo.pinch(withScale: 3, velocity: 3)
+        XCTAssertTrue(small.waitForExistence(timeout: 5), "two fingers enlarge the photo")
+        pause(1.5)
+        shot("zoomed")
+        small.tap()
+        pause(1)
+        XCTAssertFalse(small.exists, "the button makes it small again")
+        look("original")
+        onPage("按住看原圖").press(forDuration: 5)
+        pause(1)
+
+        let sharp = onPage("塗成清楚")
+        for _ in 0..<6 where !sharp.isHittable { app.webViews.firstMatch.swipeUp(); pause(1) }
+        sharp.tap()
+        let done = onPage("完成"), undo = onPage("退一筆")
+        XCTAssertTrue(done.waitForExistence(timeout: 20), "the brush is out")
+        pause(2)
+        shot("brush")
+        XCTAssertGreaterThanOrEqual(done.frame.minY, photo.frame.maxY - 1, "its buttons are below the photo")
+        XCTAssertFalse(undo.isEnabled, "nothing is painted yet")
+        look("painting")
+        let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
+        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 4)
+        pause(2)
+        shot("painted")
+        XCTAssertTrue(undo.isEnabled, "a stroke is there")
+        done.tap()
+        pause(3)
+        XCTAssertFalse(done.exists, "the brush is put away")
+    }
+
     // MARK: Tests
 
     func testChooseAdjustAndSave() throws {
@@ -85,6 +123,8 @@ final class PhotoFrameUITests: XCTestCase {
         pause(3)
         XCTAssertEqual(app.state, .runningForeground, "still running after the lens blur")
         shot("dof")
+        fingersOnThePhoto()
+        shot("dof-painted")
         tab("layout")
         onPage("顯示：畫框").tap()
         pause(5)
