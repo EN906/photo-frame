@@ -4026,7 +4026,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         if (graphicsLost()) throw new Error('graphics process ended');
         return r;
       }).catch(function (e) {
-        if (!again || (e && e.name === 'AbortError') || !graphicsLost()) throw e;
+        if (!again || (e && e.name === 'AbortError') || !(graphicsLost() || /^WebGL (context lost|inference failed)/.test(e && e.message))) throw e;
         again = false;
         console.warn('export again', e);
         return pause(1500).then(function () { forgetDrawings(); return run(); });
