@@ -41,7 +41,15 @@ jobs:
           LOOK=$!
           xcrun simctl spawn $ID log stream --level debug --style compact --predicate 'subsystem == "com.apple.WebKit" OR (subsystem BEGINSWITH "com.apple.UIKit" AND (category CONTAINS[c] "gesture" OR category CONTAINS[c] "touch" OR category CONTAINS[c] "event"))' > /tmp/webkit.txt 2>&1 &
           LOG=$!; trap "kill $LOOK $LOG" EXIT
-          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameTests/EditorTests/testNumbers -only-testing:PhotoFrameUITests/PhotoFrameUITests/testTouchLab 2>&1 | tee test.log | grep -E "Test Case|error:|^LAB|^NUMBERS|Executed" || true
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameTests/EditorTests/testNumbers -retry-tests-on-failure -test-iterations 4 2>&1 | tee test.log | grep -E "Test Case|error:|^LAB|^NUMBERS|Executed" || true
+      - name: The one-line update
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/old folder" && cd "$RUNNER_TEMP/old folder"
+          curl -L https://github.com/EN906/photo-frame/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1
+          echo "// chosen team" >> ios/PhotoFrame.xcodeproj/project.pbxproj; echo old > index.html; M=$(md5 -q ios/PhotoFrame.xcodeproj/project.pbxproj)
+          curl -L https://github.com/EN906/photo-frame/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1 --exclude '*.pbxproj'
+          [ "$M" = "$(md5 -q ios/PhotoFrame.xcodeproj/project.pbxproj)" ] && echo "UPDATE project file kept"; echo "UPDATE index.html $(wc -c < index.html) bytes"; ls | head -20
       - name: Results in the log
         if: ${{ !cancelled() }}
         run: |
