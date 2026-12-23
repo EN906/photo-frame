@@ -382,7 +382,7 @@ final class EditorTests: XCTestCase {
 
     func testNumbers() async throws {
         let told = try await js(#"""
-        let src = await (await fetch('vendor/bokeh.js?v=1')).text();
+        let src = ''; for (let i = 0; !src && i < 20; i++) { try { src = await (await fetch('vendor/bokeh.js?v=1')).text(); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); } }
         const swap = (a, b) => { if (src.split(a).length !== 2) throw new Error('no ' + a); src = src.replace(a, b); };
         swap('window.Bokeh = {', 'window.Bokeh2 = {');
         swap("    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n", "    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n    window.__pass(gl, key, list, w, h);\n");

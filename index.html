@@ -413,6 +413,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script>(function(){
+  var kept=[],add=EventTarget.prototype.addEventListener,rem=EventTarget.prototype.removeEventListener,pd=Event.prototype.preventDefault,cap=Element.prototype.setPointerCapture;
+  window.__v=1;
+  EventTarget.prototype.addEventListener=function(k,f,o){if(/^touch/.test(k))kept.push([this,k,f,o]);return add.call(this,k,f,o);};
+  Event.prototype.preventDefault=function(){if(window.__v===5&&this.type==='pointerdown')return;return pd.call(this);};
+  Element.prototype.setPointerCapture=function(i){if(window.__v===6)return;return cap.call(this,i);};
+  window.__variant=function(n){window.__v=n;kept.forEach(function(l){if(l[0].id!=='stageInner')return;rem.call(l[0],l[1],l[2]);var end=/end|cancel/.test(l[1]),passive=(n===2&&end)||(n===3&&l[1]!=='touchstart');if(n===4)return;add.call(l[0],l[1],l[2],passive?{passive:true}:l[3]);});};
+})();</script>
 <script src="vendor/exifr.full.umd.js"></script>
 <script src="vendor/stackblur.min.js"></script>
 <script src="vendor/pico.js"></script>
@@ -8215,8 +8223,9 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <div id="tl" role="status" style="position:fixed;left:0;top:45%;width:2px;height:2px;overflow:hidden;opacity:.02;pointer-events:none;font-size:1px"></div>
-<script>(function(){var L=[],t0=performance.now(),n=document.getElementById('tl'),told='';function put(s){L.push(Math.round(performance.now()-t0)+' '+s);if(L.length>60)L.shift();}
-['touchstart','touchend','touchcancel','pointerdown','pointerup','pointercancel','mousemove','mouseover','mousedown','mouseup','click','lostpointercapture','gesturestart','gestureend','scroll'].forEach(function(k){window.addEventListener(k,function(e){var q=e.target||{};put(k+':'+(q.id||(q.dataset&&q.dataset.zone)||q.tagName||'?')+(e.clientX!==undefined?'@'+Math.round(e.clientX)+','+Math.round(e.clientY):'')+(e.pointerId!==undefined?'#'+(e.pointerId%1000)+e.pointerType+(e.isPrimary?'':'*'):'')+(e.touches?' n'+e.touches.length:'')+(k==='scroll'?' '+Math.round(scrollY):''));},true);});
+<div style="position:fixed;left:2px;bottom:150px;z-index:99;display:grid;gap:2px"><button type="button" style="width:30px;height:22px;font-size:10px" onclick="__variant(1);__put('variant 1')">V1</button><button type="button" style="width:30px;height:22px;font-size:10px" onclick="__variant(2);__put('variant 2')">V2</button><button type="button" style="width:30px;height:22px;font-size:10px" onclick="__variant(3);__put('variant 3')">V3</button><button type="button" style="width:30px;height:22px;font-size:10px" onclick="__variant(4);__put('variant 4')">V4</button><button type="button" style="width:30px;height:22px;font-size:10px" onclick="__variant(5);__put('variant 5')">V5</button><button type="button" style="width:30px;height:22px;font-size:10px" onclick="__variant(6);__put('variant 6')">V6</button></div>
+<script>(function(){var L=[],t0=performance.now(),n=document.getElementById('tl'),told='';function put(s){L.push(Math.round(performance.now()-t0)+' '+s);if(L.length>40)L.shift();}window.__put=put;
+['mousedown','click'].forEach(function(k){window.addEventListener(k,function(e){var q=e.target||{};put(k+':'+(q.id||(q.dataset&&q.dataset.zone)||q.tagName||'?')+'@'+Math.round(e.clientX)+','+Math.round(e.clientY));},true);});
 ['original','toolBar','ring'].forEach(function(i){new MutationObserver(function(){put(i+(document.getElementById(i).hidden?' off':' on'));}).observe(document.getElementById(i),{attributes:true,attributeFilter:['hidden']});});
 window.addEventListener('error',function(e){put('ERR '+e.message);});
 setInterval(function(){var t='TL '+L.join(' | ');if(t!==told){told=t;n.textContent=t;}},500);

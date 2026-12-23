@@ -221,12 +221,15 @@
   // Lets the page breathe, and waits until the GPU has done what it was given. Otherwise a slow one gets a queue of many
   // seconds, the screen stands still, and after 30 seconds without an answer iOS takes the graphics away.
   function breathe() {
-    var gl = st.gl, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), since = performance.now();
+    var gl = st.gl, mark = st.blind ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), since = performance.now();
     gl.flush();
     return new Promise(function (done) {
       (function look() {
         setTimeout(function () {
-          if (mark && !gl.isContextLost() && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - since < 25000) return look();
+          if (mark && !gl.isContextLost() && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED) {
+            if (performance.now() - since < 15000) return look();
+            st.blind = true; // nothing takes that long: this browser does not say when it is done
+          }
           if (mark) gl.deleteSync(mark);
           done();
         }, 0);

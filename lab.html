@@ -1,7 +1,0 @@
-<div id="tl" role="status" style="position:fixed;left:0;top:45%;width:2px;height:2px;overflow:hidden;opacity:.02;pointer-events:none;font-size:1px"></div>
-<script>(function(){var L=[],t0=performance.now(),n=document.getElementById('tl'),told='';function put(s){L.push(Math.round(performance.now()-t0)+' '+s);if(L.length>60)L.shift();}
-['touchstart','touchend','touchcancel','pointerdown','pointerup','pointercancel','mousemove','mouseover','mousedown','mouseup','click','lostpointercapture','gesturestart','gestureend','scroll'].forEach(function(k){window.addEventListener(k,function(e){var q=e.target||{};put(k+':'+(q.id||(q.dataset&&q.dataset.zone)||q.tagName||'?')+(e.clientX!==undefined?'@'+Math.round(e.clientX)+','+Math.round(e.clientY):'')+(e.pointerId!==undefined?'#'+(e.pointerId%1000)+e.pointerType+(e.isPrimary?'':'*'):'')+(e.touches?' n'+e.touches.length:'')+(k==='scroll'?' '+Math.round(scrollY):''));},true);});
-['original','toolBar','ring'].forEach(function(i){new MutationObserver(function(){put(i+(document.getElementById(i).hidden?' off':' on'));}).observe(document.getElementById(i),{attributes:true,attributeFilter:['hidden']});});
-window.addEventListener('error',function(e){put('ERR '+e.message);});
-setInterval(function(){var t='TL '+L.join(' | ');if(t!==told){told=t;n.textContent=t;}},500);
-})();</script>
