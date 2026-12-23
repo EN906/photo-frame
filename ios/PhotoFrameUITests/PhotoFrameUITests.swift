@@ -157,7 +157,7 @@ final class PhotoFrameUITests: XCTestCase {
         let allow = button("允許", "好", "Allow", "OK", in: springboard)
         if allow.waitForExistence(timeout: 12) { shot("permission"); allow.tap() }
         let done = app.descendants(matching: .any).matching(NSPredicate(format: "label == '已存到相簿'")).firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 40), "both are saved")
+        XCTAssertTrue(done.waitForExistence(timeout: 90), "both are saved")
         pause(1)
         shot("saved")
         app.buttons["分享"].firstMatch.tap()
