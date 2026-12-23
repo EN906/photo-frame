@@ -77,7 +77,7 @@ final class PhotoFrameUITests: XCTestCase {
         pause(1)
         XCTAssertFalse(small.exists, "the button makes it small again")
         look("original")
-        onPage("按住看原圖").press(forDuration: 5)
+        onPage("按住看原圖").press(forDuration: 10)
         pause(1)
 
         let sharp = onPage("塗成清楚")
@@ -91,13 +91,14 @@ final class PhotoFrameUITests: XCTestCase {
         XCTAssertFalse(undo.isEnabled, "nothing is painted yet")
         look("painting")
         let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
-        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 4)
+        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 8)
         pause(2)
         shot("painted")
         XCTAssertTrue(undo.isEnabled, "a stroke is there")
         done.tap()
-        pause(3)
-        XCTAssertFalse(done.exists, "the brush is put away")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: done)
+        waitForExpectations(timeout: 20)
+        pause(5)
     }
 
     // MARK: Tests

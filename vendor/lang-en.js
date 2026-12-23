@@ -292,7 +292,7 @@ window.PF_EN = {
   '前面的東西也模糊': 'Blur things in front too',
   '參數列的光圈改成這個數字': 'Show this f-number in the info line',
   '手動修正': 'Touch up by hand',
-  '有地方判斷錯了，就用手塗。塗的時候會先顯示沒有模糊的照片，藍綠色是會保持清楚的地方。兩指可以放大照片，細的地方用小筆刷慢慢塗。': 'If something was judged wrong, paint over it. While you paint, the photo is shown without the blur; teal marks what stays sharp. Zoom in with two fingers and use a small brush for fine parts.',
+  '有地方判斷錯了，就用手塗。塗的時候會先顯示沒有模糊的照片，藍綠色是會保持清楚的地方。電線、欄杆這種細的東西，用 5% 以下的筆刷沿著它畫過去，會自動對準。兩指可以放大照片。': 'If something was judged wrong, paint over it. While you paint, the photo is shown without the blur; teal marks what stays sharp. Run a brush of 5% or less along thin things such as cables and railings, and it keeps to them by itself. Zoom in with two fingers.',
   '塗成清楚': 'Paint sharp',
   '塗成模糊': 'Paint blurred',
   '擦掉塗抹': 'Erase paint',
