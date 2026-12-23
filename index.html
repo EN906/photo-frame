@@ -8178,6 +8178,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function init() {
     previewCanvas = $('#preview');
     stageInner = $('#stageInner');
+    // When a button turns up while a finger is dragging (↺ beside a slider, say), iOS takes that for what the next tap
+    // was meant to do, and the tap presses nothing. It starts afresh once the page hears about every finger.
+    window.addEventListener('touchstart', function () {}, { passive: true });
     initZoom();
     initOriginal();
     initWbPick();
