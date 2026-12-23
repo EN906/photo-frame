@@ -1,0 +1,58 @@
+# What the page is told by fingers on iOS 18. Nothing is signed or published.
+name: Touch lab
+on:
+  push:
+    branches: [ios-probe]
+    paths: ['probe-touch', '.github/workflows/touch-lab.yml']
+permissions:
+  contents: read
+concurrency:
+  group: touch-lab
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVICE: iPhone 16 Pro
+      RUNTIME: iOS-18-6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulator
+        run: |
+          cat > pick.py <<'PY'
+          import json, os, sys
+          d = json.load(sys.stdin)['devices']
+          print([x['udid'] for k, v in sorted(d.items()) if os.environ['RUNTIME'] in k for x in v if x['name'] == os.environ['DEVICE']][0])
+          PY
+          ID=$(xcrun simctl list devices available -j | python3 pick.py); echo "ID=$ID" >> $GITHUB_ENV
+          P=~/Library/Developer/CoreSimulator/Devices/$ID/data/Library/Preferences; mkdir -p $P; G=$P/.GlobalPreferences.plist
+          [ -f $G ] || plutil -create binary1 $G
+          plutil -replace AppleLanguages -json '["zh-Hant-TW"]' $G && plutil -replace AppleLocale -string zh_TW $G
+          xcrun simctl boot $ID
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=x86_64 2>&1 | tee build.log | grep -E "error|BUILD|SUCCEEDED|FAILED" | head -40
+          xcrun simctl bootstatus $ID | tail -1
+          mkdir -p /tmp/photoframe-look live
+          (while sleep 0.2; do for F in /tmp/photoframe-look/*; do [ -e "$F" ] || continue; for N in 1 2 3 4; do xcrun simctl io $ID screenshot --type=png "live/$(basename "$F")-$N.png"; sleep 1; done; rm -f "$F"; done; done) > look.log 2>&1 &
+          LOOK=$!; trap "kill $LOOK" EXIT
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameUITests/PhotoFrameUITests/testTouchLab 2>&1 | tee test.log | grep -E "Test Case|error:|^LAB|Executed" || true
+      - name: Results in the log
+        if: ${{ !cancelled() }}
+        run: |
+          cat > names.py <<'PY'
+          import json, os, re, sys
+          d = sys.argv[1]; os.makedirs('shots', exist_ok=True)
+          for t in json.load(open(d + '/manifest.json')):
+              for a in t.get('attachments', []):
+                  old, name = a['exportedFileName'], a.get('suggestedHumanReadableName', a['exportedFileName'])
+                  name = re.sub(r'_\d+_[0-9A-F-]{36}', '', name)
+                  if re.search(r'\.(png|jpe?g)$', name) and os.path.exists(d + '/' + old): os.rename(d + '/' + old, 'shots/' + t.get('testIdentifier', 't').split('/')[-1].replace('()', '')[4:] + '-' + name)
+          PY
+          xcrun xcresulttool export attachments --path r.xcresult --output-path out > /dev/null && python3 names.py out || true
+          mkdir -p small; cp *.log small/ || true
+          for f in shots/*.png shots/*.jpeg live/*.png; do [ -f "$f" ] && sips -Z 1300 -s format jpeg -s formatOptions 70 "$f" --out "small/$(basename "${f%.*}").jpg" >/dev/null; done || true
+          echo "@@BEGIN"; tar czf - small | base64 -b 3000; echo "@@END"
