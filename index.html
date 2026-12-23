@@ -266,6 +266,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 .tb .btn.ico svg{width:20px;height:20px}
 .tb .btn[aria-pressed=true]:not(.primary){background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .tb .val{min-width:3.1em}
+#toolSize{min-height:38px}
 #zoneText{flex:1 1 auto;font-size:.86rem;line-height:1.35;min-width:0}
 #toolModes{display:flex;flex:1 1 auto;gap:2px;padding:2px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);min-width:0}
 #toolModes button{flex:1 1 auto;min-width:0;min-height:34px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:.88rem;white-space:nowrap;cursor:pointer}
@@ -3271,6 +3272,15 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (zoomed && view.z > 1) long = Math.max(long, Math.min(2600, long * view.z, side * dims(currentPrev).w / L.photo.w));
     return { w: Math.floor(L.W * k * 100) / 100, h: Math.floor(L.H * k * 100) / 100, long: Math.round(long) };
   }
+  // Once the screen has been drawn again: what was touched shows at once, and something that takes a while comes then.
+  function soon(f) { requestAnimationFrame(function () { setTimeout(f, 0); }); }
+  // The photo as it is drawn now, fitted into a stage that has just changed its size.
+  function refit() {
+    if (!currentPrev) return;
+    var d = dims(currentPrev), fit = previewFit(frameLayout(d.w, d.h, S), false);
+    if (fit) { previewCanvas.style.width = fit.w + 'px'; previewCanvas.style.height = fit.h + 'px'; }
+    applyView();
+  }
   var waited = 0;
   function renderPreview() {
     var my = ++gen;
@@ -5076,7 +5086,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     $('#toolUndo').disabled=painting()?!S.dof.marks.length:!(z&&z.strokes.length);
   }
   function setTool(kind){
-    var was=tool;
+    var was=tool,brush0=painting();
     stroke=null;hideFinger();
     if(kind)setWbPick(null);
     tool=kind;
@@ -5084,9 +5094,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     stageInner.classList.toggle('drawing',!!tool);
     refreshToolBar();
     $$('[data-zone]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.zone===kind));});
-    // The stage changes its size with the brush, and while painting for 散景 the photo is shown without the blur.
-    if(was!==tool)requestRender();
-    renderMask();
+    if(was===tool||(brush0&&painting())){renderMask();return;}
+    // The stage changes its size with the brush, and while painting for 散景 the photo is shown without the blur. The
+    // buttons and the size change at once, what has to be worked out comes after that.
+    refit();
+    if(!painting())renderMask();
+    soon(function(){requestRender();if(painting())renderMask();});
   }
   function dropStroke(){if(stroke){stroke=null;hideFinger();renderMask();}}
   /* What a finger covers: the brush at its real size where it paints, and an enlarged view of that place in a corner. */
@@ -5190,7 +5203,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       add(e);hideFinger();
       stroke.points=stroke.points.map(function(v){return Math.round(v*1e4)/1e4;});
       if(painting()){
-        S.dof.marks=S.dof.marks.concat([stroke]);stroke=null;changed('dof.marks');renderMask();return;
+        // What was drawn stays until it is worked out what it covers.
+        S.dof.marks=S.dof.marks.concat([stroke]);stroke=null;changed('dof.marks');soon(renderMask);return;
       }
       stroke.erase=!!stroke.erase;
       var z=fixOf(currentPhoto()).zone || {line:stroke.erase?0:1,strokes:[]};
@@ -5210,7 +5224,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       clearTimeout(ringTimer);ringTimer=setTimeout(function(){if(!stroke)hideFinger();},900);
     };
     $('#toolSnap').onclick=function(){snapEdges=!snapEdges;refreshToolBar();};
-    $('#toolEye').onclick=function(){toolEye=!toolEye;refreshToolBar();requestRender();renderMask();};
+    $('#toolEye').onclick=function(){toolEye=!toolEye;refreshToolBar();soon(function(){requestRender();renderMask();});};
     $('#toolUndo').onclick=function(){
       if(painting()){S.dof.marks=S.dof.marks.slice(0,-1);changed('dof.marks');renderMask();}
       else {var z=fixOf(currentPhoto()).zone;if(z&&z.strokes.length)editZone({line:z.line,strokes:z.strokes.slice(0,-1)});}
