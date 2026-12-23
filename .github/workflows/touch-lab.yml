@@ -39,7 +39,7 @@ jobs:
           mkdir -p /tmp/photoframe-look live
           (while sleep 0.2; do for F in /tmp/photoframe-look/*; do [ -e "$F" ] || continue; for N in 1 2 3 4; do xcrun simctl io $ID screenshot --type=png "live/$(basename "$F")-$N.png"; sleep 1; done; rm -f "$F"; done; done) > look.log 2>&1 &
           LOOK=$!; trap "kill $LOOK" EXIT
-          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameTests/EditorTests/testNumbers 2>&1 | tee test.log | grep -E "Test Case|error:|^LAB|^NUMBERS|Executed" || true
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -only-testing:PhotoFrameTests/EditorTests/testNumbers -only-testing:PhotoFrameUITests/PhotoFrameUITests/testTouchLab 2>&1 | tee test.log | grep -E "Test Case|error:|^LAB|^NUMBERS|Executed" || true
       - name: Results in the log
         if: ${{ !cancelled() }}
         run: |
