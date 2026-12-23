@@ -1,0 +1,46 @@
+# Runs one test on iOS 18 only, for quick answers. Nothing is signed or published.
+name: One test
+on:
+  push:
+    branches: [ios-probe]
+    paths: ['ios/PhotoFrameTests/**', 'vendor/bokeh.js', 'vendor/depth.js', '.github/workflows/one-test.yml']
+permissions:
+  contents: read
+concurrency:
+  group: one-test
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVICE: iPhone 16 Pro
+      RUNTIME: iOS-18-6
+      ONLY: PhotoFrameTests/EditorTests/testLensBlurSoftensTheBackgroundOnly
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulator
+        run: |
+          cat > pick.py <<'PY'
+          import json, os, sys
+          d = json.load(sys.stdin)['devices']
+          print([x['udid'] for k, v in sorted(d.items()) if os.environ['RUNTIME'] in k for x in v if x['name'] == os.environ['DEVICE']][0])
+          PY
+          ID=$(xcrun simctl list devices available -j | python3 pick.py); echo "ID=$ID" >> $GITHUB_ENV; xcrun simctl boot $ID
+          sysctl -n machdep.cpu.brand_string hw.ncpu; system_profiler SPDisplaysDataType | head -20
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=x86_64 2>&1 | tee build.log | grep -E "error|BUILD|SUCCEEDED|FAILED" | head -40
+          xcrun simctl bootstatus $ID
+          for I in 1 2; do
+            xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r$I.xcresult -only-testing:$ONLY 2>&1 | tee test$I.log | grep -E "Test Case|error:|^LENS BLUR|Executed" || true
+          done
+      - name: Results in the log
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun simctl spawn $ID log show --last 12m --predicate 'process CONTAINS "WebKit"' --style compact 2>/dev/null | grep -i -E "lost|hang|unrespons|terminat|jetsam|gpu" | tail -40 | cut -c1-300 || true
+          mkdir -p small; cp *.log small/ || true; xcrun xcresulttool export attachments --path r1.xcresult --output-path out > /dev/null || true
+          n=0; for F in out/*.jpg out/*.jpeg out/*.png; do [ -f "$F" ] && { n=$((n+1)); sips -Z 1200 -s format jpeg "$F" --out "small/$n.jpg" >/dev/null; }; done || true
+          echo "@@BEGIN"; tar czf - small | base64 -b 3000; echo "@@END"
