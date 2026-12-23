@@ -414,13 +414,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>(function(){
-  var v=window.__lab||'a',add=EventTarget.prototype.addEventListener,cap=Element.prototype.setPointerCapture;
-  EventTarget.prototype.addEventListener=function(k,f,o){
-    if(/^touch/.test(k)&&this.id==='stageInner'){if(v==='0')return;if(v==='e'&&/end|cancel/.test(k))o={passive:true};}
-    return add.call(this,k,f,o);
-  };
-  if(v==='c')Element.prototype.setPointerCapture=function(){};
-  if(v==='w')add.call(window,'touchstart',function(){},{passive:true});
+  // Lab a: without the listener that hears every finger.
+  var v=window.__lab||'f',add=EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener=function(k,f,o){if(v==='a'&&k==='touchstart'&&this===window)return;return add.call(this,k,f,o);};
 })();</script>
 <script src="vendor/exifr.full.umd.js"></script>
 <script src="vendor/stackblur.min.js"></script>
@@ -8188,6 +8184,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function init() {
     previewCanvas = $('#preview');
     stageInner = $('#stageInner');
+    // When a button turns up while a finger is dragging (↺ beside a slider, say), iOS takes that for what the next tap
+    // was meant to do, and the tap presses nothing. It starts afresh once the page hears about every finger.
+    window.addEventListener('touchstart', function () {}, { passive: true });
     initZoom();
     initOriginal();
     initWbPick();
@@ -8226,10 +8225,9 @@ if ('serviceWorker' in navigator) {
 </script>
 <div id="tl" role="status" style="position:fixed;left:0;top:45%;width:2px;height:2px;overflow:hidden;opacity:.02;pointer-events:none;font-size:1px"></div>
 <script>(function(){var L=[],n=document.getElementById('tl'),told='';function put(s){L.push(new Date().toISOString().slice(11,23)+' '+s);if(L.length>40)L.shift();}window.__put=put;
-['mousedown','click'].forEach(function(k){window.addEventListener(k,function(e){var q=e.target||{};put(k+':'+(q.id||(q.dataset&&q.dataset.zone)||q.tagName||'?')+'@'+Math.round(e.clientX)+','+Math.round(e.clientY));},true);});
+['mousedown','click','change'].forEach(function(k){window.addEventListener(k,function(e){var q=e.target||{};put(k+':'+(q.id||(q.dataset&&q.dataset.zone)||(q.tagName||'?')+' '+(q.textContent||'').slice(0,8))+(e.clientX===undefined?'':'@'+Math.round(e.clientX)+','+Math.round(e.clientY)));},true);});
 ['original','toolBar','ring'].forEach(function(i){new MutationObserver(function(){put(i+(document.getElementById(i).hidden?' off':' on'));}).observe(document.getElementById(i),{attributes:true,attributeFilter:['hidden']});});
 window.addEventListener('error',function(e){put('ERR '+e.message);});
-var was=performance.now();setInterval(function(){var now=performance.now();if(now-was>1200)put('busy '+Math.round(now-was));was=now;},250);
 setInterval(function(){var t='TL '+L.join(' | ');if(t!==told){told=t;n.textContent=t;}},500);
 })();</script>
 </body>

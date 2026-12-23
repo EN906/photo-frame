@@ -382,11 +382,14 @@ final class EditorTests: XCTestCase {
 
     func testNumbers() async throws {
         let told = try await js(#"""
-        let src = ''; for (let i = 0; !src && i < 20; i++) { try { src = await (await fetch('vendor/bokeh.js?v=1')).text(); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); } }
+        const all = [], get = async (f) => { for (let i = 0; i < 20; i++) { try { return await (await fetch(f)).text(); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); } } throw new Error('no ' + f); };
+        async function one(name) {
+        let src = await get(name); const told = []; const at = performance.now();
+        function go() {
         const swap = (a, b) => { if (src.split(a).length !== 2) throw new Error('no ' + a); src = src.replace(a, b); };
         swap('window.Bokeh = {', 'window.Bokeh2 = {');
         swap("    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n", "    gl.drawArrays(gl.TRIANGLES, 0, 3);\n    gl.disable(gl.BLEND);\n    window.__pass(gl, key, list, w, h);\n");
-        const told = [];
+        let last = performance.now();
         window.__pass = (gl, key, list, w, h) => {
           const row = [key, w, h];
           list.forEach((t, k) => {
@@ -398,7 +401,7 @@ final class EditorTests: XCTestCase {
             row.push(m.map((v) => +v.toPrecision(4)), q.map((v) => +v.toPrecision(3)));
           });
           gl.readBuffer(gl.COLOR_ATTACHMENT0);
-          row.push(gl.getError()); told.push(row);
+          row.push(gl.getError(), Math.round(performance.now() - last)); last = performance.now(); told.push(row);
         };
         new Function(src)();
         const W = 600, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -407,7 +410,14 @@ final class EditorTests: XCTestCase {
         const px = g.getImageData(0, 0, W, H), D = new Float32Array(60 * 80); for (let i = 0; i < D.length; i++) D[i] = i % 60 < 30 ? .1 : .9;
         Bokeh2.apply(px.data, W, H, { w: 60, h: 80, data: D }, { focus: .9, lo: .8, hi: 1.2, f: 1.4, light: .25, blades: 0, near: true, scale: 1, key: '' });
         let n = 0, v = 0; for (let y = 100; y < 700; y++) for (let x = 40; x < 200; x++) { v += Math.abs(px.data[4 * (y * W + x)] - px.data[4 * (y * W + x + 1)]); n++; }
-        return JSON.stringify({ rough: +(v / n).toFixed(3), passes: told });
+        return { rough: +(v / n).toFixed(3) };
+        
+        }
+        let r; try { r = go(); } catch (e) { r = { error: String(e && e.message || e) }; }
+        r.name = name; r.ms = Math.round(performance.now() - at); r.passes = told; all.push(r);
+        }
+        for (const f of ['vendor/bokeh.js?v=1', 'vendor/bokeh-old.js?v=1', 'vendor/bokeh.js?v=2', 'vendor/bokeh.js?v=3']) { try { await one(f); } catch (e) { all.push({ name: f, error: String(e) }); } await new Promise((r) => setTimeout(r, 2500)); }
+        return JSON.stringify(all);
         """#) as? String
         print("NUMBERS", told ?? "-")
     }

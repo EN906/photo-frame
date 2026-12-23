@@ -105,13 +105,12 @@ final class PhotoFrameUITests: XCTestCase {
 
     func testTouchLab() throws {
         let photo = onPage("邊框預覽"), done = onPage("完成"), sharp = onPage("塗成清楚")
-        func now() -> String { Date.now.formatted(.iso8601.time(includingFractionalSeconds: true)) }
         func told(_ name: String) {
             pause(1.5)
             let log = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'TL '")).firstMatch
-            print("LAB", name, "bar", done.exists, "::", log.exists ? log.label.components(separatedBy: " | ").suffix(9).joined(separator: " | ") : "-")
+            print("LAB", name, "bar", done.exists, "::", log.exists ? log.label.components(separatedBy: " | ").suffix(7).joined(separator: " | ") : "-")
         }
-        for (n, v) in ["a", "n", "w", "a", "e", "c", "0", "w", "a"].enumerated() {
+        for (n, v) in ["a", "f", "a", "f", "f"].enumerated() {
             app.terminate()
             app.launchEnvironment["LAB"] = v
             launch()
@@ -120,20 +119,25 @@ final class PhotoFrameUITests: XCTestCase {
             onPage("顯示：散景").tap()
             pause(6)
             let name = "\(n)\(v)"
+            let aperture = app.webViews.sliders.matching(NSPredicate(format: "label BEGINSWITH '光圈'")).firstMatch, back = app.webViews.staticTexts["後面"].firstMatch
+            for _ in 0..<4 where !aperture.isHittable || !back.isHittable { app.webViews.firstMatch.swipeUp(velocity: .slow); pause(1) }
+            if n == 0 { print("SLIDERS", app.webViews.sliders.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" }, "BACK", back.exists, back.frame) }
+            aperture.adjust(toNormalizedSliderPosition: 0.35)
+            pause(2)
+            back.tap()
+            told(name + " slider, tap")
+            back.tap()
+            told(name + " slider, tap again")
             for _ in 0..<6 where !sharp.isHittable { app.webViews.firstMatch.swipeUp(); pause(1) }
             sharp.tap()
             guard done.waitForExistence(timeout: 20) else { told(name + " no bar"); shot(name); continue }
             pause(3)
-            if v != "n" {
-                let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
-                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 1)
-                pause(3)
-            }
-            print("LAB", name, "tap", now())
+            let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 1)
+            pause(3)
             done.tap()
-            print("LAB", name, "tapped", now())
-            told(name)
-            if done.exists { shot(name); print("LAB", name, "tap again", now()); done.tap(); print("LAB", name, "tapped again", now()); told(name + ", again") }
+            told(name + " stroke, tap")
+            if done.exists { shot(name); done.tap(); told(name + " stroke, tap again") }
         }
     }
 
