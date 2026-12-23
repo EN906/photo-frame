@@ -61,13 +61,15 @@ https://en906.github.io/photo-frame/
 
 ### Android App 版
 
-1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.3 版，約 3 MB）。
+1. 用 Android 手機點這裡下載：[photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)（1.4.1 版，約 4 MB）。
 2. 打開下載的檔案。第一次會要你允許瀏覽器（或檔案管理員）「安裝不明應用程式」，允許後按「安裝」。需要 Android 10 以上。
-3. 裝過 1.0 或 1.1 版的話，要先解除安裝舊版再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
+3. 已經裝了 1.2 以後的版本，直接安裝就會更新，設定會留著。1.0 和 1.1 版要先解除安裝再裝：1.2 版起換了新的簽署金鑰，Android 不讓不同金鑰的版本直接覆蓋。解除安裝會清掉舊版 App 裡記住的設定、Logo 和浮水印圖片。
 
-App 版目前停在 1.3 版、暫停更新，之後的新功能（例如「德味」這組濾鏡）先只加在網頁版；1.3 版照常能用。App 版和網頁版的差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+裝好以後，App 會自己認出這支手機的品牌和機型，範例照片和這支手機拍的照片都會直接帶出來。認錯了，到「照片」裡的「這支手機」改一次就好。別支手機拍的照片如果只寫型號代號，也會盡量換成一般看得懂的名稱。這些都在手機裡查，不會連網。
 
-照片也可以從別的 App 傳進來（1.3 版起）：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
+濾鏡、風格、畫框和修復都和網頁版一樣。差別是「存到相簿」會直接存進相簿的「Pictures/參數邊框」，另外多一個「分享」按鈕，可以直接傳到 LINE、IG 或其他 App。不想安裝的話，用 Chrome 打開網址也能用，只是只能分享、不能直接存進相簿。
+
+照片也可以從別的 App 傳進來：在相簿或相機 App 裡按「分享」選「參數邊框」，一次可以傳很多張；相簿的「編輯」/「用其他應用程式編輯」也看得到「參數邊框」。網頁版用 Chrome 安裝到主畫面（選單 →「安裝應用程式」或「加到主畫面」）後，「分享」選單裡一樣會有「參數邊框」。
 
 要確認 APK 是本人發布的：簽署憑證的 SHA-256 指紋是
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`。
@@ -76,7 +78,7 @@ App 版目前停在 1.3 版、暫停更新，之後的新功能（例如「德�
 
 改了任何檔案，把 `sw.js` 第二行的 CACHE 名稱也改掉（例如在後面加 `-2`），再推到 `gh-pages` 分支（`main` 也一起更新）。手機上把 App 完全關掉、再打開，就會換成新版。
 
-Android App 版是用同一份網頁打包的，打包方式在 [`android/README.md`](android/README.md)。App 版目前暫停更新，網頁版的新功能要等重新打包後才會出現在 App 裡。
+Android App 版是用同一份網頁打包的，打包方式在 [`android/README.md`](android/README.md)。App 版不會跟著網頁版一起更新，網頁版之後加的新功能，要等下次打包新的 APK 才會出現在 App 裡。
 
 ### 隱私
 
@@ -103,6 +105,7 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 - pico.js 和 facefinder 人臉偵測模型（MIT）：找出照片裡的人臉，讓磨皮只作用在皮膚上
 - jpeg-js 0.4.4 解碼器（BSD-3-Clause，源自 pdf.js 的 Apache-2.0 程式）：精確讀出照片裡的 HDR 增益圖
 - Real-ESRGAN 的 realesr-general-x4v3 模型權重（BSD-3-Clause，Xintao Wang）：數位放大修復的 AI 超解析；在瀏覽器裡用 WebGL 2 執行的程式是本專案自己寫的
+- certified-android-devices（MIT）：Android App 用來查手機名稱的清單
 - Montserrat、Playfair Display、Bebas Neue、IBM Plex Mono：SIL Open Font License 1.1，取自 Fontsource
 
 各元件的授權全文放在 `licenses` 資料夾，也可以看[開源授權頁](https://en906.github.io/photo-frame/licenses.html)。
@@ -163,13 +166,15 @@ The `ios` folder holds the app for iPhone and iPad. It is not in the App Store y
 
 ### Android app
 
-1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.3, about 3 MB).
+1. On your Android phone, download [photo-frame-android.apk](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk) (version 1.4.1, about 4 MB).
 2. Open the downloaded file. The first time, Android asks you to allow your browser (or file manager) to install unknown apps; allow it, then tap Install. Android 10 or later is required.
-3. If you installed version 1.0 or 1.1, uninstall it first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
+3. If you have version 1.2 or later, just install the new one over it; your settings stay. Uninstall version 1.0 or 1.1 first: from 1.2 on, the app is signed with a new key, and Android does not let an app signed with a different key install over the old one. Uninstalling clears the settings, logo and watermark image the old app remembered.
 
-The app is staying at version 1.3 for now: updates to it are paused, and new features, such as the 德味 filters, come to the website only. Version 1.3 keeps working as before. How the app differs from the website: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+Once installed, the app finds out the brand and model of your phone by itself and shows them on the sample photo and on photos taken with it. If it gets them wrong, correct them once under 這支手機 (This phone) in the 照片 (Photo) tab. Photos from other phones that carry only a model code get the name people know where possible. All of this is looked up on the phone, without going online.
 
-Photos can also come in from other apps (from 1.3 on): in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
+Filters, styles, frames and repair are the same as on the website. What differs: 存到相簿 (Save to Photos) saves straight into Pictures/參數邊框 in your gallery, and a 分享 (Share) button sends a photo to LINE, Instagram or any other app. Without installing, the website also works in Chrome, but it can only share, not save straight into the gallery.
+
+Photos can also come in from other apps: in a gallery or camera app, tap Share and pick 參數邊框, several photos at a time; galleries' Edit / Edit with another app list 參數邊框 too. If you install the website from Chrome (menu → Install app or Add to Home screen), 參數邊框 appears in the Share menu as well.
 
 To check that the APK is the one I published, the SHA-256 fingerprint of its signing certificate is
 `45:C4:B6:6F:17:6F:7F:BD:54:04:90:BF:1C:C2:91:65:E7:4C:0C:F4:9F:5C:87:A6:B7:29:DF:E3:0E:CA:00:93`.
@@ -178,7 +183,7 @@ To check that the APK is the one I published, the SHA-256 fingerprint of its sig
 
 Whenever you change any file, also change the CACHE name on line 2 of `sw.js` (for example, add `-2` to the end). Then push to the `gh-pages` branch and update `main` as well. On the phone, fully close the app and open it again to load the new version.
 
-The Android app is built from the same web page; see [`android/README.md`](android/README.md). Updates to the app are paused for now, so new website features reach the app only when it is rebuilt.
+The Android app is built from the same web page; see [`android/README.md`](android/README.md). The app is not updated together with the website: new website features reach it with the next APK.
 
 ### Privacy
 
@@ -205,6 +210,7 @@ See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#englis
 - pico.js and its facefinder face-detection cascade (MIT): find the faces in a photo so skin smoothing works only on skin
 - jpeg-js 0.4.4 decoder (BSD-3-Clause, based on pdf.js code under Apache-2.0): reads the HDR gain map inside a photo exactly
 - Real-ESRGAN's realesr-general-x4v3 model weights (BSD-3-Clause, Xintao Wang): the AI super-resolution behind 數位放大修復 (Digital Zoom Repair); the code that runs it in the browser with WebGL 2 was written for this project
+- certified-android-devices (MIT): the list the Android app looks up phone names in
 - Montserrat, Playfair Display, Bebas Neue and IBM Plex Mono: SIL Open Font License 1.1, from Fontsource
 
 The full license text for each component is in the `licenses` folder and on the [open-source licences page](https://en906.github.io/photo-frame/licenses.html).

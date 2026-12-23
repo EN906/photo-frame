@@ -29,11 +29,14 @@ summary small{display:block;font-weight:400;color:var(--muted);font-size:.86rem}
 pre{margin:0;padding:0 16px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--muted)}
 .embed .back{display:none}
 .embed main{padding-top:4px}
+.only-ios,.ios .other{display:none}
+.ios .only-ios{display:inline}
 </style>
 <script>
 // Shown over the app instead of as its own page: no link back, and Esc closes it.
 if (window.top !== window || location.search === '?app') {
-  document.documentElement.className = 'embed';
+  // In the iOS app (?app) the parts about the other platforms are left out.
+  document.documentElement.className = location.search === '?app' ? 'embed ios' : 'embed';
   addEventListener('keydown', function (e) {
     if (e.key === 'Escape') try { parent.document.getElementById('docClose').click(); } catch (err) { /* not inside the app */ }
   });
@@ -385,6 +388,30 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+</details>
+<details class="other">
+<summary>certified-android-devices<small>MIT・Android App 用來查手機名稱的清單</small><small lang="en">The list the Android app looks up phone names in</small></summary>
+<pre lang="en">MIT License
+
+Copyright (c) 2019 yshalsager
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
 </details>
 <details>
 <summary>Montserrat<small>SIL Open Font License 1.1・字型</small><small lang="en">Font</small></summary>

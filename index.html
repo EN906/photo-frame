@@ -6712,8 +6712,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       ]),
       card('設定', [
         el('p', { class: 'hint', text: '每張照片的調整是分開的：新加進來的照片都從原圖、沒有畫框開始，切換照片時各自保留。輸出設定、機型名稱，還有上傳的 Logo 和浮水印圖片會記在這台裝置的這個 App 裡，下次打開還在。' + (IS_ANDROID ? '' : '自動色彩在 iPhone 上會保留 P3 廣色域。') + '照片只在裝置上處理，不會上傳到任何地方。' }),
-        IS_ANDROID && !window.PFAndroid ? el('p', { class: 'hint' }, 'Android 手機也可以裝 App 版，存到相簿和分享比較方便：',
-          el('a', { href: 'https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk', target: '_blank', rel: 'noopener' }, '下載 APK（約 3 MB）'), '。下載後打開檔案，允許安裝就好。') : null,
+        IS_ANDROID && !window.PFAndroid ? el('p', { class: 'hint' }, 'Android 手機也可以裝 App 版，能直接存進相簿，也會自己認出手機的品牌和機型：',
+          el('a', { href: 'https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk', target: '_blank', rel: 'noopener' }, '下載 APK（約 4 MB）'), '。下載後打開檔案，允許安裝就好。') : null,
         el('p', { class: 'hint', text: '改過的項目旁邊會出現 ↺，點一下只還原那一項；每個區塊右上角的「重設」只還原那一塊；風格、濾鏡、文字、版面的最下面可以還原整頁。下面的按鈕把這張的風格、濾鏡、修復、文字、浮水印和畫框一次還原。按錯了，馬上按提示裡的「復原」。' }),
         el('div', { class: 'btnrow' }, reset),
         el('p', { class: 'hint' }, docLink('privacy.html', '隱私權政策'), '・', docLink('licenses.html', '開源授權'), '・',
