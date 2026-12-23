@@ -396,9 +396,9 @@ final class EditorTests: XCTestCase {
         out.gpu = gl.getParameter(gl.RENDERER) + ' / ' + (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
         out.ext = gl.getSupportedExtensions().filter((e) => /float|half/.test(e)).join();
         out.high = [gl.FRAGMENT_SHADER, gl.VERTEX_SHADER].map((s) => { const p = gl.getShaderPrecisionFormat(s, gl.HIGH_FLOAT); return p.precision + ':' + p.rangeMax; }).join();
-        await RealDepth.load(async () => (await fetch('vendor/depth-s.bin?v=1')).arrayBuffer());
+        await DepthNet.load(async () => (await fetch('vendor/depth-s.bin?v=1')).arrayBuffer());
         for (const long of [196, 616]) {
-          const t = performance.now(), o = await RealDepth.run(c, { long: long }), s = [];
+          const t = performance.now(), o = await DepthNet.run(c, { long: long }), s = [];
           for (let j = 0; j < 16; j++) for (let i = 0; i < 12; i++) s.push(+o.data[Math.floor((j + .5) / 16 * o.h) * o.w + Math.floor((i + .5) / 12 * o.w)].toFixed(3));
           out['d' + long] = { w: o.w, h: o.h, ms: Math.round(performance.now() - t), s: s };
         }

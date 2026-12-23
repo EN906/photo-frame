@@ -103,61 +103,6 @@ final class PhotoFrameUITests: XCTestCase {
 
     // MARK: Tests
 
-    func testTouchLab() throws {
-        launch()
-        choose([0])
-        let photo = onPage("邊框預覽"), done = onPage("完成"), sharp = onPage("塗成清楚")
-        func told(_ name: String) {
-            pause(1.3)
-            let log = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'TL '")).firstMatch
-            print("LAB", name, "::", log.exists ? log.label : "-")
-        }
-        func open() {
-            for _ in 0..<6 where !sharp.isHittable { app.webViews.firstMatch.swipeUp(); pause(1) }
-            sharp.tap()
-            pause(1.5)
-        }
-        tab("dof", wait: 1.5)
-        onPage("顯示：散景").tap()
-        pause(5)
-        look("original")
-        onPage("按住看原圖").press(forDuration: 9)
-        told("hold")
-        open()
-        print("LAB frames", photo.frame, done.frame, onPage("模糊").frame, onPage("貼齊邊緣").frame, done.isHittable)
-        shot("open")
-        told("open")
-        done.tap()
-        told("done, nothing painted")
-        shot("a")
-        if done.exists { done.tap(); told("done, second time") }
-        if done.exists { done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); told("done by place") }
-        if !done.exists { open() }
-        let from = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.25)), to = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
-        from.press(forDuration: 0.05, thenDragTo: to)
-        told("short stroke")
-        done.tap()
-        told("done after a short stroke")
-        shot("b")
-        if done.exists { done.tap(); told("done, second time") }
-        if done.exists { done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); told("done by place") }
-        if !done.exists { open() }
-        onPage("模糊").tap()
-        told("mode")
-        onPage("看成品").tap()
-        told("eye")
-        onPage("貼齊邊緣").tap()
-        told("snap")
-        onPage("退一筆").tap()
-        told("undo")
-        shot("c")
-        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 3)
-        told("long stroke")
-        done.tap()
-        told("done after a long stroke")
-        shot("d")
-    }
-
     func testChooseAdjustAndSave() throws {
         launch()
         shot("start")
