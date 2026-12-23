@@ -8,6 +8,7 @@ import WebKit
 final class WebEditor: NSObject {
     weak var model: EditorModel?
     private lazy var tap = UISelectionFeedbackGenerator()
+    private var patience: Task<Void, Never>?
 
     /// The app comes in Traditional Chinese and English; everyone else gets English.
     nonisolated static let isChinese = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
@@ -43,8 +44,22 @@ final class WebEditor: NSObject {
         #if DEBUG
         view.isInspectable = true
         #endif
-        view.load(URLRequest(url: PageServer.page))
+        open(in: view)
         return view
+    }
+
+    /// The page reports within seconds that it is ready. Now and then one of WebKit's processes ends on the way,
+    /// when the phone is short of memory, and nothing more comes; then it is loaded once more.
+    private func open(in view: WKWebView) {
+        view.load(URLRequest(url: PageServer.page))
+        patience?.cancel()
+        patience = Task { [weak self, weak view] in
+            for _ in 0..<3 {
+                try? await Task.sleep(for: .seconds(30))
+                guard !Task.isCancelled, let self, let view, self.model?.isReady == false else { return }
+                view.load(URLRequest(url: PageServer.page))
+            }
+        }
     }
 
     func call(_ script: String, _ arguments: [String: Any] = [:]) {
@@ -122,7 +137,7 @@ extension WebEditor: WKNavigationDelegate, WKUIDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         model?.pageWentAway()
-        webView.load(URLRequest(url: PageServer.page))
+        open(in: webView)
     }
 }
 
