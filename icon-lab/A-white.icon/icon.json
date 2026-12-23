@@ -1,10 +1,11 @@
 {
+  "color-space-for-untagged-svg-colors": "display-p3",
   "fill-specializations": [
     {
       "value": {
         "linear-gradient": [
-          "display-p3:1.00000,0.74510,0.29020,1.00000",
-          "display-p3:0.94902,0.45490,0.10980,1.00000"
+          "display-p3:1.00000,1.00000,1.00000,1.00000",
+          "display-p3:0.92549,0.92941,0.94902,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +23,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "display-p3:0.16471,0.16471,0.18039,1.00000",
-          "display-p3:0.04706,0.04706,0.05490,1.00000"
+          "display-p3:0.16863,0.16863,0.18824,1.00000",
+          "display-p3:0.04314,0.04314,0.05098,1.00000"
         ],
         "orientation": {
           "start": {
@@ -47,11 +48,48 @@
           "glass": true,
           "fill-specializations": [
             {
+              "value": {
+                "linear-gradient": [
+                  "display-p3:1.00000,0.76471,0.29804,1.00000",
+                  "display-p3:1.00000,0.47843,0.10196,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
               "appearance": "dark",
               "value": {
                 "linear-gradient": [
-                  "display-p3:1.00000,0.77255,0.32157,1.00000",
-                  "display-p3:0.95294,0.45490,0.10588,1.00000"
+                  "display-p3:1.00000,0.76471,0.29804,1.00000",
+                  "display-p3:1.00000,0.47843,0.10196,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "display-p3:1.00000,1.00000,1.00000,1.00000",
+                  "display-p3:0.90196,0.90196,0.91765,1.00000"
                 ],
                 "orientation": {
                   "start": {
@@ -86,11 +124,48 @@
           "glass": true,
           "fill-specializations": [
             {
+              "value": {
+                "linear-gradient": [
+                  "display-p3:1.00000,0.76471,0.29804,1.00000",
+                  "display-p3:1.00000,0.47843,0.10196,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
               "appearance": "dark",
               "value": {
                 "linear-gradient": [
-                  "display-p3:1.00000,0.61961,0.21961,1.00000",
-                  "display-p3:0.94902,0.50196,0.12157,1.00000"
+                  "display-p3:1.00000,0.76471,0.29804,1.00000",
+                  "display-p3:1.00000,0.47843,0.10196,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "display-p3:1.00000,1.00000,1.00000,1.00000",
+                  "display-p3:0.90196,0.90196,0.91765,1.00000"
                 ],
                 "orientation": {
                   "start": {
