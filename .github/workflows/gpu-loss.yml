@@ -32,9 +32,10 @@ jobs:
           (xcodebuild build -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=x86_64 > build.log 2>&1; echo "build $?" >> build.log)
           grep -E "error|BUILD" build.log | head; xcrun simctl bootstatus $ID | tail -1
           nohup python3 probe/serve.py > server.log 2>&1 &
-          sleep 2; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/new/
+          for i in $(seq 1 30); do sleep 1; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/new/ && break; done; cat server.log
       - name: Pages in Safari
         run: |
+          set +e
           say() { echo "---- $*" | tee -a server.log; }
           gpu() { pgrep -f 'simruntime.*com.apple.WebKit.GPU' | tail -1; }
           open() { xcrun simctl openurl $ID "$1"; }
@@ -52,6 +53,7 @@ jobs:
       - name: The app
         if: ${{ !cancelled() }}
         run: |
+          set +e
           gpu() { pgrep -f 'simruntime.*com.apple.WebKit.GPU' | tail -1; }
           at_start() { local seen="" n=0 g; for i in $(seq 1 900); do g=$(gpu); if [ -n "$g" ] && [ "$g" != "$seen" ]; then seen=$g; sleep $3; kill -$1 $g; n=$((n+1)); echo "$(date +%T) $1 to $g"; [ $n -ge $2 ] && return; fi; sleep 0.1; done; }
           xcrun simctl terminate $ID com.apple.mobilesafari; pkill -9 -f 'simruntime.*com.apple.WebKit'; sleep 2
