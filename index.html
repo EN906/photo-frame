@@ -3998,7 +3998,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (!witness || lost) markGraphics();
     if (!lost && !isBlank(currentPrev)) { revived = 0; return; }
     if (++revived > 5) return;
-    forgetDrawings();
+    // While the graphics process is still coming back, drawing throws.
+    try { forgetDrawings(); } catch (e) { checkTimer = setTimeout(revive, 1500); return; }
     setCurrent(currentId);
   }
   function forgetDrawings() {
@@ -7461,6 +7462,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     });
     window.addEventListener('resize', requestRender);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(revive, 50); });
+    window.addEventListener('graphicslost', function () { clearTimeout(checkTimer); checkTimer = setTimeout(revive, 900); });
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', requestRender);
   }
   // iOS app: the app calls these from its own buttons.
