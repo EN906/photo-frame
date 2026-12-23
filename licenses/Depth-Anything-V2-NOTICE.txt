@@ -1,0 +1,14 @@
+Depth Anything V2 Small
+https://github.com/DepthAnything/Depth-Anything-V2
+Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng, Hengshuang Zhao
+
+Built on DINOv2 by Meta AI
+https://github.com/facebookresearch/dinov2
+
+Weights taken from the ONNX export by Fabio Milentiansen Sim
+https://github.com/fabio-sim/Depth-Anything-ONNX
+
+All three are licensed under the Apache License, Version 2.0.
+
+Changes: the weights were converted to 8-bit integers and 16-bit floats and rearranged into vendor/depth-s.bin.
+The program that runs them with WebGL 2, vendor/depth.js, was written for this project.

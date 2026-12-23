@@ -103,7 +103,7 @@ struct EditorView: View {
     }
 }
 
-/// The editor's eight sections, where the website has its row of tabs.
+/// The editor's nine sections, where the website has its row of tabs.
 private struct TabStrip: View {
     let model: EditorModel
 
