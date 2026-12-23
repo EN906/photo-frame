@@ -1,0 +1,18 @@
+# Does the one-line update in ios/README.md work on a Mac and leave the project file alone?
+name: Update command
+on:
+  push:
+    branches: [ios-probe]
+    paths: ['.github/workflows/update-cmd.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers -productVersion; tar --version
+          mkdir -p "$HOME/Downloads/photo-frame-main 2/ios/PhotoFrame.xcodeproj" && cd "$HOME/Downloads/photo-frame-main 2" && echo MINE > ios/PhotoFrame.xcodeproj/project.pbxproj && echo old > index.html
+          curl -L https://github.com/EN906/photo-frame/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1 --exclude '*.pbxproj'
+          echo "exit $?"; cat ios/PhotoFrame.xcodeproj/project.pbxproj; wc -c index.html vendor/depth-s.bin; ls ios ios/PhotoFrame.xcodeproj
