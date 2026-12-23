@@ -111,7 +111,7 @@
       st.f32 = !!gl.getExtension('EXT_color_buffer_float');
       if (!st.f32 && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float render targets');
       if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 4) throw new Error('GPU limits');
-      c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (st.gl === gl) forget(); });
+      c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (st.gl === gl) forget(); window.dispatchEvent(new Event('graphicslost')); });
       st.gl = gl; st.vao = gl.createVertexArray(); st.fb = gl.createFramebuffer(); st.worked = true; st.err = '';
     } catch (e) {
       st.err = String(e && e.message || e);
