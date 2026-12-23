@@ -75,7 +75,7 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -skip-testing:PhotoFrameUITests/PhotoFrameUITests/testScreensForAppearance 2>&1 | tee test.log | grep -E "Test Case|error:|safe area|^HDR |kept:|Executed" | tail -100
+          xcodebuild test-without-building -project ios/PhotoFrame.xcodeproj -scheme PhotoFrame -destination "id=$ID" -derivedDataPath dd -resultBundlePath r.xcresult -skip-testing:PhotoFrameUITests/PhotoFrameUITests/testScreensForAppearance 2>&1 | tee test.log | grep -E "Test Case|error:|safe area|^HDR |^LENS BLUR|kept:|Executed" | tail -100
       - name: Dark mode
         if: ${{ !cancelled() }}
         run: |
