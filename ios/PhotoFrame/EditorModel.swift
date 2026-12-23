@@ -89,7 +89,7 @@ final class EditorModel {
             self.lost = nil
         }
         if !waiting.isEmpty {
-            web.add(waiting)
+            hand(waiting)
             waiting = []
         }
     }
@@ -157,14 +157,20 @@ final class EditorModel {
     private func restore(_ session: [String: Any]) {
         isRestoring = true
         Task {
-            await web.restore(session)
+            if await web.restore(session) { underway.subtract(files(of: session)) }
             isRestoring = false
         }
     }
 
-    private func keepFiles(of session: [String: Any]?) {
-        let photos = session?["photos"] as? [[String: Any]] ?? []
-        underway.formUnion(photos.compactMap { $0["url"] as? String })
+    private func keepFiles(of session: [String: Any]?) { underway.formUnion(files(of: session)) }
+
+    private func files(of session: [String: Any]?) -> [String] {
+        (session?["photos"] as? [[String: Any]] ?? []).compactMap { $0["url"] as? String }
+    }
+
+    /// From when the page has them all, it says itself which ones are still open.
+    private func hand(_ photos: [IncomingPhoto]) {
+        Task { if await web.add(photos) { underway.subtract(photos.map(\.address)) } }
     }
 
     // MARK: Picking
@@ -216,7 +222,7 @@ final class EditorModel {
     func add(_ photos: [IncomingPhoto]) {
         guard !photos.isEmpty else { return }
         underway.formUnion(photos.map(\.address))
-        if isReady { web.add(photos) } else { waiting += photos }
+        if isReady { hand(photos) } else { waiting += photos }
     }
 
     // MARK: Photos from other apps
