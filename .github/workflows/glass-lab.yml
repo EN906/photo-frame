@@ -1,0 +1,27 @@
+# How fast and how exact the two glass networks run on an Apple GPU. Nothing is signed or published.
+name: Glass lab
+on:
+  push:
+    branches: [ios-probe]
+    paths: ['probe-glass/**', '.github/workflows/glass-lab.yml']
+permissions:
+  contents: read
+concurrency:
+  group: glass-lab
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType | head -20
+          cd probe-glass && (python3 -m http.server 8123 > /dev/null 2>&1 &) ; sleep 2
+          swiftc -O lab.swift -o lab 2>&1 | grep -v warning | head -20
+          for i in 1 2; do (./lab http://127.0.0.1:8123/index.html "lab(['B'],[384,512])" & P=$!; (sleep 400; kill $P 2>/dev/null) & wait $P) || true; done

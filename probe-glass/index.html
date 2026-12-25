@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><title>glass lab</title><script>
+var get=async n=>new Uint8Array(await (await fetch(n)).arrayBuffer()), say=[];
+function variant(src,kind){return src;}
+function diff(o,r){var s=0,m=0,n=0;for(var i=0;i<r.length;i++){if(i%4===3)continue;var d=Math.abs(Math.min(1,Math.max(0,o[i]))*255-r[i]);s+=d;n++;if(d>m)m=d;if(o[i]!==o[i])return 'NaN';}return 'mean '+(s/n).toFixed(3)+' max '+m.toFixed(1);}
+async function lab(kinds,sizes){
+  var c=document.createElement('canvas').getContext('webgl2');if(!c)return 'no webgl2';
+  var x=c.getExtension('WEBGL_debug_renderer_info');say=[navigator.userAgent,x?c.getParameter(x.UNMASKED_RENDERER_WEBGL):'','color_buffer_float '+!!c.getExtension('EXT_color_buffer_float')+' half '+!!c.getExtension('EXT_color_buffer_half_float')+' linear '+!!c.getExtension('OES_texture_float_linear')+' max '+c.getParameter(c.MAX_TEXTURE_SIZE)+' layers '+c.getParameter(c.MAX_ARRAY_TEXTURE_LAYERS)+' units '+c.getParameter(c.MAX_TEXTURE_IMAGE_UNITS)+' gpu '+!!navigator.gpu];
+  c.getExtension('WEBGL_lose_context').loseContext();
+  var src=await (await fetch('glass.js')).text(),fa=await get('fa.bin'),fm=await get('fm.bin'),fr=await get('fr.bin'),ra=await get('ra.bin'),rr=await get('rr.bin');
+  for(var k of kinds){
+    try{
+      (0,eval)(variant(src,k));if(!GlassNet.available()){say.push(k+' unavailable '+GlassNet.error());continue;}
+      var t=performance.now();await GlassNet.load('fill',()=>fetch('glass-fill.bin').then(r=>r.arrayBuffer()));var o=await GlassNet.fill(fa,fm,256,192);say.push(k+' fill 256x192 first '+Math.round(performance.now()-t)+' ms '+diff(o,fr));
+      for(var s of sizes){var a=new Uint8Array(s*s*4),m=new Uint8Array(s*s);for(var y=0;y<s;y++)for(var q=0;q<s;q++){var i=(y*s+q),j=((y*192/s|0)*256+(q*256/s|0));a[4*i]=fa[4*j];a[4*i+1]=fa[4*j+1];a[4*i+2]=fa[4*j+2];a[4*i+3]=255;m[i]=fm[j];}
+        for(var n=0;n<2;n++){t=performance.now();await GlassNet.fill(a,m,s,s);say.push(k+' fill '+s+'x'+s+' '+Math.round(performance.now()-t)+' ms');}}
+      t=performance.now();await GlassNet.load('refl',()=>fetch('glass-refl.bin').then(r=>r.arrayBuffer()));o=await GlassNet.clean(ra,240,320);say.push(k+' clean 240x320 first '+Math.round(performance.now()-t)+' ms '+diff(o,rr));
+      if(sizes.length){a=new Uint8Array(640*480*4).fill(120);t=performance.now();await GlassNet.clean(a,640,480);say.push(k+' clean 640x480 '+Math.round(performance.now()-t)+' ms');}
+      GlassNet.release();
+    }catch(e){say.push(k+' '+String(e&&e.message||e).slice(0,700));}
+  }
+  return say.join('\n');
+}
+</script>
