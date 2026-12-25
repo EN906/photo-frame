@@ -511,34 +511,43 @@
   // are: the network often takes them for reflections, and nothing can be seen behind them anyway. found: how much it is
   // on average.
   function veil(px, out, w, h) {
-    var n = w * h, Y = new Float32Array(n), D = new Float32Array(n), C = [0, 1, 2].map(function () { return new Float32Array(n); }), YD = new Float32Array(n), YY = new Float32Array(n), i, j, c, x, y;
+    var seen = new Uint8ClampedArray(w * h * 4);
+    for (var i = 0; i < seen.length; i++) seen[i] = 255 * out[i];
+    return veilMaps(px, seen, w, h, null);
+  }
+  // The same map with the painted spots (mask: W × H, 1 = painted) left out and filled from around them, so that a sign
+  // which is gone does not leave its light or its colour behind.
+  function veilAround(v, mask, W, H) {
+    var m = new Uint8Array(v.w * v.h), x, y;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (mask[y * W + x]) m[Math.min(v.h - 1, y * v.h / H | 0) * v.w + Math.min(v.w - 1, x * v.w / W | 0)] = 1;
+    return veilMaps(v.px, v.out, v.w, v.h, Float32Array.from(widen(m, v.w, v.h, 4), function (p) { return 1 - p; }));
+  }
+  // keep: null, or 1 for the pixels that count.
+  function veilMaps(px, out, w, h, keep) {
+    var n = w * h, F = function () { return new Float32Array(n); }, Y = F(), D = F(), C = [F(), F(), F()], YD = F(), YY = F(), i, j, c, x, y, found = 0;
     for (i = 0, j = 0; i < n; i++, j += 4) Y[i] = (0.2126 * px[j] + 0.7152 * px[j + 1] + 0.0722 * px[j + 2]) / 255;
     for (y = 0, i = 0, j = 0; y < h; y++) for (x = 0; x < w; x++, i++, j += 4) {
       var top = 0;
       for (var v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++) for (var u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++) top = Math.max(top, Y[v * w + u]);
-      var t = clamp((top - 0.62) / 0.3, 0, 1), keep = 1 - t * t * (3 - 2 * t), d = [0, 0, 0];
-      for (c = 0; c < 3; c++) d[c] = keep * clamp(px[j + c] / 255 - out[j + c], 0, 1);
+      var t = clamp((top - 0.62) / 0.3, 0, 1), hold = 1 - t * t * (3 - 2 * t), d = [0, 0, 0];
+      for (c = 0; c < 3; c++) d[c] = hold * clamp((px[j + c] - out[j + c]) / 255, 0, 1);
       D[i] = 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2];
       for (c = 0; c < 3; c++) C[c][i] = d[c] - D[i];
-      YD[i] = Y[i] * D[i]; YY[i] = Y[i] * Y[i];
+      YD[i] = Y[i] * D[i]; YY[i] = Y[i] * Y[i]; found += D[i] / n;
     }
-    for (i = 0, x = 0; i < n; i++) x += D[i];
-    var found = x / n, r = Math.max(2, Math.round(Math.max(w, h) * 0.0094)), mY = mean(Y, w, h, r), mD = mean(D, w, h, r), mYD = mean(YD, w, h, r), mYY = mean(YY, w, h, r), a = new Float32Array(n), b = new Float32Array(n);
+    var r = Math.max(2, Math.round(Math.max(w, h) * 0.0094)), near = keep && mean(keep, w, h, r), known = keep && near.map(function (k) { return k > 1e-4 ? 1 : 0; }), wide = keep && mean(known, w, h, r);
+    // Means over the pixels that count: the first time those of keep, after that all that have a value.
+    function soft(m, first) {
+      if (!keep) return mean(m, w, h, r);
+      var use = first ? keep : known, by = first ? near : wide, o = mean(m.map(function (q, k) { return q * use[k]; }), w, h, r);
+      for (var k = 0; k < n; k++) o[k] = by[k] > 1e-4 ? o[k] / by[k] : 0;
+      return o;
+    }
+    var mY = soft(Y, true), mD = soft(D, true), mYD = soft(YD, true), mYY = soft(YY, true), a = F(), b = F();
     for (i = 0; i < n; i++) { a[i] = (mYD[i] - mY[i] * mD[i]) / (mYY[i] - mY[i] * mY[i] + 4e-4); b[i] = mD[i] - a[i] * mY[i]; }
-    function soft(m) { return mean(mean(mean(m, w, h, r), w, h, r), w, h, r); }
-    return { w: w, h: h, found: found, maps: [mean(a, w, h, r), mean(b, w, h, r), soft(C[0]), soft(C[1]), soft(C[2])] };
-  }
-  // The same map with the painted spots (mask: W × H, 1 = painted) filled from around them.
-  function veilAround(v, mask, W, H) {
-    var k = new Float32Array(v.w * v.h).fill(1), x, y;
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (mask[y * W + x]) k[Math.min(v.h - 1, y * v.h / H | 0) * v.w + Math.min(v.w - 1, x * v.w / W | 0)] = 0;
-    var m = new Uint8Array(k.length), i;
-    for (i = 0; i < k.length; i++) m[i] = k[i] ? 0 : 1;
-    m = widen(m, v.w, v.h, 4);
-    for (i = 0; i < k.length; i++) k[i] = m[i] ? 0 : 1;
-    var maps = v.maps.map(function (a) { return a.slice(); });
-    spread(maps, k, v.w, v.h);
-    return { w: v.w, h: v.h, maps: maps };
+    var maps = [soft(a), soft(b)].concat(C.map(function (m) { return soft(soft(soft(m, true))); }));
+    if (keep) spread(maps, known.slice(), w, h);
+    return { w: w, h: h, px: px, out: out, found: found, maps: maps };
   }
   // Takes it off RGBA bytes of the photo at any size; amount 0…1.
   function lift(d, w, h, v, amount) {
