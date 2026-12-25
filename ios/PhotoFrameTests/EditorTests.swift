@@ -12,6 +12,9 @@ final class EditorTests: XCTestCase {
     private let model = EditorModel.shared
 
     override func setUp() async throws {
+        // While a busy Mac is still starting the simulator, the app may not be in front yet, and iOS puts its page to sleep.
+        let end = Date.now.addingTimeInterval(120)
+        while UIApplication.shared.applicationState != .active, Date.now < end { try await Task.sleep(for: .milliseconds(200)) }
         try await wait("page ready") { self.model.isReady }
     }
 
@@ -20,7 +23,11 @@ final class EditorTests: XCTestCase {
     private func wait(_ what: String, _ seconds: TimeInterval = 90, until isDone: @escaping @MainActor () -> Bool) async throws {
         let end = Date.now.addingTimeInterval(seconds)
         while !isDone() {
-            guard Date.now < end else { XCTFail("timed out waiting for: " + what); throw CancellationError() }
+            guard Date.now < end else {
+                print("STALLED", what, "app", UIApplication.shared.applicationState.rawValue, "photos", model.photoCount, "export", model.job?.note ?? "none")
+                XCTFail("timed out waiting for: " + what)
+                throw CancellationError()
+            }
             try await Task.sleep(for: .milliseconds(80))
         }
     }
