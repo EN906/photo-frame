@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>照片調校｜相機參數邊框、浮水印、散景與數位放大修復</title>
-<meta name="description" content="免費、免安裝的照片工具：替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，有模糊背景、資訊條、底片等畫框；還能事後調整散景、修復數位放大拍糊的照片、去手震、修偏色。iPhone、Android 都能用，照片只在裝置上處理，不會上傳。">
+<meta name="description" content="免費、免安裝的照片工具：替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，有模糊背景、資訊條、底片等畫框；還能事後調整散景、去掉玻璃反光、修復數位放大拍糊的照片、去手震、修偏色。iPhone、Android 都能用，照片只在裝置上處理，不會上傳。">
 <link rel="canonical" href="https://en906.github.io/photo-frame/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="照片調校 Photo Retune">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:url" content="https://en906.github.io/photo-frame/">
 <meta property="og:title" content="照片調校｜相機參數邊框、浮水印、散景與數位放大修復">
-<meta property="og:description" content="替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、修復數位放大拍糊的照片。免安裝，照片不上傳。">
+<meta property="og:description" content="替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、去掉玻璃反光、修復數位放大拍糊的照片。免安裝，照片不上傳。">
 <meta property="og:image" content="https://en906.github.io/photo-frame/icons/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,7 +25,7 @@
   "alternateName": ["Photo Retune", "照片參數邊框"],
   "url": "https://en906.github.io/photo-frame/",
   "image": "https://en906.github.io/photo-frame/icons/og-image.png",
-  "description": "替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，還能事後調整散景、修復數位放大拍糊的照片、去手震、修偏色。照片只在裝置上處理，不會上傳。",
+  "description": "替照片加上相機型號和光圈、快門、ISO 等拍攝參數的邊框與浮水印，還能事後調整散景、去掉玻璃反光、修復數位放大拍糊的照片、去手震、修偏色。照片只在裝置上處理，不會上傳。",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "iOS, Android, Windows, macOS",
   "browserRequirements": "需要 JavaScript；數位放大修復和散景需要 WebGL 2",
@@ -282,11 +282,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   .painting #toolBar{border-bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
   .painting~.toast{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
 }
-#viewRaw,#zoomBtn,#zoomStatus,#dofStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
+#viewRaw,#zoomBtn,#zoomStatus,#dofStatus,#glassStatus{position:absolute;bottom:9px;font-size:12px;color:#fff;background:#101317c9;border:1px solid #ffffff3b;border-radius:24px;padding:8px 11px;line-height:16px}
 #viewRaw{right:10px;cursor:pointer;min-height:38px}
 #zoomBtn{left:10px;cursor:pointer;min-height:38px;min-width:44px}
-#zoomStatus,#dofStatus{left:10px;bottom:53px;pointer-events:none}
+#zoomStatus,#dofStatus,#glassStatus{left:10px;bottom:53px;pointer-events:none}
 #zoomStatus:not([hidden])+#dofStatus{bottom:94px}
+#glassStatus{left:50%;transform:translateX(-50%);bottom:auto;top:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sideseg{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
 .ends{display:flex;justify-content:space-between;margin:-8px calc(4.4rem + 10px) 0 calc(6.4rem + 10px);font-size:.74rem;color:var(--muted)}
 .plain{padding:0 4px}
@@ -321,7 +322,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   <header class="top">
     <div>
       <h1>照片調校</h1>
-      <p>調色、散景、望遠修復與局部反光處理，照片留在裝置上。</p>
+      <p>調色、散景、望遠修復、去玻璃反光，照片留在裝置上。</p>
     </div>
     <div class="readout" id="readout" aria-live="polite"></div>
   </header>
@@ -340,6 +341,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       <span class="badge right" id="rawBadge" hidden>原圖</span>
       <span id="zoomStatus" hidden role="status"></span>
       <span id="dofStatus" hidden role="status"></span>
+      <span id="glassStatus" hidden role="status"></span>
       <span class="badge" id="sampleBadge">範例照片</span>
       <span class="badge right" id="origBadge" hidden>修復前</span>
       <div class="busy" id="busy" hidden><span id="busyText">讀取中</span></div>
@@ -427,7 +429,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
 <script src="vendor/zoomsr.js?v=3"></script>
 <script src="vendor/depth.js?v=2"></script>
 <script src="vendor/bokeh.js?v=2"></script>
-<script src="vendor/lang-en.js?v=2"></script>
+<script src="vendor/glass.js?v=1"></script>
+<script src="vendor/lang-en.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -723,7 +726,11 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function keepSettings(k) {
     if (!APP || k === LS.tab) return;
     clearTimeout(settingsTimer);
-    settingsTimer = setTimeout(function () { tell({ t: 'settings', json: JSON.stringify(localStorage) }); }, 800);
+    settingsTimer = setTimeout(function () {
+      var all = Object.assign({}, localStorage);
+      delete all[NET_MARK];
+      tell({ t: 'settings', json: JSON.stringify(all) });
+    }, 800);
   }
   function pad(n) { return String(n).padStart(2, '0'); }
   function trimNum(v, d) { return String(+Number(v).toFixed(d)); }
@@ -1520,13 +1527,13 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // White balance: wbr/wbg/wbb are natural-log gains for linear R, G, B from 自動 or a picked spot,
   // wbs their strength in %, wbl 1 = only where the cast light falls, wbm how it was set (1 自動, 2 白色, 3 皮膚).
   var WB_KEYS = ['wbr', 'wbg', 'wbb', 'wbs', 'wbl', 'wbm', 'temp', 'tint'];
-  var FIX_DEF = { pxt:0, pxn:0, specular:0, ripples:0, glass:0, mirror:0, refl:0, reflRip:0, zone:null, roi:null, dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
+  var FIX_DEF = { glr:0, wipe:null, pxt:0, pxn:0, specular:0, ripples:0, glass:0, mirror:0, refl:0, reflRip:0, zone:null, roi:null, dehaze: 0, hl: 0, sh: 0, clarity: 0, vib: 0, wbr: 0, wbg: 0, wbb: 0, wbs: 0, wbl: 0, wbm: 0, temp: 0, tint: 0, zr: 0, zrk: 0, zrl: 0, pxd: 0, pxs: 0, pxa: 0, pxl: 0, pxg: 0, pxk: 0 };
   var FIX_ZERO = { hl: 0, sh: 0, clarity: 0, vib: 0 };
   function toneActive(f) { return !!f && FIX_KEYS.some(function (k) { return !!f[k]; }); }
   function wbPicked(f) { return !!f && !!f.wbs && (!!f.wbr || !!f.wbg || !!f.wbb); }
   function wbActive(f) { return !!f && (wbPicked(f) || !!f.temp || !!f.tint); }
-  function fixActive(f) { return toneActive(f) || wbActive(f) || pxActive(f) || localOn(f); }
-  function fixSig(f) { return fixActive(f) ? FIX_KEYS.concat(WB_KEYS, PX_KEYS,LOCAL_KEYS).map(function(k){return typeof f[k]==='object'?JSON.stringify(f[k]):f[k]||0;}).join(',') + (zrOn(f) ? ',' + zrGen : '') : ''; }
+  function fixActive(f) { return toneActive(f) || wbActive(f) || pxActive(f) || localOn(f) || glassOn(f) || wiped(f); }
+  function fixSig(f) { return fixActive(f) ? FIX_KEYS.concat(WB_KEYS, PX_KEYS,LOCAL_KEYS,'glr').map(function(k){return typeof f[k]==='object'?JSON.stringify(f[k]):f[k]||0;}).join(',') + (zrOn(f) ? ',' + zrGen : '') + (f._veil ? ',v' + f._veil.id : '') + (wiped(f) ? ',' + wipeSig(f) : '') : ''; }
   function smooth(e0, e1, x) { var u = (x - e0) / (e1 - e0); u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
   function boxMean(src, w, h, r) {
     var tmp = new Float32Array(w * h), out = new Float32Array(w * h), x, y, acc, cnt, add, sub, row;
@@ -1671,6 +1678,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function fixData(d, w, h, f, space, bg, scope) {
     if (!fixActive(f)) return;
+    if (!bg && glassOn(f) && f._veil) GlassNet.lift(d, w, h, f._veil, f.glr / 100);
     if (!bg && pxActive(f)) pxData(d, w, h, f, scope);
     if (wbActive(f)) wbData(d, w, h, f, space);
     if(!bg && repairOn(f))localRepair(d,w,h,f,space);
@@ -2556,6 +2564,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       g.drawImage(src, 0, 0, pw, ph);
       if (opt.releaseSource && isImgEl(src)) opt.releaseSource();
     }
+    if (opt.patches) paintPatches(g, pw, ph, opt.patches, opt.space);
     applyFilter(c, g, pw, ph, s, vals, opt.space, 33, opt.fix, opt.cacheKey ? opt.cacheKey + '|' + opt.space : '', opt.dof);
     if (key) {
       photoCache.unshift({ key: key, canvas: c, sky: skyView });
@@ -2567,7 +2576,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   /* ---------- state ---------- */
   var photos = [];
   var currentId = null;
-  var currentPrev = null;
+  // currentPrev is the working copy everything is made from: the photo as it was loaded (basePrev), with what was painted
+  // over under 玻璃反光 made up.
+  var currentPrev = null, basePrev = null;
   var sampleCanvas = null;
   var logoImg = null, wmImg = null;
   var downloads = null;
@@ -2618,7 +2629,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       thumb: makeThumb(sampleCanvas, 180), scene:readScene(sampleCanvas), s: startSettings(true)
     }];
     currentId = photos[0].id;
-    currentPrev = sampleCanvas;
+    currentPrev = basePrev = sampleCanvas;
     S = photos[0].s;
   }
 
@@ -3154,7 +3165,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         ctx.fillStyle = s.bgColor;
         ctx.fillRect(0, 0, O.w, O.h);
       } else {
-        drawBlurBg(ctx, bgSrc || src, src, O.w, O.h, s, opt);
+        drawBlurBg(ctx, bgSrc || src, opt.patches && bgSrc ? bgSrc : src, O.w, O.h, s, opt);
         if (s.tone) {
           ctx.fillStyle = s.tone > 0 ? 'rgba(0,0,0,' + (s.tone / 100) + ')' : 'rgba(255,255,255,' + (-s.tone / 100) + ')';
           ctx.fillRect(0, 0, O.w, O.h);
@@ -3208,6 +3219,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0,O.w,O.h);
       if(opt.releaseSource)opt.releaseSource();
       if(base!==src)releaseCanvas(base);
+      if(opt.patches)paintPatches(ctx,O.w,O.h,opt.patches,opt.space);
       if(filterActive(s)||fixActive(opt.fix)||opt.dof)applyFilter(canvas,ctx,O.w,O.h,s,vals,opt.space,33,opt.fix,'',opt.dof);
       ctx.setTransform(k,0,0,k,0,0);drawWatermark(ctx,s,L,vals);
       ctx.setTransform(1,0,0,1,0,0);
@@ -3303,13 +3315,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     return ensureFonts(S).then(function () {
       if (my !== gen || p!==currentPhoto()) return;
       try {
-        var sd=dims(currentPrev), settings=S;
+        syncGlass(p);
+        var src=compareOrig?basePrev:currentPrev, sd=dims(src), settings=S;
         // The AI's zoom preview belongs to one size; it is not worked out again for every zoom.
         var fit=previewFit(frameLayout(sd.w,sd.h,settings),!zrOn(p.fix)),long=fit?fit.long:1200;
-        var fix=previewFix(p,currentPrev,long),space=outSpace();
+        var fix=withVeil(p,previewFix(p,src,long)),space=outSpace();
         var target=space===WORK_SPACE?previewCanvas:makeCanvas(1,1);
         try {
-          drawFrame(target,currentPrev,currentPrev,settings,long,valsFor(p),{space:space,cacheKey:'p'+p.id,scene:p.scene,fix:compareOrig?null:fix,dof:previewDof(p,settings),index:photos.indexOf(p),mp:p.w*p.h/1e6});
+          drawFrame(target,src,src,settings,long,valsFor(p),{space:space,cacheKey:'p'+p.id+(src===currentPrev?'w'+shownId:'o'),scene:p.scene,fix:compareOrig?null:fix,dof:previewDof(p,settings),index:photos.indexOf(p),mp:p.w*p.h/1e6});
           if(target!==previewCanvas){previewCanvas.width=target.width;previewCanvas.height=target.height;ctx2d(previewCanvas,WORK_SPACE).drawImage(target,0,0);}
         } finally {if(target!==previewCanvas)releaseCanvas(target);}
         previewCanvas.style.width = fit ? fit.w + 'px' : '';
@@ -3438,8 +3451,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var o = $('#original'), p = currentPhoto();
     if (on) {
       if (!p || !currentPrev) return;
-      var at = overPhoto(o), d = dims(currentPrev), k = Math.min(1, at.w * view.z * Math.min(3, window.devicePixelRatio || 1) / d.w), w = Math.max(1, Math.round(d.w * k)), h = Math.max(1, Math.round(d.h * k));
-      var c = scaledCopy(currentPrev, w, h, WORK_SPACE);
+      var at = overPhoto(o), d = dims(basePrev), k = Math.min(1, at.w * view.z * Math.min(3, window.devicePixelRatio || 1) / d.w), w = Math.max(1, Math.round(d.w * k)), h = Math.max(1, Math.round(d.h * k));
+      var c = scaledCopy(basePrev, w, h, WORK_SPACE);
       o.width = w; o.height = h; ctx2d(o, WORK_SPACE).drawImage(c, 0, 0); releaseCanvas(c);
     }
     rawView = on;
@@ -3920,18 +3933,38 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       else { map[q] = paint[i]; map[q + 1] = paint[i + 1]; map[q + 2] = paint[i + 2]; }
     }
   }
+  // What was painted over goes from the gain map as well: a bright sign would otherwise still glow there on an HDR screen.
+  function wipeGainmap(map, C, list, pl, GW, GH) {
+    var kx = GW / pl.w, ky = GH / pl.h;
+    list.forEach(function (q) {
+      var X = (pl.x + q.x * pl.pw) * kx, Y = (pl.y + q.y * pl.ph) * ky, W = q.w * pl.pw * kx, H = q.h * pl.ph * ky, m = 4;
+      var x0 = Math.max(0, Math.round(pl.x * kx), Math.floor(X) - m), y0 = Math.max(0, Math.round(pl.y * ky), Math.floor(Y) - m);
+      var w = Math.min(GW, Math.round((pl.x + pl.pw) * kx), Math.ceil(X + W) + m) - x0, h = Math.min(GH, Math.round((pl.y + pl.ph) * ky), Math.ceil(Y + H) + m) - y0;
+      if (w < 2 || h < 2) return;
+      var known = new Float32Array(w * h).fill(1), maps = [], c, x, y, i;
+      for (c = 0; c < C; c++) maps.push(new Float32Array(w * h));
+      for (y = 0, i = 0; y < h; y++) for (x = 0; x < w; x++, i++) {
+        var u = Math.floor((x + x0 + 0.5 - X) / W * q.pw), v = Math.floor((y + y0 + 0.5 - Y) / H * q.ph);
+        if (u >= 0 && v >= 0 && u < q.pw && v < q.ph && q.a[v * q.pw + u] > 0) known[i] = 0;
+        for (c = 0; c < C; c++) maps[c][i] = map[((y + y0) * GW + x + x0) * C + c];
+      }
+      GlassNet.spread(maps, known, w, h);
+      for (y = 0, i = 0; y < h; y++) for (x = 0; x < w; x++, i++) for (c = 0; c < C; c++) map[((y + y0) * GW + x + x0) * C + c] = Math.max(0, Math.min(255, maps[c][i] + 0.5));
+    });
+  }
   // One gain map for the export: the original bytes when nothing moved, otherwise redrawn and re-encoded.
   function gainmapFor(p, g, pl, n) {
     var m = p.meta;
     return fileBytes(p.file, g.abs, g.abs + g.size).then(function (src) {
       var dof = dofFor(p, p.s || S, '');
-      if (!dof && m.orient === 1 && pl.x === 0 && pl.y === 0 && pl.w === m.sw && pl.h === m.sh && pl.pw === m.sw && pl.ph === m.sh) return { bytes: src, kind: g.kind, adobe: g.adobe };
+      if (!dof && !patchesFor(p) && m.orient === 1 && pl.x === 0 && pl.y === 0 && pl.w === m.sw && pl.h === m.sh && pl.pw === m.sw && pl.ph === m.sh) return { bytes: src, kind: g.kind, adobe: g.adobe };
       var lib = window['jpeg-js'];
       if (!lib || !m.sw || !m.sh) return null;
       var dec = lib.decode(src, { useTArray: true, formatAsRGBA: false, maxResolutionInMP: 200, maxMemoryUsageInMB: 1024 });
       var turned = m.orient >= 5, sx = g.w / m.sw, sy = g.h / m.sh;
       var GW = Math.max(1, Math.round(pl.w * (turned ? sy : sx))), GH = Math.max(1, Math.round(pl.h * (turned ? sx : sy)));
       var map = remapGainmap(dec, g.comps, m.orient, pl, GW, GH, g.neutral);
+      if (patchesFor(p)) wipeGainmap(map, g.comps, patchesFor(p), pl, GW, GH);
       return (dof ? blurGainmap(map, g.comps, p, pl, GW, GH, dof) : Promise.resolve()).then(function () {
         var enc = encodeJpeg(map, GW, GH, g.comps, 92);
         return { bytes: joinBytes([enc.subarray(0, 2)].concat(g.keep, [mpfAttr(n), enc.subarray(2)])), kind: g.kind, adobe: g.adobe };
@@ -4086,11 +4119,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var getPrev = p.sample ? Promise.resolve(sampleCanvas) : bitmapFromBlob(p.previewBlob);
     return getPrev.then(function (prev) {
       if (pendingId !== id || photos.indexOf(p) < 0) { if (prev !== sampleCanvas) closeBitmap(prev); return; }
-      var old = currentPrev;
-      if (currentId !== id) { view.z = 1; handGuide = null; }
+      var old = basePrev;
+      if (currentPrev !== basePrev) releaseCanvas(currentPrev);
+      if (currentId !== id) { view.z = 1; handGuide = null; glassStop(); }
       showOriginal(false);
       currentId = id;
-      currentPrev = prev;
+      currentPrev = basePrev = prev;
       S = p.s;
       if (!p.thumb && !isBlank(prev)) { var ev = p.scene.ev; p.thumb = makeThumb(prev, 180); p.scene = readScene(prev); if (ev !== undefined) p.scene.ev = ev; }
       if (old && old !== sampleCanvas && old !== prev) closeBitmap(old);
@@ -4253,9 +4287,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       d = dd;
       return zrOn(p.fix) ? zrReady() : null;
     }).then(function () {
+      return glassReady(p, function (text) { if (task && sheetOpen && text) exportNote(task, text); });
+    }).then(function () {
       return frameStyle(s)==='blur' && s.bg!=='solid' ? (p.sample ? sampleCanvas : bitmapFromBlob(p.previewBlob)) : null;
     }).then(function (b) {
       bg = b;
+      if (b && patchesFor(p)) { bg = withPatches(b, patchesFor(p)); if (b !== sampleCanvas) closeBitmap(b); }
       return ensureFonts(s);
     }).then(async function () {
       var src = p.sample ? sampleCanvas : d.img;
@@ -4264,14 +4301,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       // The decoded original is let go as soon as its pixels are in place, and in any case before encoding.
       var release = function () { if (d) { dropImg(d); d = null; } };
       var O;
-      var fix=p.fix, long=outLong(p), cancelled=function(){return !!task&&!sheetOpen;};
+      var fix=withVeil(p,p.fix), patches=patchesFor(p), long=outLong(p), cancelled=function(){return !!task&&!sheetOpen;};
       try {
         if(cancelled())throw new DOMException('Stopped','AbortError');
         if(zrOn(fix)){
           var r=outputRect(src,s,long);
           var plane=await detailPlane(src,r.w,r.h,repairScale(fix,r.w,r.h),cancelled,function(i,n){
             if(task && sheetOpen)exportNote(task,'AI 分塊 '+i+' / '+n);
-          },fix.roi);
+          },fix.roi,patches);
           fix=Object.assign({},fix,{_sr:plane,_srK:repairScale(fix,r.w,r.h)});
         }
         if(dofOn(s)){
@@ -4282,7 +4319,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           }
         }
         if(cancelled())throw new DOMException('Stopped','AbortError');
-        O=drawFrame(c,src,bg,s,long,valsFor(p),{space:space,fix:fix,dof:dofFor(p,s,''),scene:p.scene,index:photos.indexOf(p),mp:p.w*p.h/1e6,releaseSource:release});
+        O=drawFrame(c,src,bg,s,long,valsFor(p),{space:space,fix:fix,patches:patches,dof:dofFor(p,s,''),scene:p.scene,index:photos.indexOf(p),mp:p.w*p.h/1e6,releaseSource:release});
       }catch(e){releaseCanvas(c);throw e;}
       release();
       if (bg && bg !== sampleCanvas) { closeBitmap(bg); bg = null; }
@@ -4667,7 +4704,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var others = p.sample ? [] : photos.filter(function (x) { return !x.sample && x !== p; });
     var multi = others.length ? el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '多張照片' })),
-      el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、散景、文字、浮水印和畫框都會照這張，各自保留拍攝參數、對焦點、放大修復、手震、眩光及反光選區。' }),
+      el('p', { class: 'hint', text: '每張照片的調整是分開的，新加進來的照片都從原圖、沒有畫框開始。想讓其他張跟這張一樣，按下面的按鈕：風格、濾鏡、修復、散景、文字、浮水印和畫框都會照這張，各自保留拍攝參數、對焦點、放大修復、手震、眩光、選區和塗掉的倒影。' }),
       el('div', { class: 'btnrow' }, el('button', { type: 'button', class: 'btn small', onclick: applyToOthers }, '把這張的調整套用到其他 ' + others.length + ' 張'))) : null;
     panel.replaceChildren.apply(panel, [head, info, phone, multi].filter(Boolean));
   }
@@ -4691,7 +4728,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   /* ---------- 修復: repair settings belong to each photo ---------- */
   function fixOf(p) { return (p && p.fix) || FIX_DEF; }
   // A picked white balance is kept even at 0% strength, so the slider can bring it back.
-  function setFix(p, f) { p.fix = fixActive(f) || f.zone || f.wbr || f.wbg || f.wbb ? f : null; }
+  function setFix(p, f) { p.fix = fixActive(f) || wiped(f) || f.zone || f.wbr || f.wbg || f.wbb ? f : null; }
   function curFixActive() { return fixActive(fixOf(currentPhoto())); }
   var thumbsSoon = 0;
   function fixChanged() {
@@ -5033,6 +5070,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     }
   }
   function painting() { return tool.indexOf('dof') === 0; }
+  function wiping() { return tool.indexOf('wipe') === 0; }
   function renderMask() {
     var overlay=$('#zoneMask');
     if(!tool || tool==='inspect' || rawView || compareOrig || !currentPrev || !currentPhoto()) {overlay.hidden=true;return;}
@@ -5051,7 +5089,8 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       }
       overlay.hidden=false;return;
     }
-    var m=zoneCanvas(W,H,fixOf(currentPhoto()).zone,stroke);
+    if(tool==='wipe'&&!stroke&&!wipeNew.length&&!wipeRun.length){overlay.hidden=true;return;}
+    var m=zoneCanvas(W,H,wiping()?{line:1,strokes:(tool==='wipeBack'?fixOf(currentPhoto()).wipe||[]:wipeRun).concat(wipeNew)}:fixOf(currentPhoto()).zone,stroke);
     overlay.width=m.width;overlay.height=m.height;
     overlay.getContext('2d').drawImage(m,0,0);releaseCanvas(m);overlay.hidden=false;
   }
@@ -5072,9 +5111,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   // The bar under the photo: what to do with the tool that is on, and the brush. It never covers the photo.
   var BRUSHES=[.5,1,1.5,2,2.5,3,4,5,6,8,10,12,15,18,22,26,30,35], toolEye=false, snapEdges=true, scrolled=null;
-  var MODES={dof:[['dofSharp','清楚','key'],['dofSoft','模糊'],['dofBack','擦掉']],zone:[['paint','塗抹','key'],['erase','擦除']]};
+  var MODES={dof:[['dofSharp','清楚','key'],['dofSoft','模糊'],['dofBack','擦掉']],zone:[['paint','塗抹','key'],['erase','擦除']],wipe:[['wipe','塗抹','key'],['wipeBack','擦掉']]};
   function refreshToolBar(){
-    var kind=tool||(wbPick?'wb':''), dof=painting(), brushy=dof||tool==='paint'||tool==='erase', app=$('.app'), stage=$('.stage');
+    var kind=tool||(wbPick?'wb':''), dof=painting(), brushy=dof||wiping()||tool==='paint'||tool==='erase', app=$('.app'), stage=$('.stage');
     var was=!$('#toolBar').hidden;
     if(kind&&!was)scrolled=window.scrollY;
     $('#toolBar').hidden=!kind;
@@ -5082,14 +5121,14 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     $('#zoneText').textContent=({line:'點選水岸線，下方會套用效果',inspect:'點一下主體，查看原始尺寸',wb:wbPick==='skin'?'點一下臉頰或手臂的皮膚':'點一下照片上原本應該是白色或灰色的地方'})[kind]||'';
     $('#zoneText').hidden=brushy;$('#toolModes').hidden=!brushy;$('#toolSize').hidden=!brushy;
     $('#toolUndo').hidden=!brushy;$('#toolEye').hidden=!dof;$('#toolSnap').hidden=!dof||tool==='dofBack';
-    var modes=$('#toolModes'),set=dof?'dof':'zone';
+    var modes=$('#toolModes'),set=dof?'dof':wiping()?'wipe':'zone';
     // Only when the tools are other ones, so that the button that was just pressed stays the one in use.
     if(brushy&&modes.dataset.set!==set){
       modes.dataset.set=set;
       modes.replaceChildren.apply(modes,MODES[set].map(function(m){return el('button',{type:'button','data-zone':m[0],class:m[2]||'',onclick:function(){setTool(m[0]);}},m[1]);}));
     }
     $('#toolEye').setAttribute('aria-pressed',String(toolEye));$('#toolSnap').setAttribute('aria-pressed',String(snapEdges));
-    $('#zoneDone').textContent=kind==='inspect'||kind==='wb'?'取消':'完成';
+    refreshDone(kind);
     refreshUndo();
     appState();
     if(!!kind===was)return;
@@ -5101,19 +5140,27 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // Only the photo and the tools are shown (see .painting in the styles). The app hides its tabs then.
   function alone(){return $('.app').classList.contains('painting')&&!window.matchMedia('(min-width:920px)').matches;}
   function refreshUndo(){
-    var z=currentPhoto()&&fixOf(currentPhoto()).zone;
-    $('#toolUndo').disabled=painting()?!S.dof.marks.length:!(z&&z.strokes.length);
+    var f=fixOf(currentPhoto()),z=f.zone;
+    $('#toolUndo').disabled=painting()?!S.dof.marks.length:wiping()?!wipeNew.length&&(!wiped(f)||!!wipeRun.length):!(z&&z.strokes.length);
+  }
+  // Under 玻璃反光 the same button first makes up what was painted, then ends.
+  function refreshDone(kind){
+    var b=$('#zoneDone');
+    b.textContent=kind==='inspect'||kind==='wb'?'取消':wiping()&&wipeRun.length?'處理中':wiping()&&wipeNew.length?'塗掉':'完成';
+    b.disabled=wiping()&&!!wipeRun.length;
   }
   function setTool(kind){
-    var was=tool,brush0=painting();
+    var was=tool,brush0=painting(),wipe0=wiping();
     stroke=null;hideFinger();
+    if(wipe0&&kind.indexOf('wipe')!==0)wipeNew=[];
+    else if(!wipe0&&kind.indexOf('wipe')===0)wipeBegin();
     if(kind)setWbPick(null);
     tool=kind;
     if(!painting())toolEye=false;
     stageInner.classList.toggle('drawing',!!tool);
     refreshToolBar();
     $$('[data-zone]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.zone===kind));});
-    if(was===tool||(brush0&&painting())){renderMask();return;}
+    if(was===tool||(brush0&&painting())||(wipe0&&wiping())){renderMask();return;}
     // The stage changes its size with the brush, and while painting for 散景 the photo is shown without the blur. The
     // buttons and the size change at once, what has to be worked out comes after that.
     refit();
@@ -5165,7 +5212,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   }
   function initStudio(){
     var finger=-1;
-    $('#zoneDone').onclick=function(){if(wbPick)setWbPick(null);setTool('');};
+    $('#zoneDone').onclick=function(){if(wiping()&&wipeNew.length){applyWipe();return;}if(wbPick)setWbPick(null);setTool('');};
     $('#inspectClose').onclick=closeInspect;
     $('#detailMix').oninput=function(){$('#detailAfter').style.clipPath='inset(0 0 0 '+this.value+'%)';$('#detailLine').style.left=this.value+'%';};
     var stack=$('#detailStack'),mix=$('#detailMix');
@@ -5199,7 +5246,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       try {previewCanvas.setPointerCapture(finger);}catch(ignore){}
       if(tool==='inspect'||tool==='line'){finger=-1;return;}
       stroke={size:brush,points:[pt.nx,pt.ny]};
-      if(tool==='erase')stroke.erase=true;
+      if(tool==='erase'||tool==='wipeBack')stroke.erase=true;
       if(tool==='dofSoft')stroke.soft=true;
       if(tool==='dofBack')stroke.back=true;
       if(painting()&&snapEdges&&!stroke.back)stroke.snap=true;
@@ -5221,6 +5268,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       if(!stroke || e.pointerId!==finger)return;
       add(e);hideFinger();
       stroke.points=stroke.points.map(function(v){return Math.round(v*1e4)/1e4;});
+      if(wiping()){wipeNew=wipeNew.concat([stroke]);stroke=null;renderMask();refreshUndo();refreshDone(tool);return;}
       if(painting()){
         // What was drawn stays until it is worked out what it covers.
         S.dof.marks=S.dof.marks.concat([stroke]);stroke=null;changed('dof.marks');soon(renderMask);return;
@@ -5246,6 +5294,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     $('#toolEye').onclick=function(){toolEye=!toolEye;refreshToolBar();soon(function(){requestRender();renderMask();});};
     $('#toolUndo').onclick=function(){
       if(painting()){S.dof.marks=S.dof.marks.slice(0,-1);changed('dof.marks');renderMask();}
+      else if(wiping())undoWipe();
       else {var z=fixOf(currentPhoto()).zone;if(z&&z.strokes.length)editZone({line:z.line,strokes:z.strokes.slice(0,-1)});}
       refreshUndo();
     };
@@ -5270,22 +5319,293 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         return;
       }
       commitFix('已套用'+id+'，可再調整範圍',function(v){
-        v.specular=id==='水面'?55:id==='玻璃'?20:15;
-        v.ripples=id==='水面'?30:0;v.glass=id==='玻璃'?36:0;v.mirror=id==='鏡面'?60:0;
-        if(!v.zone && id!=='玻璃')v.zone={line:.5,strokes:[]};
+        v.specular=id==='水面'?55:15;v.ripples=id==='水面'?30:0;v.mirror=id==='鏡面'?60:0;
+        if(!v.zone)v.zone={line:.5,strokes:[]};
       });
-      if(id!=='玻璃')setTool('line');
+      setTool('line');
     }
-    return fixCard('局部反光與倒影',[
-      el('div',{class:'studio-group'},['水面','玻璃','鏡面','倒影'].map(function(name){return b(name,function(){preset(name);},{'data-effect':name});})),
-      el('p',{class:'hint',text:'水面保留波紋，玻璃減輕白霧，鏡面柔化水波；倒影會把水岸線上方的景物鏡射到下方，做出湖面倒影。青色顯示作用範圍，完成後會隱藏。'}),
+    return fixCard('水面與倒影',[
+      el('div',{class:'studio-group'},['水面','鏡面','倒影'].map(function(name){return b(name,function(){preset(name);},{'data-effect':name});})),
+      el('p',{class:'hint',text:'水面保留波紋，鏡面柔化水波；倒影會把水岸線上方的景物鏡射到下方，做出湖面倒影。青色顯示作用範圍，完成後會隱藏。'}),
       el('div',{class:'btnrow'},el('b',{id:'zoneSummary',text:zoneSummary(z)}),b('全圖',function(){editZone(null);setTool('');}),b('清空範圍',function(){editZone({line:1,strokes:[]});setTool('paint');})),
       el('div',{class:'studio-group'},mode('水岸線','line'),mode('塗抹','paint'),mode('擦除','erase')),
       fixRow('specular','反光抑制',0,100,String),fixRow('ripples','倒影細節',0,100,String),
-      fixRow('glass','玻璃去霧',0,100,String),fixRow('mirror','水面平滑',0,100,String),
+      fixRow('mirror','水面平滑',0,100,String),showIf(fixRow('glass','局部去霧',0,100,String),function(){return !!fixOf(currentPhoto()).glass;}),
       fixRow('refl','倒影強度',0,100,String),fixRow('reflRip','倒影水波',0,100,String),
-      el('p',{class:'hint',text:'每張照片獨立選區。無法還原完全過曝或被遮住的景物，玻璃重影仍可能保留。倒影是合成的效果，只用水岸線上方的景物。'})
+      el('p',{class:'hint',text:'每張照片獨立選區。無法還原完全過曝的水面。倒影是合成的效果，只用水岸線上方的景物。'})
     ],LOCAL_KEYS);
+  }
+
+  /* ---------- networks: they run one at a time ---------- */
+  // In the app a run leaves a mark while it lasts. If it took the whole page down (no memory left), the app opens the
+  // page again and puts the photos back, and the mark says what must not start by itself this time.
+  var NET_MARK = 'pframe.running', netQueue = Promise.resolve(), netDied = '';
+  function netMark(what) {
+    if (!APP) return;
+    try { if (what) localStorage.setItem(NET_MARK, what); else localStorage.removeItem(NET_MARK); } catch (e) { /* nothing to keep it in */ }
+  }
+  if (APP) { netDied = lsGet(NET_MARK) || ''; netMark(''); }
+  function netTurn(what, run) {
+    var job = netQueue.then(function () { netMark(what); return run(); });
+    netQueue = job.catch(function () {}).then(function () { netMark(''); });
+    return job;
+  }
+  // For photos that are put back: what was running then waits until someone asks for it again.
+  function netHold(p) {
+    if (netDied === 'dof') dofFailed.add(p);
+    if (netDied === 'refl') veilFailed.add(p);
+    if (netDied === 'fill') p.wipeHeld = true;
+  }
+
+  /* ---------- 玻璃反光: photos taken through a window ---------- */
+  // glr: how much of the haze and the soft reflections that a network finds is taken off, in %. wipe: strokes over what
+  // can still be seen, such as the mirrored signs of the shop behind; another network makes up what could be there
+  // instead. Both run in vendor/glass.js on a copy of the photo, one run at a time. What came out stays with the photo:
+  // p.veil, and p.patches = { sig: the strokes it is for, list, mask, w, h }.
+  var GLASS_KEYS = ['glr', 'wipe'], GLASS_LONG = 640;
+  var GLASS_FILES = { refl: { url: 'vendor/glass-refl.bin?v=1', size: 11802368 }, fill: { url: 'vendor/glass-fill.bin?v=1', size: 27157088 } };
+  var glassHere = { refl: !!APP, fill: !!APP }, veilFailed = new WeakSet(), wipeFailed = '', veilId = 0, wipeSigs = new WeakMap();
+  // Strokes not worked out yet, those being worked out, and what the working copy shows now.
+  var wipeNew = [], wipeRun = [], shownPatches = null, shownId = 0, fillRate = 0, fillWarm = false;
+  function glassOn(f) { return !!f && f.glr > 0; }
+  function wiped(f) { return !!(f && f.wipe && f.wipe.length); }
+  function wipeSig(f) {
+    var s = wipeSigs.get(f.wipe);
+    if (!s) {
+      var t = JSON.stringify(f.wipe), h = 2166136261;
+      for (var i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+      s = f.wipe.length + '.' + t.length + '.' + (h >>> 0);
+      wipeSigs.set(f.wipe, s);
+    }
+    return s;
+  }
+  function glassAvailable() { return !!window.GlassNet && GlassNet.available(); }
+  function glassNote(text) { var n = $('#glassStatus'); n.textContent = text || ''; n.hidden = !text; }
+  function glassError(e) {
+    console.error(e);
+    return /^model |fetch|network|load failed/i.test(String(e && e.message)) ? '模型沒有下載成功，連上網路後再試一次' : '這台裝置算不出來，照片沒有改動';
+  }
+  function glassModel(which, note) {
+    if (!glassAvailable()) return Promise.reject(new Error(window.GlassNet ? GlassNet.error() : 'glass.js missing'));
+    var file = GLASS_FILES[which];
+    return GlassNet.load(which, function () {
+      return modelFile(file.url, file.size, function (v) { note('下載模型 ' + Math.min(100, Math.round(v * 100)) + '%'); });
+    }).then(function () { if (!glassHere[which]) { glassHere[which] = true; refreshVisibility(); } });
+  }
+  function lookForGlass() {
+    if (APP || !window.caches) return;
+    caches.open(MODEL_BOX).then(function (c) {
+      return Promise.all(Object.keys(GLASS_FILES).map(function (k) { return c.match(GLASS_FILES[k].url).then(function (hit) { if (hit) glassHere[k] = true; }); }));
+    }).then(refreshVisibility).catch(function () { /* private window */ });
+  }
+  function photoCopy(p) { return p.sample ? Promise.resolve(sampleCanvas) : bitmapFromBlob(p.previewBlob); }
+  function photoGone(p) { return !p.sample && photos.indexOf(p) < 0; }
+  // What runs for the preview ends when another photo is shown; it starts again when that photo comes back.
+  function glassOver(p, note) { return photoGone(p) || (note === glassNote && p !== currentPhoto()); }
+
+  // What the glass added to the photo.
+  function veilOf(p, note) {
+    if (p.veil) return Promise.resolve(p.veil);
+    if (!p.veilJob) {
+      p.veilJob = netTurn('refl', function () { return makeVeil(p, note || glassNote); }).then(function (v) { v.id = ++veilId; p.veil = v; p.veilJob = null; return v; }, function (e) { p.veilJob = null; throw e; });
+    }
+    return p.veilJob;
+  }
+  async function makeVeil(p, note) {
+    var src = null;
+    try {
+      note('準備去反光');
+      await glassModel('refl', note);
+      src = await photoCopy(p);
+      var d = dims(src), k = GLASS_LONG / Math.max(d.w, d.h), w = Math.max(64, Math.round(d.w * k / 16) * 16), h = Math.max(64, Math.round(d.h * k / 16) * 16);
+      var c = scaledCopy(src, w, h, WORK_SPACE), px = ctx2d(c, WORK_SPACE).getImageData(0, 0, w, h, { colorSpace: WORK_SPACE }).data;
+      releaseCanvas(c);
+      return GlassNet.veil(px, await GlassNet.clean(px, w, h, { progress: function (v) { note('找玻璃反光 ' + Math.round(v * 100) + '%'); }, cancelled: function () { return glassOver(p, note); } }), w, h);
+    } finally {
+      note('');
+      if (src && src !== sampleCanvas) closeBitmap(src);
+    }
+  }
+  // f with what the glass added, for drawing. Where something was made up, it is taken from around that spot.
+  function withVeil(p, f) {
+    if (!glassOn(f) || !p.veil) return f;
+    var v = p.veil;
+    if (patchesFor(p)) {
+      if (p.veilFor !== p.patches) { p.veilPast = GlassNet.veilAround(p.veil, p.patches.mask, p.patches.w, p.patches.h); p.veilPast.id = ++veilId; p.veilFor = p.patches; }
+      v = p.veilPast;
+    }
+    return Object.assign({}, f, { _veil: v });
+  }
+
+  // What was made up for the painted spots.
+  function patchesFor(p) { return wiped(p.fix) && p.patches && p.patches.list.length ? p.patches.list : null; }
+  function patchesOf(p, note) {
+    if (!wiped(p.fix) || (p.patches && p.patches.sig === wipeSig(p.fix))) return Promise.resolve(p.patches);
+    if (p.patchJob) return p.patchJob.sig === wipeSig(p.fix) ? p.patchJob : p.patchJob.catch(function () {}).then(function () { return patchesOf(p, note); });
+    var strokes = p.fix.wipe, job = netTurn('fill', function () { return makePatches(p, strokes, note || glassNote); }).then(function (r) { p.patches = r; p.patchJob = null; return r; }, function (e) { p.patchJob = null; throw e; });
+    job.sig = wipeSig(p.fix);
+    p.patchJob = job;
+    return job;
+  }
+  async function makePatches(p, strokes, note) {
+    var src = null;
+    try {
+      note('準備補畫面');
+      var sig = wipeSig({ wipe: strokes });
+      src = await photoCopy(p);
+      // A finger rarely gets every edge, and an edge left standing keeps the shape of the sign: painted lines get a bit wider.
+      var d = dims(src), W = d.w, H = d.h, more = 1.2 * Math.max(W, H) / Math.min(W, H);
+      var m = zoneCanvas(W, H, { line: 1, strokes: strokes.map(function (s) { return s.erase ? s : Object.assign({}, s, { size: s.size + more }); }) }), md = m.getContext('2d').getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H), i;
+      releaseCanvas(m);
+      for (i = 0; i < mask.length; i++) mask[i] = md[4 * i + 3] > 127 ? 1 : 0;
+      // How finely the network sees a spot depends on how fast this device is; it stays the same for one photo, so what
+      // was made up before can be used again.
+      if (!p.fillMost) p.fillMost = Math.round(Math.max(2e5, Math.min(6e5, fillRate ? fillRate * 4000 : 3.6e5)));
+      var groups = GlassNet.plan(mask, W, H, p.fillMost), old = p.patchStore || {}, store = {}, list = [], all = 0, done = 0, todo = [];
+      groups.forEach(function (g) {
+        var h = 2166136261, x, y;
+        for (y = g.y; y < g.y + g.h; y += 2) for (x = g.x; x < g.x + g.w; x += 2) h = Math.imul(h ^ (mask[y * W + x] ? 1 + (g.ids.indexOf(g.cell[(y / g.s | 0) * g.gw + (x / g.s | 0)]) < 0 ? 1 : 0) : 0), 16777619);
+        g.key = [g.x, g.y, g.w, g.h, g.nw, g.nh, h >>> 0].join();
+        if (old[g.key]) store[g.key] = old[g.key]; else { all += g.nw * g.nh; todo.push(g); }
+      });
+      function over() { return glassOver(p, note) || !wiped(p.fix) || wipeSig(p.fix) !== sig; }
+      if (todo.length) await glassModel('fill', note);
+      for (i = 0; i < todo.length; i++) {
+        if (over()) throw new DOMException('Stopped', 'AbortError');
+        var g = todo[i], n = g.nw * g.nh, c = scaledCopy(src, g.nw, g.nh, WORK_SPACE, { x: g.x, y: g.y, w: g.w, h: g.h }), px = ctx2d(c, WORK_SPACE).getImageData(0, 0, g.nw, g.nh, { colorSpace: WORK_SPACE }).data, since = performance.now();
+        releaseCanvas(c);
+        store[g.key] = await GlassNet.patch(px, mask, W, H, g, {
+          progress: function (v) { note('補畫面 ' + Math.round(100 * (done + v * n) / all) + '%'); },
+          cancelled: over
+        });
+        done += n;
+        // Earlier ones stay for a while: 退一筆 brings them back at once.
+        p.patchStore = Object.assign({}, store);
+        Object.keys(old).slice(0, 12).forEach(function (k) { p.patchStore[k] = old[k]; });
+        if (fillWarm) fillRate = n / (performance.now() - since);
+        fillWarm = true; // the first run also gets the GPU programs ready, which says nothing about the next one
+      }
+      groups.forEach(function (g) { list.push(store[g.key]); });
+      return { sig: sig, list: list, mask: mask, w: W, h: H };
+    } finally {
+      note('');
+      if (src && src !== sampleCanvas) closeBitmap(src);
+    }
+  }
+  function paintPatches(g, W, H, list, space) {
+    space = space || 'srgb';
+    list.forEach(function (q) {
+      if (space !== WORK_SPACE) {
+        // Made up in the colours of the working copy.
+        if (!q.other) { q.other = Object.assign({}, q, { rgb: new Float32Array(q.rgb.length) }); var M = WORK_SPACE === 'display-p3' ? P3_TO_SRGB : SRGB_TO_P3; for (var i = 0; i < q.rgb.length; i += 3) { var c = mul3(M, [toLin(clamp01(q.rgb[i])), toLin(clamp01(q.rgb[i + 1])), toLin(clamp01(q.rgb[i + 2]))]); for (var k = 0; k < 3; k++) q.other.rgb[i + k] = clamp01(toGam(c[k])); } }
+        q = q.other;
+      }
+      GlassNet.paint(function (x, y, w, h) { return g.getImageData(x, y, w, h, { colorSpace: space }); }, function (id, x, y) { g.putImageData(id, x, y); }, W, H, q);
+    });
+  }
+  function withPatches(src, list) {
+    var d = dims(src), c = makeCanvas(d.w, d.h), g = ctx2d(c, WORK_SPACE);
+    g.drawImage(src, 0, 0);
+    paintPatches(g, d.w, d.h, list, WORK_SPACE);
+    return c;
+  }
+  // Before a photo is written to a file: whatever its settings ask for is worked out.
+  function glassReady(p, note) {
+    // A run for the preview may just be ending because another photo is shown.
+    function sure(get) { return get(p, note).catch(function (e) { if (e && e.name === 'AbortError' && !photoGone(p)) return get(p, note); throw e; }); }
+    return Promise.resolve(glassOn(p.fix) ? sure(veilOf) : null).then(function () { return wiped(p.fix) ? sure(patchesOf) : null; });
+  }
+  // Before the preview is drawn: starts what is missing, and puts what is there into the working copy.
+  function syncGlass(p) {
+    var f = p.fix;
+    if (glassOn(f) && !p.veil && !p.veilJob && !exporting && !veilFailed.has(p)) {
+      veilOf(p).then(function () { if (p === currentPhoto()) { requestRender(); refreshFilterThumbs(); } }, function (e) {
+        if (e && e.name === 'AbortError') return;
+        veilFailed.add(p);
+        if (p === currentPhoto()) toast(glassError(e));
+      });
+    }
+    if (wiped(f) && !(p.patches && p.patches.sig === wipeSig(f)) && !p.patchJob && !p.wipeHeld && !exporting && wipeFailed !== wipeSig(f)) {
+      patchesOf(p).then(function () { if (p === currentPhoto()) wipeEnded(); }, function (e) {
+        if (e && e.name === 'AbortError') { if (p === currentPhoto()) wipeEnded(); return; }
+        if (wiped(p.fix)) wipeFailed = wipeSig(p.fix);
+        if (p !== currentPhoto()) return;
+        // What was just painted can be tried again.
+        var n = wipeRun.length;
+        if (n && wiped(p.fix)) { wipeNew = wipeRun.concat(wipeNew); setWipe(p.fix.wipe.slice(0, -n)); }
+        wipeEnded();
+        toast(glassError(e));
+      });
+    }
+    var want = patchesFor(p), old = currentPrev;
+    if (want === shownPatches && (want || currentPrev === basePrev) && (!want || currentPrev !== basePrev)) return;
+    currentPrev = want ? withPatches(basePrev, want) : basePrev;
+    shownPatches = want; shownId++;
+    if (old !== basePrev && old !== currentPrev) releaseCanvas(old);
+    clearPhotoCache(); clearBlurCache();
+    thumbBase.key = null; frameThumbSrc = { key: null, canvas: null }; handGuide = null;
+    clearTimeout(thumbsSoon);
+    thumbsSoon = setTimeout(function () { refreshFilterThumbs(); refreshStyleThumbs(); refreshFrameThumbs(); }, 300);
+  }
+  function wipeEnded() { wipeRun = []; refreshDone(tool); refreshUndo(); renderMask(); requestRender(); }
+  // Another photo: what was painted for this one and not worked out is dropped.
+  function glassStop() { wipeNew = []; wipeRun = []; shownPatches = null; glassNote(''); }
+  function setWipe(strokes) {
+    var p = currentPhoto(), f = Object.assign({}, FIX_DEF, p.fix || {});
+    f.wipe = strokes.length ? strokes : null;
+    // Only 擦掉 strokes left: nothing is painted over any more.
+    if (strokes.length && strokes.every(function (s) { return s.erase; })) f.wipe = null;
+    wipeFailed = '';
+    setFix(p, f);
+    fixChanged(); refreshUndo(); refreshDone(tool);
+  }
+  function applyWipe() {
+    var f = fixOf(currentPhoto()), last = wiped(f) ? f.wipe[f.wipe.length - 1].run || 0 : 0;
+    // run: what was made up together is also taken back together.
+    var now = wipeNew.map(function (s) { return Object.assign({}, s, { run: last + 1 }); });
+    wipeNew = [];
+    if (!wiped(f) && now.every(function (s) { return s.erase; })) { renderMask(); refreshUndo(); refreshDone(tool); return; }
+    wipeRun = now;
+    setWipe((f.wipe || []).concat(now));
+    if (!wiped(fixOf(currentPhoto()))) wipeEnded();
+  }
+  function undoWipe() {
+    if (wipeNew.length) { wipeNew = wipeNew.slice(0, -1); renderMask(); refreshDone(tool); return; }
+    var f = fixOf(currentPhoto());
+    if (!wiped(f) || wipeRun.length) return;
+    var last = f.wipe[f.wipe.length - 1].run;
+    setWipe(f.wipe.filter(function (s) { return s.run !== last; }));
+  }
+  // Painted earlier but never worked out, because that ended the page: shown again, to be started by hand.
+  function wipeBegin() {
+    var p = currentPhoto();
+    if (!p || !p.wipeHeld) return;
+    var held = wiped(p.fix) ? p.fix.wipe : [];
+    p.wipeHeld = false;
+    if (held.length) { setWipe([]); wipeNew = held; }
+  }
+  function runGlass() {
+    var p = currentPhoto(), b = $('#glassAuto');
+    if (!p) return;
+    veilFailed.delete(p);
+    b.disabled = true;
+    veilOf(p).then(function (v) {
+      if (p !== currentPhoto()) return;
+      commitFix(v.found < 0.008 ? '這張看不出什麼玻璃反光，變化會很小' : '已拿掉玻璃反光，強度可以再調', function (f) { f.glr = 100; });
+    }, function (e) { if (p === currentPhoto() && !(e && e.name === 'AbortError')) toast(glassError(e)); }).finally(function () { var n = $('#glassAuto'); if (n) n.disabled = false; });
+  }
+  function glassCard() {
+    if (!glassAvailable()) return fixCard('玻璃反光', [el('p', { class: 'hint', text: (APP ? '這台裝置' : '這個瀏覽器') + '不能用玻璃反光（需要 WebGL 2）。' })], GLASS_KEYS);
+    lookForGlass();
+    return fixCard('玻璃反光', [
+      el('p', { class: 'hint', text: '隔著玻璃拍的照片用這裡。先按「自動去反光」拿掉白霧和淡的倒影，還看得到的招牌、燈和人影再用「塗掉倒影」塗起來。' }),
+      el('div', { class: 'studio-group' },
+        el('button', { type: 'button', class: 'btn small primary', id: 'glassAuto', onclick: runGlass }, '自動去反光'),
+        el('button', { type: 'button', class: 'btn small', 'data-zone': 'wipe', 'aria-pressed': String(tool === 'wipe'), onclick: function () { setTool(tool === 'wipe' ? '' : 'wipe'); } }, '塗掉倒影')),
+      fixRow('glr', '去反光', 0, 100, String),
+      showIf(el('p', { class: 'hint', text: '第一次使用要下載模型，自動約 12 MB、塗掉約 27 MB，之後離線也能用。' }), function () { return !glassHere.refl || !glassHere.fill; }),
+      el('p', { class: 'hint', text: '塗掉的地方由 AI 依周圍的畫面補上，不是玻璃後面真正的樣子。塗的範圍比倒影稍大一點，效果比較好。' })
+    ], GLASS_KEYS);
   }
 
   /* ---------- 散景: how far away things are is estimated on this device, then a lens blur is worked out from it ---------- */
@@ -5302,28 +5622,28 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (modelHere || !window.caches) return;
     caches.open(MODEL_BOX).then(function (c) { return c.match(MODEL_URL); }).then(function (hit) { if (hit) { modelHere = true; refreshVisibility(); } }).catch(function () { /* private window */ });
   }
-  function depthWeights(progress) {
-    if (APP) return fetch(MODEL_URL).then(function (r) { if (!r.ok) throw new Error('depth model ' + r.status); return r.arrayBuffer(); });
+  function depthWeights(progress) { return modelFile(MODEL_URL, MODEL_SIZE, progress).then(function (b) { modelHere = true; return b; }); }
+  function modelFile(url, size, progress) {
+    if (APP) return fetch(url).then(function (r) { if (!r.ok) throw new Error('model ' + r.status); return r.arrayBuffer(); });
     var box = window.caches ? caches.open(MODEL_BOX).catch(function () { return null; }) : Promise.resolve(null);
     return box.then(async function (c) {
-      var hit = c ? await c.match(MODEL_URL).catch(function () { return null; }) : null;
-      if (hit) { modelHere = true; return hit.arrayBuffer(); }
-      var r = await fetch(MODEL_URL);
-      if (!r.ok) throw new Error('depth model ' + r.status);
+      var hit = c ? await c.match(url).catch(function () { return null; }) : null;
+      if (hit) return hit.arrayBuffer();
+      var r = await fetch(url);
+      if (!r.ok) throw new Error('model ' + r.status);
       var buf;
       if (r.body && r.body.getReader) {
         var reader = r.body.getReader(), at = 0, part;
-        buf = new Uint8Array(MODEL_SIZE);
+        buf = new Uint8Array(size);
         while (!(part = await reader.read()).done) {
           if (at + part.value.length > buf.length) { var more = new Uint8Array(at + part.value.length); more.set(buf.subarray(0, at)); buf = more; }
           buf.set(part.value, at); at += part.value.length;
-          if (progress) progress(at / MODEL_SIZE);
+          if (progress) progress(at / size);
         }
         buf = buf.buffer.byteLength === at ? buf.buffer : buf.buffer.slice(0, at);
       } else buf = await r.arrayBuffer();
-      if (buf.byteLength !== MODEL_SIZE) throw new Error('depth model cut short');
-      if (c) await c.put(MODEL_URL, new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(function (e) { console.warn('depth model not kept', e); });
-      modelHere = true;
+      if (buf.byteLength !== size) throw new Error('model cut short');
+      if (c) await c.put(url, new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(function (e) { console.warn('model not kept', e); });
       return buf;
     });
   }
@@ -5332,12 +5652,10 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   // another spot is chosen, near: the nearest thing around the middle, front: what is nearer than this belongs to it,
   // low: how far away most of the background is, scale: less than 1 for a scene with hardly any depth }.
   // Worked out once, one photo at a time.
-  var depthQueue = Promise.resolve();
   function depthOf(p, note) {
     if (p.depth) return Promise.resolve(p.depth);
     if (!p.depthJob) {
-      var job = p.depthJob = depthQueue.then(function () { return makeDepth(p, note || dofNote); }).then(function (d) { p.depth = d; p.depthJob = null; refreshVisibility(); return d; }, function (e) { p.depthJob = null; throw e; });
-      depthQueue = job.catch(function () {});
+      p.depthJob = netTurn('dof', function () { return makeDepth(p, note || dofNote); }).then(function (d) { p.depth = d; p.depthJob = null; refreshVisibility(); return d; }, function (e) { p.depthJob = null; throw e; });
     }
     return p.depthJob;
   }
@@ -6533,12 +6851,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     var c = p[i]*54+p[i+1]*183+p[i+2]*19, d = p[j]*54+p[j+1]*183+p[j+2]*19;
     return ((a+(b-a)*x)*(1-y)+(c+(d-c)*x)*y)/256;
   }
-  async function detailPlane(src,w,h,k,cancel,progress,roi) {
+  async function detailPlane(src,w,h,k,cancel,progress,roi,patches) {
     if (!await zrReady() || !ZoomSR.stream) throw new Error('SR unavailable');
     if (cancel()) throw new DOMException('Stopped','AbortError');
     var sw=Math.max(1,Math.round(w/k)), sh=Math.max(1,Math.round(h/k));
     var small=scaledCopy(src,sw,sh,'srgb'), input;
-    try { input=small.getContext('2d').getImageData(0,0,sw,sh).data; }
+    try { if(patches)paintPatches(small.getContext('2d'),sw,sh,patches,'srgb'); input=small.getContext('2d').getImageData(0,0,sw,sh).data; }
     finally { releaseCanvas(small); }
     var out=new Int8Array(w*h),bounds=null;
     if(roi){
@@ -6581,7 +6899,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if(!zrOn(f)) {stopZoomPreview();return f;}
     if(compareOrig || rawView)return f;
     var r=outputRect(src,S,long), k=repairScale(f,r.w,r.h);
-    var key=[p.id,r.w,r.h,k,f.zrk,JSON.stringify(f.roi)].join('/');
+    var key=[p.id,r.w,r.h,k,f.zrk,JSON.stringify(f.roi),shownId].join('/');
     var done=zoomPlane(key);
     if(done){
       if(zoomTask && zoomTask.key!==key)stopZoomPreview();
@@ -7141,7 +7459,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function copySharedFix(src, dst) {
     var f = Object.assign({}, FIX_DEF, src.fix || {}), old = fixOf(dst);
     PX_KEYS.forEach(function (key) { if (key !== 'pxd') f[key] = old[key] || 0; });
-    LOCAL_KEYS.forEach(function(k){f[k]=old[k]||0;});
+    LOCAL_KEYS.concat('wipe').forEach(function(k){f[k]=old[k]||0;});
     setFix(dst, f);
   }
   function buildFixPanel() {
@@ -7150,20 +7468,20 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     if (!p) { panel.replaceChildren(); return; }
     var allBtn = showIf(el('button', { type: 'button', class: 'btn small', onclick: applyFixToAll }, '套用到全部照片'), function () {
       var cp = currentPhoto();
-      return !!cp && !cp.sample && (toneActive(cp.fix)||wbActive(cp.fix)||(cp.fix&&cp.fix.pxd)) && photos.filter(function (x) { return !x.sample; }).length > 1;
+      return !!cp && !cp.sample && (toneActive(cp.fix)||wbActive(cp.fix)||glassOn(cp.fix)||(cp.fix&&cp.fix.pxd)) && photos.filter(function (x) { return !x.sample; }).length > 1;
     });
     var head = el('section', { class: 'card' },
       el('div', { class: 'card-h' }, el('h2', { text: '自動修復' })),
-      el('p', { class: 'hint', text: '整張偏白或起霧時使用。只修局部反光請用上方的選區工具。' }),
+      el('p', { class: 'hint', text: '整張偏白或起霧時使用。隔著玻璃拍到的倒影請用上面的「玻璃反光」。' }),
       el('div', { class: 'btnrow' },
         el('button', { type: 'button', class: 'btn small primary', onclick: runAutoFix }, '自動修復'),
         showIf(holdButton('按住看修復前'), curFixActive),
         allBtn));
-    var veil = fixCard('去霧與反光', [
+    var veil = fixCard('去霧', [
       fixRow('dehaze', '去霧', 0, 100, String),
       fixRow('hl', '亮部', -100, 100, signed),
       fixRow('sh', '暗部', -100, 100, signed),
-      el('p', { class: 'hint', text: '去霧會拿掉反光、霧氣蓋上的那層白，畫面會變深、對比變高。亮部往左可以壓暗刺眼的反光，暗部往右可以把太暗的地方拉亮。' })
+      el('p', { class: 'hint', text: '去霧會拿掉霧氣或鏡頭發白蓋上的那層白，畫面會變深、對比變高。亮部往左可以壓暗刺眼的地方，暗部往右可以把太暗的地方拉亮。' })
     ], ['dehaze', 'hl', 'sh']);
     var tone = fixCard('清晰與色彩', [
       fixRow('clarity', '清晰度', 0, 100, String),
@@ -7172,9 +7490,9 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
     ], ['clarity', 'vib']);
     var resetAll = el('button', { type: 'button', class: 'btn small ghost' }, rstIcon(), '還原這張的修復');
     resetAll.addEventListener('click', function () {
-      commitFix('已還原這張的修復', function (f) { FIX_KEYS.concat(WB_KEYS, PX_KEYS,LOCAL_KEYS).forEach(function (k) { f[k] = 0; }); });
+      commitFix('已還原這張的修復', function (f) { FIX_KEYS.concat(WB_KEYS, PX_KEYS,LOCAL_KEYS,GLASS_KEYS).forEach(function (k) { f[k] = 0; }); });
     });
-    panel.replaceChildren(pxCard(), localCard(), head, wbCard(), veil, tone, showIf(el('div', { class: 'tabrst' }, resetAll), function () { var f = fixOf(currentPhoto()); return fixActive(f) || wbHas(f) || !!f.zone; }));
+    panel.replaceChildren(pxCard(), glassCard(), localCard(), head, wbCard(), veil, tone, showIf(el('div', { class: 'tabrst' }, resetAll), function () { var f = fixOf(currentPhoto()); return fixActive(f) || wbHas(f) || !!f.zone; }));
     refreshVisibility();
   }
   function signed(v) { return (v > 0 ? '+' : '') + v; }
@@ -7203,7 +7521,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
   function ensureThumbBase() {
     var p = currentPhoto();
     if (!p || !currentPrev) return null;
-    var baseKey = p.id + '|' + fixSig(p.fix);
+    var baseKey = p.id + '|' + fixSig(withVeil(p, p.fix));
     if (thumbBase.key !== baseKey) {
       if (thumbBase.canvas) releaseCanvas(thumbBase.canvas);
       thumbCache.forEach(function (c) { releaseCanvas(c); });
@@ -7217,7 +7535,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
         var small = scaledCopy(currentPrev, Math.max(1, Math.round(d0.w * k0)), Math.max(1, Math.round(d0.h * k0)), 'srgb');
         var sg = small.getContext('2d');
         var sid = sg.getImageData(0, 0, small.width, small.height);
-        fixData(sid.data, small.width, small.height, p.fix, 'srgb');
+        fixData(sid.data, small.width, small.height, withVeil(p, p.fix), 'srgb');
         sg.putImageData(sid, 0, 0);
         base = squareCrop(small, TILE);
         releaseCanvas(small);
@@ -7633,7 +7951,7 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
       var d = dims(currentPrev), kk = Math.min(1, 520 / Math.max(d.w, d.h));
       frameThumbSrc = { key: p.id, canvas: scaledCopy(currentPrev, Math.max(1, Math.round(d.w * kk)), Math.max(1, Math.round(d.h * kk)), 'srgb') };
     }
-    var job = ++frameThumbJob, vals = valsFor(p), opt = { space: 'srgb', scene:p.scene, fix: p.fix, index: photos.indexOf(p), mp: p.w * p.h / 1e6 };
+    var job = ++frameThumbJob, vals = valsFor(p), opt = { space: 'srgb', scene:p.scene, fix: withVeil(p, p.fix), index: photos.indexOf(p), mp: p.w * p.h / 1e6 };
     var specs = [];
     FRAME_STYLES.forEach(function (f) { specs = specs.concat(fontSpecs(styleVariant(f[0]))); });
     ensureSpecs(specs).then(function () {
@@ -7875,9 +8193,12 @@ output.val[style*="--hue"]::before{content:'';display:inline-block;width:.72em;h
           }
           if (isObj(it.ov)) p.ov = it.ov;
           p.fix = isObj(it.fix) ? Object.assign({}, FIX_DEF, it.fix) : null;
+          netHold(p);
         });
       });
       var it = kept[session.current] || kept[0], back = photos.filter(function (p) { return !p.sample && it && handed.get(p.file) === it.url; })[0] || currentPhoto();
+      if (netDied) toast('上次算到一半中斷了，這次先不自動重算');
+      netDied = '';
       return back ? setCurrent(back.id) : null;
     }).finally(function () { taking--; appState(); appKeep(); });
   }

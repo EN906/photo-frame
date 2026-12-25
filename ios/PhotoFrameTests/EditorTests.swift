@@ -395,7 +395,7 @@ final class EditorTests: XCTestCase {
 
     /// A drawn room: a striped wall at the back, a floor that comes towards the viewer and a box with a fine pattern in front.
     /// Its details say that the camera had focused on the wall, as it does when something in front has gaps.
-    private func room(name: String) throws -> URL {
+    private func room(name: String, sign: Bool = false) throws -> URL {
         let width = 1200, height = 1600, horizon = 672.0, space = CGColorSpace(name: CGColorSpace.sRGB)!
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         context.translateBy(x: 0, y: CGFloat(height))
@@ -415,6 +415,10 @@ final class EditorTests: XCTestCase {
                 if (row + column) % 2 == 0 { color(92, 64, 44) } else { color(196, 150, 96) }
                 shape([(side(column, rows[row]), rows[row]), (side(column + 1, rows[row]), rows[row]), (side(column + 1, rows[row + 1]), rows[row + 1]), (side(column, rows[row + 1]), rows[row + 1])])
             }
+        }
+        if sign {
+            color(222, 34, 30)
+            context.fillEllipse(in: CGRect(x: 860, y: 160, width: 180, height: 180))
         }
         color(40, 28, 20)
         context.fillEllipse(in: CGRect(x: 300, y: 1326, width: 654, height: 110))
@@ -450,6 +454,78 @@ final class EditorTests: XCTestCase {
         var sum = 0
         for row in 0..<height { for column in 1..<width { sum += abs(Int(values[row * width + column]) - Int(values[row * width + column - 1])) } }
         return Double(sum) / Double(height * (width - 1))
+    }
+
+    /// How much redder than green a part of a picture is, 0 to 255.
+    private func redness(_ file: URL, _ part: CGRect) throws -> Double {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil)), image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil)?.cropping(to: part))
+        let width = image.width, height = image.height
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let values = [UInt8](Data(bytes: context.data!, count: width * height * 4))
+        return stride(from: 0, to: values.count, by: 4).reduce(0.0) { $0 + Double(values[$1]) - Double(values[$1 + 1]) } / Double(width * height)
+    }
+
+    func testReflectionsInGlassAreTakenOff() async throws {
+        try await removeAll()
+        let original = try room(name: "IMG_1010.JPG", sign: true), disc = CGRect(x: 890, y: 190, width: 120, height: 120), box = CGRect(x: 420, y: 700, width: 400, height: 500)
+        let before = (try redness(original, disc), try detail(original, box))
+        model.add([try PhotoIntake.adopt(original)])
+        try await wait("photo added") { self.model.photoCount == 1 }
+        try await setFrame(false)
+        model.select(.fix)
+        let available = try await js("return GlassNet.available() ? '' : GlassNet.error()") as? String
+        XCTAssertEqual(available, "", "the graphics chip can do it")
+        try await js("window.__told = []; for (const k of ['error', 'warn']) { const f = console[k]; console[k] = function () { __told.push([...arguments].map(String).join(' ')); f.apply(console, arguments); }; }")
+        func untilTrue(_ what: String, _ check: String) async throws {
+            let start = Date.now
+            var done = false
+            while !done, start.timeIntervalSinceNow > -300 {
+                try await Task.sleep(for: .milliseconds(100))
+                done = try await js("return " + check) as? Bool ?? false
+            }
+            print("GLASS", what, "took", String(format: "%.1f s", -start.timeIntervalSinceNow), try await js("return document.getElementById('toast').textContent + ' | ' + __told.join(' | ')") ?? "-")
+            XCTAssertTrue(done, what)
+        }
+        // The haze and the soft reflections. The first run also has to get everything ready, so there are two.
+        try await js("document.getElementById('glassAuto').click()")
+        try await untilTrue("haze", "!document.getElementById('glassAuto').disabled")
+        let amount = try await number("return +document.getElementById('fx-glr').value")
+        XCTAssertEqual(amount, 100, "it is switched on")
+        // The sign on the wall is painted over.
+        let paint = { (x: Double, y: Double) in """
+
+        const press = async (b, wait) => { b.click(); await new Promise(r => setTimeout(r, wait)); };
+        if (document.getElementById('toolBar').hidden) await press(document.querySelector('#panel-fix [data-zone=wipe]'), 900);
+        const c = document.getElementById('preview'), b = c.getBoundingClientRect();
+        const at = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerType: 'touch', clientX: b.left + x * b.width, clientY: b.top + y * b.height }));
+        const r = document.getElementById('toolBrush'); r.value = r.max - 3; r.dispatchEvent(new Event('input', { bubbles: true }));
+        at('pointerdown', \(x), \(y)); at('pointermove', \(x + 0.01), \(y + 0.01)); at('pointerup', \(x + 0.01), \(y + 0.01));
+        await press(document.getElementById('zoneDone'), 200);
+        return document.getElementById('zoneDone').disabled;
+        """ }
+        let working = try await js(paint(0.79, 0.156)) as? Bool
+        XCTAssertEqual(working, true, "it has begun")
+        try await untilTrue("sign", "!document.getElementById('zoneDone').disabled")
+        try await js(paint(0.2, 0.2))
+        try await untilTrue("second spot", "!document.getElementById('zoneDone').disabled")
+        try await js("document.getElementById('toolUndo').click(); await new Promise(r => setTimeout(r, 1200)); document.getElementById('zoneDone').click(); await new Promise(r => setTimeout(r, 1500));")
+        let job = try await export()
+        let finished = try XCTUnwrap(job.photos.first)
+        XCTAssertEqual([finished.width, finished.height], [1200, 1600])
+        let after = (try redness(finished.file, disc), try detail(finished.file, box))
+        print("GLASS sign", before.0, "->", after.0, "box", before.1, "->", after.1)
+        XCTAssertGreaterThan(before.0, 150)
+        XCTAssertLessThan(after.0, 30, "the sign is gone")
+        XCTAssertGreaterThan(after.1, before.1 * 0.7, "the box keeps its pattern")
+        let fix = ((Session.load()?["photos"] as? [[String: Any]])?.first?["fix"]) as? [String: Any]
+        XCTAssertEqual((fix?["wipe"] as? [Any])?.count, 1, "the painted spot is kept with the photo")
+        let mark = try await js("return localStorage.getItem('pframe.running') || ''") as? String
+        XCTAssertEqual(mark, "", "no run is marked as unfinished")
+        let shot = XCTAttachment(contentsOfFile: finished.file)
+        shot.name = "glass"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testLensBlurSoftensTheBackgroundOnly() async throws {
@@ -491,9 +567,9 @@ final class EditorTests: XCTestCase {
     func testTheServerOnlyHandsOutItsOwnFiles() async throws {
         let codes = try await js("""
         const out = [];
-        for (const p of ['vendor/pico.js', 'vendor/depth-s.bin?v=1', 'fonts/fonts.css', 'licenses.html', 'Info.plist', 'in/none', '../PhotoFrame']) out.push((await fetch(p)).status);
+        for (const p of ['vendor/pico.js', 'vendor/depth-s.bin?v=1', 'vendor/glass-refl.bin?v=1', 'vendor/glass-fill.bin?v=1', 'fonts/fonts.css', 'licenses.html', 'Info.plist', 'in/none', '../PhotoFrame']) out.push((await fetch(p)).status);
         return out.join(' ');
         """) as? String
-        XCTAssertEqual(codes, "200 200 200 200 404 404 404")
+        XCTAssertEqual(codes, "200 200 200 200 200 200 404 404 404")
     }
 }
