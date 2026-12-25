@@ -1,0 +1,12 @@
+LaMa: Resolution-robust Large Mask Inpainting with Fourier Convolutions (big-lama)
+https://github.com/advimman/lama
+Copyright 2021 Samsung Research
+Roman Suvorov, Elizaveta Logacheva, Anton Mashikhin, Anastasia Remizova, Arsenii Ashukha, Aleksei Silvestrov, Naejin Kong, Harshith Goka, Kiwoong Park, Victor Lempitsky
+
+Weights taken from the TorchScript file published by Sanster
+https://github.com/Sanster/models
+
+Licensed under the Apache License, Version 2.0.
+
+Changes: the weights were converted to 4-bit and 8-bit integers and 16-bit floats and rearranged into vendor/glass-fill.bin.
+The program that runs them with WebGL 2, vendor/glass.js, was written for this project.

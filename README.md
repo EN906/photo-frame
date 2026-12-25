@@ -2,8 +2,8 @@
 
 原名：照片參數邊框 Photo Frame
 
-免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
-A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable lens blur, plus AI repair for photos taken with digital zoom. Works on iPhone, Android and desktop; photos never leave your device.
+免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、去掉玻璃反光、修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
+A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable lens blur, glass reflection removal, plus AI repair for photos taken with digital zoom. Works on iPhone, Android and desktop; photos never leave your device.
 
 **網址 Website：https://en906.github.io/photo-frame/** ｜ **Android App（APK）：[下載 Download](https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk)**
 
@@ -15,7 +15,7 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable l
 
 作者：EN906
 
-替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能事後調整散景，修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。介面跟著系統語言切換：中文系統顯示繁體中文，其他語言顯示英文。加到 iPhone 主畫面後：
+替照片加上畫框，以及機型和光圈、ISO、快門等參數，也能事後調整散景、去掉玻璃反光，修復數位放大拍糊的照片。iPhone 用網頁就好，Android 可以裝 App 版（見下面的「Android App 版」），電腦用瀏覽器打開網址就能用。介面跟著系統語言切換：中文系統顯示繁體中文，其他語言顯示英文。加到 iPhone 主畫面後：
 
 - 會像 App 一樣全螢幕打開
 - 打開過一次就能離線使用
@@ -29,8 +29,9 @@ A free photo tool: camera-settings (EXIF) frames and watermarks, an adjustable l
 - 磨皮、柔光、底片感可以搭配顆粒使用。顆粒按明暗改變強度，與濾鏡顆粒取較強者。重複輸出相同尺寸與設定會保留相同顆粒位置。
 - 「版面」有 6 種畫框：模糊背景、資訊條、35mm 底片條、CCD 相機螢幕（中間的對焦框可開關）、相紙、簡約邊框，各有自己的選項；打開右上角的開關才會加上畫框，關著時只輸出照片本身，而且是原圖大小
 - 兩指、連點兩下或按「放大」可以放大預覽，最多 8 倍，放大後用一指移動；塗抹時用兩指。在「散景」裡點照片是選清楚的地方，要放大就用兩指或按鈕。
-- 各張照片在目前工作階段保留自己的調整。按住預覽右下角可查看原圖。「按住看修復前」則保留其他色彩和版面效果。批次套用共通調整時，每張保留自己的反光範圍、AI 主體、修復倍率、筆畫保護、色噪、手震與眩光參數。
-- 「修復」的水面模式抑制反光並加強波紋，鏡面模式水平平滑水波，玻璃模式減輕白霧。先點水岸線指定下方，再塗抹、擦除或退一筆。只要手繪可先「清空範圍」。玻璃預設使用現有選區，沒有選區時套用全圖。無法還原完全過曝或被遮住的景物。
+- 各張照片在目前工作階段保留自己的調整。按住預覽右下角可查看原圖。「按住看修復前」則保留其他色彩和版面效果。批次套用共通調整時，每張保留自己的選區、塗掉的倒影、AI 主體、修復倍率、筆畫保護、色噪、手震與眩光參數。
+- 隔著玻璃拍的照片，用「修復」裡的「玻璃反光」處理。「自動去反光」找出玻璃蓋上的白霧、燈光光暈和淡的倒影再減掉，強度可以調。還看得到的招牌、燈和人影，用「塗掉倒影」塗起來，按「塗掉」後由 AI 依周圍的畫面補上。補上的內容是推測的，不是玻璃後面真正的樣子；範圍塗得比倒影稍大一點，效果比較好，不滿意可以退一筆重塗。網頁版第一次使用要下載模型，自動約 12 MB、塗掉約 27 MB，之後離線也能用。
+- 「修復」的水面模式抑制反光並加強波紋，鏡面模式水平平滑水波。先點水岸線指定下方，再塗抹、擦除或退一筆。只要手繪可先「清空範圍」。無法還原完全過曝的水面。
 - 同一張卡片的「倒影」會把水岸線上方的景物鏡射到下方，做出湖面倒影，可以調倒影強度和水波，也能用塗抹限定水面的範圍。這是合成的效果。
 - 「修復」分頁也能修偏色（白平衡）：點一下照片上原本是白色的地方（或點皮膚），就會校正偏紫、偏藍、偏黃的顏色；遇到聖誕燈、霓虹燈這種混合光，可以只修被色光照到的地方，背景燈光的顏色保留；也有「自動」和色溫、色調滑桿
 - 「數位放大修復」提供四種模式。拍招牌或文件先試「文字保真」，用「筆畫保護」調整平坦區域的降噪和筆畫邊緣的平滑程度。「保真」與「文字保真」都不啟用 AI。「自然」會視清晰度、照片尺寸與可用的鏡頭資料決定是否使用 AI，需要時混合 14% 到 46% 的 AI 亮度細節。「極限望遠」使用 80%，照片沒有放大過時降為 30%，避免細字變形。切換修復模式會重設這張照片的望遠參數及主體限制，保留調色與反光選區。
@@ -93,7 +94,7 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 - 網站本身是公開的，有網址的人都能用這個工具，但網站裡沒有你的任何照片或設定。
 - 你的輸出設定、機型名稱、Logo 和浮水印圖片只存在你裝置上的這個 App 裡；網頁版和 Android App 不會記下照片和每張照片的調整，關掉就沒了。iOS App 會把編到一半的照片留在 App 裡，移除照片就會清掉。
 - 輸出的檔案預設會寫入原圖的位置。要公開分享又不想透露地點，到「輸出」把「寫入位置」關掉。
-- 數位放大修復和散景的 AI 模型放在網站裡，都是在你的裝置上算的，照片一樣不會上傳。
+- 數位放大修復、去玻璃反光和散景的 AI 模型放在網站裡，都是在你的裝置上算的，照片一樣不會上傳。
 - Android App 版平常不需要任何權限：照片從系統的挑選畫面或你按「分享」傳進來，存檔用 Android 的相簿介面，不會讀你其他的照片。只有收到相機接力傳來的照片時，才會問一次能不能發通知（用來提醒你有新照片可以加框）。
 
 ### 授權
@@ -112,6 +113,8 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 - jpeg-js 0.4.4 解碼器（BSD-3-Clause，源自 pdf.js 的 Apache-2.0 程式）：精確讀出照片裡的 HDR 增益圖
 - Real-ESRGAN 的 realesr-general-x4v3 模型權重（BSD-3-Clause，Xintao Wang）：數位放大修復的 AI 超解析；在瀏覽器裡用 WebGL 2 執行的程式是本專案自己寫的
 - Depth Anything V2 Small 模型權重（Apache-2.0，Lihe Yang 等人）：散景用來估計遠近；權重轉成 8 位元，執行的程式也是本專案自己寫的
+- PINTO0309 的 reflection-removal 模型權重（MIT，Katsuya Hyodo），內含 Meta 的 DINOv3 ViT-S/16（DINOv3 License）：自動去玻璃反光；權重轉成 4 位元，執行的程式也是本專案自己寫的
+- LaMa 的 big-lama 模型權重（Apache-2.0，Roman Suvorov 等人）：塗掉倒影後補上畫面；權重轉成 4 位元，執行的程式也是本專案自己寫的
 - certified-android-devices（MIT）：Android App 用來查手機名稱的清單
 - Montserrat、Playfair Display、Bebas Neue、IBM Plex Mono：SIL Open Font License 1.1，取自 Fontsource
 
@@ -123,7 +126,7 @@ Android App 版是用同一份網頁打包的，打包方式在 [`android/README
 
 Author: EN906
 
-Photo Retune adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed. It can also blur the background after the fact, and repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. The interface follows your system language: Traditional Chinese on a Chinese system, English everywhere else. Once you add it to your iPhone home screen:
+Photo Retune adds a frame to your photos, along with the camera model and exposure details such as aperture, ISO and shutter speed. It can also blur the background after the fact, take reflections off photos shot through glass, and repair photos that came out mushy from digital zoom. On iPhone, just use the website; on Android you can install the app (see "Android app" below); on a computer, open the link in a browser. The interface follows your system language: Traditional Chinese on a Chinese system, English everywhere else. Once you add it to your iPhone home screen:
 
 - It opens full screen, like an app
 - It works offline after the first visit
@@ -137,8 +140,9 @@ Photo Retune adds a frame to your photos, along with the camera model and exposu
 - Combine skin smoothing, glow or film texture with grain. Grain responds to luminance, uses the stronger of the two settings and stays consistent across repeated exports of the same size.
 - The Frame tab offers 6 styles: blurred background, an info bar, a 35mm film strip, a CCD camera screen (the focus box in the middle can be turned on or off), instant-photo paper and a simple border, each with its own options. A frame is added only when you turn on the switch at the top right; with it off, you export just the photo, at its original size
 - Zoom into the preview with two fingers, a double tap or the Zoom button, up to 8 times, and move it with one finger; while painting, use two. In the Lens blur tab a tap chooses what is sharp, so zoom with two fingers or the button there
-- Each photo keeps separate edits in this session. Hold the preview button to see the original. The repair comparison retains grading and framing. When copying edits, each target retains its own reflection selection, AI subject, zoom, stroke protection, chroma noise, shake and glare settings.
-- Use Water to tame glare and retain ripples, Mirror to smooth ripples horizontally, or Glass to reduce haze. Tap the waterline to select the area below it. Paint, erase and undo strokes as needed. Clear the area first for a brush-only selection. Glass uses the existing area or the entire image by default. Clipped or obscured detail cannot be recovered.
+- Each photo keeps separate edits in this session. Hold the preview button to see the original. The repair comparison retains grading and framing. When copying edits, each target retains its own area, painted-out reflections, AI subject, zoom, stroke protection, chroma noise, shake and glare settings.
+- For photos taken through glass, use Glass reflections in the Fix tab. Auto remove finds the haze, the glow of lamps and the faint reflections the glass added and takes them off, by as much as you like. Signs, lamps and figures you can still see can be painted over with Paint out; tap Remove and AI fills the spot in from its surroundings. What it fills in is a guess, not what was really behind the glass. Paint a little past the edges of the reflection, and undo and paint again if you do not like the result. The website downloads a model the first time, about 12 MB for auto and 27 MB for painting out; after that both work offline.
+- Use Water to tame glare and retain ripples, or Mirror to smooth ripples horizontally. Tap the waterline to select the area below it. Paint, erase and undo strokes as needed. Clear the area first for a brush-only selection. Water that is blown out cannot be recovered.
 - Reflection, on the same card, mirrors everything above the waterline into the area below it to make a lake reflection, with strength and wave controls; brush strokes can limit where the water is. It is a made-up effect.
 - The Fix tab also corrects colour casts (white balance): tap a spot on the photo that should be white, or tap skin, to remove a purple, blue or yellow cast. Under mixed light, such as Christmas or neon lights, it can fix only the areas lit by the coloured light and keep the colour of the lights behind. There is also an automatic option and temperature and tint sliders
 - For signs and documents, try Text. Adjust Protect strokes to smooth flat areas and follow existing strokes. Faithful and Text leave AI off. Natural uses image detail, size and available lens metadata to choose between no AI and a 14–46% luminance blend. Extreme uses 80%, or 30% if the photo was not enlarged, so fine print keeps its shape. Switching modes resets the photo’s zoom settings and AI subject limit while retaining grading and reflection masks.
@@ -201,7 +205,7 @@ See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#englis
 - The website is public, so anyone with the link can use the tool, but it contains none of your photos or settings.
 - Your export settings, model names, logo and watermark image are stored only in the app on your own device. The website and the Android app do not keep your photos or their adjustments; they are gone when you close them. The iOS app keeps unfinished photos inside the app and clears them when you remove them.
 - By default, exported files include the original photo's location. To share publicly without revealing where it was taken, turn off Write location in the Export tab.
-- The AI models for Digital zoom repair and Lens blur are part of the website, and both run on your device, so photos are still never uploaded.
+- The AI models for Digital zoom repair, Glass reflections and Lens blur are part of the website, and all of them run on your device, so photos are still never uploaded.
 - The Android app normally asks for no permissions: photos come in through the system picker or when you share them to it, and saving goes through Android's gallery interface, so it never reads your other photos. Only after a photo arrives from the camera hand-off does it ask, once, whether it may show notifications (to tell you a new photo is ready for a frame).
 
 ### License
@@ -220,6 +224,8 @@ See the [privacy policy](https://en906.github.io/photo-frame/privacy.html#englis
 - jpeg-js 0.4.4 decoder (BSD-3-Clause, based on pdf.js code under Apache-2.0): reads the HDR gain map inside a photo exactly
 - Real-ESRGAN's realesr-general-x4v3 model weights (BSD-3-Clause, Xintao Wang): the AI super-resolution behind Digital zoom repair; the code that runs it in the browser with WebGL 2 was written for this project
 - Depth Anything V2 Small model weights (Apache-2.0, Lihe Yang et al.): estimate distances for Lens blur; the weights were converted to 8 bits, and the code that runs them was written for this project
+- PINTO0309's reflection-removal model weights (MIT, Katsuya Hyodo), which contain DINOv3 ViT-S/16 by Meta (DINOv3 License): find reflections in glass; the weights were converted to 4 bits, and the code that runs them was written for this project
+- LaMa's big-lama model weights (Apache-2.0, Roman Suvorov et al.): fill in what was painted out; the weights were converted to 4 bits, and the code that runs them was written for this project
 - certified-android-devices (MIT): the list the Android app looks up phone names in
 - Montserrat, Playfair Display, Bebas Neue and IBM Plex Mono: SIL Open Font License 1.1, from Fontsource
 
