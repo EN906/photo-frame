@@ -1,4 +1,5 @@
-import AppKit, WebKit
+import AppKit
+import WebKit
 final class Lab: NSObject, WKNavigationDelegate {
     var web: WKWebView!, win: NSWindow!
     func go(_ url: URL, _ js: String) {

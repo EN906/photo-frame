@@ -472,7 +472,8 @@
   }
   // How much light the glass added, from the photo (px) and the photo without it (out), as a map that is smooth except
   // where the photo has edges: added = a · brightness + b, plus its colour c. Lamps and other bright spots stay as they
-  // are: the network often takes them for reflections, and nothing can be seen behind them anyway.
+  // are: the network often takes them for reflections, and nothing can be seen behind them anyway. found: how much it is
+  // on average.
   function veil(px, out, w, h) {
     var n = w * h, Y = new Float32Array(n), D = new Float32Array(n), C = [0, 1, 2].map(function () { return new Float32Array(n); }), YD = new Float32Array(n), YY = new Float32Array(n), i, j, c, x, y;
     for (i = 0, j = 0; i < n; i++, j += 4) Y[i] = (0.2126 * px[j] + 0.7152 * px[j + 1] + 0.0722 * px[j + 2]) / 255;
@@ -485,10 +486,11 @@
       for (c = 0; c < 3; c++) C[c][i] = d[c] - D[i];
       YD[i] = Y[i] * D[i]; YY[i] = Y[i] * Y[i];
     }
-    var r = Math.max(2, Math.round(Math.max(w, h) * 0.0094)), mY = mean(Y, w, h, r), mD = mean(D, w, h, r), mYD = mean(YD, w, h, r), mYY = mean(YY, w, h, r), a = new Float32Array(n), b = new Float32Array(n);
+    for (i = 0, x = 0; i < n; i++) x += D[i];
+    var found = x / n, r = Math.max(2, Math.round(Math.max(w, h) * 0.0094)), mY = mean(Y, w, h, r), mD = mean(D, w, h, r), mYD = mean(YD, w, h, r), mYY = mean(YY, w, h, r), a = new Float32Array(n), b = new Float32Array(n);
     for (i = 0; i < n; i++) { a[i] = (mYD[i] - mY[i] * mD[i]) / (mYY[i] - mY[i] * mY[i] + 4e-4); b[i] = mD[i] - a[i] * mY[i]; }
     function soft(m) { return mean(mean(mean(m, w, h, r), w, h, r), w, h, r); }
-    return { w: w, h: h, maps: [mean(a, w, h, r), mean(b, w, h, r), soft(C[0]), soft(C[1]), soft(C[2])] };
+    return { w: w, h: h, found: found, maps: [mean(a, w, h, r), mean(b, w, h, r), soft(C[0]), soft(C[1]), soft(C[2])] };
   }
   // The same map with the painted spots (mask: W × H, 1 = painted) filled from around them.
   function veilAround(v, mask, W, H) {
