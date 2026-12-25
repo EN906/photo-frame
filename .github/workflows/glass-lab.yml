@@ -24,4 +24,4 @@ jobs:
           sw_vers; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType | head -20
           cd probe-glass && (python3 -m http.server 8123 > /dev/null 2>&1 &) ; sleep 2
           swiftc -O lab.swift -o lab 2>&1 | grep -v warning | head -20
-          for i in 1 2; do (./lab http://127.0.0.1:8123/index.html "lab(['B'],[384,512])" & P=$!; (sleep 400; kill $P 2>/dev/null) & wait $P) || true; done
+          for i in 1 2; do (./lab http://127.0.0.1:8123/index.html "lab(['new','old'],[384,512,600])" & P=$!; (sleep 400; kill $P 2>/dev/null) & wait $P) || true; done

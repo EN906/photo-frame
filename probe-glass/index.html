@@ -6,10 +6,10 @@ async function lab(kinds,sizes){
   var c=document.createElement('canvas').getContext('webgl2');if(!c)return 'no webgl2';
   var x=c.getExtension('WEBGL_debug_renderer_info');say=[navigator.userAgent,x?c.getParameter(x.UNMASKED_RENDERER_WEBGL):'','color_buffer_float '+!!c.getExtension('EXT_color_buffer_float')+' half '+!!c.getExtension('EXT_color_buffer_half_float')+' linear '+!!c.getExtension('OES_texture_float_linear')+' max '+c.getParameter(c.MAX_TEXTURE_SIZE)+' layers '+c.getParameter(c.MAX_ARRAY_TEXTURE_LAYERS)+' units '+c.getParameter(c.MAX_TEXTURE_IMAGE_UNITS)+' gpu '+!!navigator.gpu];
   c.getExtension('WEBGL_lose_context').loseContext();
-  var src=await (await fetch('glass.js')).text(),fa=await get('fa.bin'),fm=await get('fm.bin'),fr=await get('fr.bin'),ra=await get('ra.bin'),rr=await get('rr.bin');
+  var src={old:await (await fetch('glass_old.js')).text(),new:await (await fetch('glass.js')).text()},fa=await get('fa.bin'),fm=await get('fm.bin'),fr=await get('fr.bin'),ra=await get('ra.bin'),rr=await get('rr.bin');
   for(var k of kinds){
     try{
-      (0,eval)(variant(src,k));if(!GlassNet.available()){say.push(k+' unavailable '+GlassNet.error());continue;}
+      (0,eval)(src[k]);if(!GlassNet.available()){say.push(k+' unavailable '+GlassNet.error());continue;}
       var t=performance.now();await GlassNet.load('fill',()=>fetch('glass-fill.bin').then(r=>r.arrayBuffer()));var o=await GlassNet.fill(fa,fm,256,192);say.push(k+' fill 256x192 first '+Math.round(performance.now()-t)+' ms '+diff(o,fr));
       for(var s of sizes){var a=new Uint8Array(s*s*4),m=new Uint8Array(s*s);for(var y=0;y<s;y++)for(var q=0;q<s;q++){var i=(y*s+q),j=((y*192/s|0)*256+(q*256/s|0));a[4*i]=fa[4*j];a[4*i+1]=fa[4*j+1];a[4*i+2]=fa[4*j+2];a[4*i+3]=255;m[i]=fm[j];}
         for(var n=0;n<2;n++){t=performance.now();await GlassNet.fill(a,m,s,s);say.push(k+' fill '+s+'x'+s+' '+Math.round(performance.now()-t)+' ms');}}

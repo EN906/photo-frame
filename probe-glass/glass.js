@@ -8,11 +8,13 @@
    with a scale and a zero per output channel, 32 of them to a texel of 128 bits, so that one read brings them all (n: eight
    rows of one column, for the maps; m: four rows of two columns, for the tokens), b = int8, 16 to a texel (four rows of one
    column), h = float16, f = float32.
-   Tokens live in textures of 96 texels (384 channels) × one row per token, maps in texture arrays of 4 channels a layer. */
+   Tokens live in textures of 96 texels (384 channels) × one row per token, maps in texture arrays of 4 channels a layer.
+   fill() has many maps of many layers. Starting to draw into something else takes time, so its maps are strips: M layers of
+   the texture hold the first M layers of the map, below them the next M, and so on. One draw then makes a whole map. */
 (function () {
   'use strict';
   var PATCH = 16, C4 = 96, FIRST = 5, BLOCKS = 12, TAKE = [0, 4, 7, 11], IDLE = 45000;
-  var st = { gl: null, err: '', file: {}, loading: {}, tex: {}, prog: {}, pool: [], idle: 0, busy: 0 };
+  var st = { gl: null, err: '', file: {}, loading: {}, tex: {}, prog: {}, pool: [], idle: 0, busy: 0, many: 4, mark: null };
 
   /* ---------- shaders ---------- */
   var VS = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0);gl_Position=vec4(p,0.0,1.0);}';
@@ -74,50 +76,68 @@
     'for(int t=0;t<256;t+=2){c=(texelFetch(uImg,g+ivec2(t&15,t>>4),0)-m)*k;d=(texelFetch(uImg,g+ivec2((t&15)+1,t>>4),0)-m)*k;s+=dot(c+d,one);a+=rows2(uW,t>>1,p.x*4,c,d);}\n' +
     'o=a*texelFetch(uP,ivec2(p.x,0),0)+texelFetch(uP,ivec2(p.x,1),0)+s*texelFetch(uP,ivec2(p.x,2),0);}';
   // The head's first step: the token maps enlarged to the picture's size, plus the picture itself.
-  var ENTER = HEAD + 'uniform sampler2DArray uX;uniform sampler2D uImg,uP;uniform int uO;\n' + outs(4) +
+  function enterFS(m) {
+    return HEAD + 'uniform sampler2DArray uX;uniform sampler2D uImg,uP;uniform int uO;\n' + outs(m) +
     'vec4 one4(int i){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=texelFetch(uImg,p,0).rgb;vec4 a=textureLod(uX,vec3(gl_FragCoord.xy/vec2(textureSize(uImg,0)),float(i)),0.0)+texelFetch(uP,ivec2(i,0),0)*c.r+texelFetch(uP,ivec2(i,1),0)*c.g+texelFetch(uP,ivec2(i,2),0)*c.b+texelFetch(uP,ivec2(i,3),0);return max(a,0.2*a);}\n' +
-    'void main(){o0=one4(uO);o1=one4(uO+1);o2=one4(uO+2);o3=one4(uO+3);}';
-  function outs(n) { for (var i = 0, s = ''; i < n; i++) s += 'layout(location=' + i + ') out vec4 o' + i + ';\n'; return s; }
-  // Up to four layers of a feature map at once. o: { n: input layers, k: kernel, stride, dil: dilation, pad: 'same' mirrors at the edge,
+    'void main(){' + each(m, function (i) { return 'o' + i + '=one4(uO+' + i + ');'; }) + '}';
+  }
+  function each(n, f) { for (var i = 0, s = ''; i < n; i++) s += f(i); return s; }
+  function outs(n) { return each(n, function (i) { return 'layout(location=' + i + ') out vec4 o' + i + ';\n'; }); }
+  // A layer of a map that is a strip. size: the height of the map, i: which layer.
+  function strip(tex, q, i, size) { return 'texelFetch(' + tex + ',ivec3((' + q + ')+ivec2(0,(' + i + ')/' + st.many + '*' + size + '),(' + i + ')%' + st.many + '),0)'; }
+  // Where in a strip a pixel is: p in the map, uO the first of the layers made there.
+  function place() { return 'ivec2 P=ivec2(gl_FragCoord.xy);int T=P.y/uH;ivec2 p=ivec2(P.x,P.y-T*uH);'; }
+  // Up to eight layers of a feature map at once. o: { n: input layers, k: kernel, stride, dil: dilation, pad: 'same' mirrors at the edge,
   // otherwise nothing lies outside, tr: transposed (enlarges twice), tok: the input is tokens, w: the weights' kind,
-  // before: a map added before the activation, act: 'relu' | 'leaky' | 'sig', after: a map added after it, m: layers at once }
+  // before: a map added before the activation, act: 'relu' | 'leaky' | 'sig', after: a map added after it, m: layers at once,
+  // strip: the maps are strips, pairs: real and imaginary parts lie side by side in the input }
   function convFS(o) {
     var kk = o.k * o.k, h = (o.k - 1) / 2, m = o.m || 4, i, s = HEAD + (o.tok ? 'uniform sampler2D uX;' : 'uniform sampler2DArray uX;') +
-      'uniform ' + (o.w === 'h' ? '' : 'u') + 'sampler2D uW;uniform sampler2D uP;uniform sampler2DArray uA,uB;uniform ivec2 uIn;uniform int uO;uniform float uM;\n' + ONE + (o.w === 'n' ? BITS : o.w === 'b' ? BYTES : ROWS) + outs(m);
-    s += 'void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 a0=vec4(0.0),a1=a0,a2=a0,a3=a0,v;float s=0.0;int c=uO*4;\n';
+      'uniform ' + (o.w === 'h' ? '' : 'u') + 'sampler2D uW;uniform sampler2D uP;uniform sampler2DArray uA,uB;uniform ivec2 uIn;uniform int ' + (o.strip ? 'uH' : 'uO') + ';uniform float uM;\n' + ONE + (o.w === 'n' ? BITS : o.w === 'b' ? BYTES : ROWS) + outs(m);
+    s += 'void main(){' + (o.strip ? place() + 'int uO=T*' + m + ';' : 'ivec2 p=ivec2(gl_FragCoord.xy);') + 'vec4 v' + each(Math.max(m, 4), function (i) { return ',a' + i + '=vec4(0.0)'; }) + ';float s=0.0;int c=uO*4;\n';
     if (o.tr) s += 'for(int t=0;t<9;t++){ivec2 u=ivec2(t-(t/3)*3,t/3),q=p+1-u;if((q.x&1)==1||(q.y&1)==1)continue;q>>=1;if(q.x>=uIn.x||q.y>=uIn.y)continue;\n';
     else {
       s += 'for(int t=0;t<' + kk + ';t++){ivec2 q=p' + (o.stride === 2 ? '*2' : '') + (o.k > 1 ? '+ivec2(t-(t/' + o.k + ')*' + o.k + '-' + h + ',t/' + o.k + '-' + h + ')*' + (o.dil || 1) : '') + ';\n';
       if (o.k > 1) s += o.pad === 'same' ? 'q=abs(q);q=uIn-1-abs(uIn-1-q);\n' : 'if(q.x<0||q.y<0||q.x>=uIn.x||q.y>=uIn.y)continue;\n';
     }
-    s += 'for(int i=0;i<' + o.n + ';i++){v=' + (o.tok ? 'texelFetch(uX,ivec2(i,' + FIRST + '+q.y*uIn.x+q.x),0)' : 'texelFetch(uX,ivec3(q,i),0)') + ';' + (o.w === 'n' ? 's+=dot(v,one);' : '') + 'int x=i*' + kk + '+t;\n';
-    if (o.w === 'n') s += 'rows8(uW,x,c,v,a0,a1);rows8(uW,x,c+8,v,a2,a3);';
+    s += 'for(int i=0;i<' + o.n + ';i++){v=' + (o.tok ? 'texelFetch(uX,ivec2(i,' + FIRST + '+q.y*uIn.x+q.x),0)' : o.pairs ? strip('uX', 'q', '(i<' + o.n / 2 + '?2*i:2*i-' + (o.n - 1) + ')', 'uIn.y') : o.strip && o.n > 1 ? strip('uX', 'q', 'i', 'uIn.y') : 'texelFetch(uX,ivec3(q,i),0)') + ';' + (o.w === 'n' ? 's+=dot(v,one);' : '') + 'int x=i*' + kk + '+t;\n';
+    if (o.w === 'n') for (i = 0; i < Math.max(m, 4); i += 2) s += 'rows8(uW,x,c+' + i * 4 + ',v,a' + i + ',a' + (i + 1) + ');';
     else for (i = 0; i < m; i++) s += 'a' + i + '+=rows(uW,x,c+' + i * 4 + ',v);';
     s += '}}\n';
     for (i = 0; i < m; i++) {
-      var y = 'uO+' + i, P = 'texelFetch(uP,ivec2(' + y + ',';
-      s += 'v=a' + i + '*' + P + '0),0)+' + P + '1),0)' + (o.w === 'n' ? '+s*' + P + '2),0)' : '') + (o.before ? '+texelFetch(uA,ivec3(p,' + y + '),0)' : '') + ';\n';
-      s += 'o' + i + '=' + (o.act === 'relu' ? 'max(v,0.0)' : o.act === 'leaky' ? 'uM*max(v,0.2*v)' : o.act === 'sig' ? '1.0/(1.0+exp(-v))' : 'v') + (o.after ? '+texelFetch(uB,ivec3(p,' + y + '),0)' : '') + ';\n';
+      var y = 'uO+' + i, P = 'texelFetch(uP,ivec2(' + y + ',', same = o.strip ? 'P,' + i : 'p,' + y;
+      s += 'v=a' + i + '*' + P + '0),0)+' + P + '1),0)' + (o.w === 'n' ? '+s*' + P + '2),0)' : '') + (o.before ? '+texelFetch(uA,ivec3(' + same + '),0)' : '') + ';\n';
+      s += 'o' + i + '=' + (o.act === 'relu' ? 'max(v,0.0)' : o.act === 'leaky' ? 'uM*max(v,0.2*v)' : o.act === 'sig' ? '1.0/(1.0+exp(-v))' : 'v') + (o.after ? '+texelFetch(uB,ivec3(' + same + '),0)' : '') + ';\n';
     }
     return s + '}';
   }
   // The Fourier transform, one direction at a time, straight from its definition: the maps are small (64 or so across).
-  // Real parts are in layers 0…47, imaginary parts in 48…95; two channel layers in, four layers out.
-  var ACROSS = HEAD + 'uniform sampler2DArray uX;uniform sampler2D uT;uniform int uO,uN;uniform float uM;\n' + outs(4) +
-    'void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 a,b;vec2 t;o0=o1=o2=o3=vec4(0.0);int j=0;\n' +
-    'for(int n=0;n<uN;n++){t=texelFetch(uT,ivec2(j,0),0).xy;j+=p.x;if(j>=uN)j-=uN;a=texelFetch(uX,ivec3(n,p.y,uO),0);b=texelFetch(uX,ivec3(n,p.y,uO+1),0);o0+=a*t.x;o1-=a*t.y;o2+=b*t.x;o3-=b*t.y;}\n' +
-    'o0*=uM;o1*=uM;o2*=uM;o3*=uM;}';
-  var DOWN = HEAD + 'uniform sampler2DArray uX;uniform sampler2D uT;uniform int uO,uN;uniform float uM,uS;\n' + outs(4) +
-    'void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 a,b,c,d;vec2 t;o0=o1=o2=o3=vec4(0.0);int j=0;\n' +
-    'for(int n=0;n<uN;n++){t=texelFetch(uT,ivec2(j,0),0).xy;t.y*=uS;j+=p.y;if(j>=uN)j-=uN;a=texelFetch(uX,ivec3(p.x,n,uO),0);b=texelFetch(uX,ivec3(p.x,n,uO+48),0);c=texelFetch(uX,ivec3(p.x,n,uO+1),0);d=texelFetch(uX,ivec3(p.x,n,uO+49),0);\n' +
-    'o0+=a*t.x+b*t.y;o1+=b*t.x-a*t.y;o2+=c*t.x+d*t.y;o3+=d*t.x-c*t.y;}o0*=uM;o1*=uM;o2*=uM;o3*=uM;}';
+  // Maps are strips. In the results real and imaginary parts lie side by side: a layer of four real parts, then one with
+  // their imaginary parts. m layers come out at once.
+  function acrossFS(m) {
+    return HEAD + 'uniform sampler2DArray uX;uniform sampler2D uT;uniform int uH,uN;uniform float uM;\n' + outs(m) +
+      'void main(){' + place() + 'int c=T*' + m / 2 + ',j=0;vec4 a;vec2 t;' + each(m, function (i) { return 'o' + i + '=vec4(0.0);'; }) + '\n' +
+      'for(int n=0;n<uN;n++){t=texelFetch(uT,ivec2(j,0),0).xy;j+=p.x;if(j>=uN)j-=uN;\n' +
+      each(m / 2, function (i) { return 'a=' + strip('uX', 'ivec2(n,p.y)', 'c+' + i, 'uH') + ';o' + 2 * i + '+=a*t.x;o' + (2 * i + 1) + '-=a*t.y;\n'; }) + '}\n' +
+      each(m, function (i) { return 'o' + i + '*=uM;'; }) + '}';
+  }
+  // back: what comes in has the real parts of all channels first, then the imaginary ones.
+  function downFS(m, back) {
+    return HEAD + 'uniform sampler2DArray uX;uniform sampler2D uT;uniform int uH,uN;uniform float uM;\n' + outs(m) +
+      'void main(){' + place() + 'int c=T*' + m / 2 + ',j=0;vec4 a,b;vec2 t;' + each(m, function (i) { return 'o' + i + '=vec4(0.0);'; }) + '\n' +
+      'for(int n=0;n<uN;n++){t=texelFetch(uT,ivec2(j,0),0).xy;' + (back ? 't.y=-t.y;' : '') + 'j+=p.y;if(j>=uN)j-=uN;\n' +
+      each(m / 2, function (i) {
+        return 'a=' + strip('uX', 'ivec2(p.x,n)', back ? 'c+' + i : '2*c+' + 2 * i, 'uH') + ';b=' + strip('uX', 'ivec2(p.x,n)', back ? 'c+' + (48 + i) : '2*c+' + (2 * i + 1), 'uH') + ';o' + 2 * i + '+=a*t.x+b*t.y;o' + (2 * i + 1) + '+=b*t.x-a*t.y;\n';
+      }) + '}\n' + each(m, function (i) { return 'o' + i + '*=uM;'; }) + '}';
+  }
   // Back to pixels; what went in is added.
-  var BACK = HEAD + 'uniform sampler2DArray uX,uA;uniform sampler2D uT;uniform int uO,uN,uK;uniform float uM;\n' + outs(4) +
-    'void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec2 t;vec4 a=vec4(0.0),b=a,c=a,d=a;int j=0;\n' +
-    'for(int k=0;k<uK;k++){t=texelFetch(uT,ivec2(j,0),0).xy*(k==0||2*k==uN?1.0:2.0);j+=p.x;if(j>=uN)j-=uN;\n' +
-    'a+=texelFetch(uX,ivec3(k,p.y,uO),0)*t.x-texelFetch(uX,ivec3(k,p.y,uO+48),0)*t.y;b+=texelFetch(uX,ivec3(k,p.y,uO+1),0)*t.x-texelFetch(uX,ivec3(k,p.y,uO+49),0)*t.y;\n' +
-    'c+=texelFetch(uX,ivec3(k,p.y,uO+2),0)*t.x-texelFetch(uX,ivec3(k,p.y,uO+50),0)*t.y;d+=texelFetch(uX,ivec3(k,p.y,uO+3),0)*t.x-texelFetch(uX,ivec3(k,p.y,uO+51),0)*t.y;}\n' +
-    'o0=a*uM+texelFetch(uA,ivec3(p,uO),0);o1=b*uM+texelFetch(uA,ivec3(p,uO+1),0);o2=c*uM+texelFetch(uA,ivec3(p,uO+2),0);o3=d*uM+texelFetch(uA,ivec3(p,uO+3),0);}';
+  function backFS(m) {
+    return HEAD + 'uniform sampler2DArray uX,uA;uniform sampler2D uT;uniform int uH,uN,uK;uniform float uM;\n' + outs(m) +
+      'void main(){' + place() + 'int c=T*' + 2 * m + ',j=0;vec2 t;' + each(m, function (i) { return 'o' + i + '=vec4(0.0);'; }) + '\n' +
+      'for(int k=0;k<uK;k++){t=texelFetch(uT,ivec2(j,0),0).xy*(k==0||2*k==uN?1.0:2.0);j+=p.x;if(j>=uN)j-=uN;\n' +
+      each(m, function (i) { return 'o' + i + '+=' + strip('uX', 'ivec2(k,p.y)', 'c+' + 2 * i, 'uH') + '*t.x-' + strip('uX', 'ivec2(k,p.y)', 'c+' + (2 * i + 1), 'uH') + '*t.y;\n'; }) + '}\n' +
+      each(m, function (i) { return 'o' + i + '=o' + i + '*uM+texelFetch(uA,ivec3(P,' + i + '),0);'; }) + '}';
+  }
 
   function program(key, src) {
     if (st.prog[key]) return st.prog[key];
@@ -154,14 +174,22 @@
       if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096 || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 4) throw new Error('GPU limits');
       c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (st.gl === gl) forget(); window.dispatchEvent(new Event('graphicslost')); });
       st.gl = gl; st.vao = gl.createVertexArray(); st.fb = gl.createFramebuffer(); st.worked = true; st.err = '';
+      // Starting to draw into something else takes time, so eight layers are drawn at once where the GPU takes that many.
+      st.many = 4;
+      if (gl.getParameter(gl.MAX_DRAW_BUFFERS) >= 8 && gl.getParameter(gl.MAX_COLOR_ATTACHMENTS) >= 8) {
+        var t = make(8, 8, 8, gl.RGBA16F);
+        target(t, run(0, 8, 8));
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) st.many = 8;
+        drop([t]);
+      }
     } catch (e) {
       st.err = String(e && e.message || e);
       st.gl = null;
     }
     return st.gl;
   }
-  function forget() { st.gl = null; st.tex = {}; st.prog = {}; st.pool = []; st.err = ''; }
-  // Textures: { t, w, h, n (layers, 0 = a plain 2D texture), f (format) }. Work textures go back to a pool.
+  function forget() { st.gl = null; st.tex = {}; st.prog = {}; st.pool = []; st.err = ''; st.mark = null; }
+  // Textures: { t, w, h, n (layers, 0 = a plain 2D texture), f (format), fb (its framebuffers) }. Work textures go back to a pool.
   function make(w, h, n, f, type, format, data) {
     var gl = st.gl, k = n ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, t = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(k, t);
@@ -170,15 +198,26 @@
     gl.texParameteri(k, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(k, gl.TEXTURE_MAG_FILTER, filter);
     gl.texParameteri(k, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(k, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (data) { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(k, 0, 0, 0, w, h, format, type, data); }
-    return { t: t, w: w, h: h, n: n || 0, f: f };
+    return { t: t, w: w, h: h, n: n || 0, f: f, fb: {} };
   }
   function get(w, h, n, f) {
     f = f || st.gl.RGBA16F;
     for (var i = 0; i < st.pool.length; i++) { var x = st.pool[i]; if (x.w === w && x.h === h && x.n === (n || 0) && x.f === f) return st.pool.splice(i, 1)[0]; }
     return make(w, h, n, f);
   }
+  // A map of n layers as a strip.
+  function strips(w, h, n) { return get(w, h * Math.ceil(n / st.many), Math.min(st.many, n)); }
   function give() { for (var i = 0; i < arguments.length; i++) if (arguments[i]) st.pool.push(arguments[i]); }
-  function drop(list) { list.forEach(function (x) { st.gl.deleteTexture(x.t); }); }
+  function drop(list) { list.forEach(function (x) { Object.keys(x.fb).forEach(function (k) { st.gl.deleteFramebuffer(x.fb[k]); }); st.gl.deleteTexture(x.t); }); }
+  // What is drawn next goes into these layers of a texture array, or into a plain texture.
+  function target(x, layers) {
+    var gl = st.gl, key = layers ? layers.join() : 'all', f = x.fb[key];
+    if (f) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); return; }
+    f = x.fb[key] = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    if (!layers) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x.t, 0); return; }
+    gl.drawBuffers(layers.map(function (l, k) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, x.t, 0, l); return gl.COLOR_ATTACHMENT0 + k; }));
+  }
   function weight(which, name) {
     var key = which + '/' + name;
     if (st.tex[key]) return st.tex[key];
@@ -190,16 +229,9 @@
   // Draws one pass into dst, for texture arrays into the given layers. ins: { uniform: texture },
   // nums: { uniform: whole number, [x, y] or { f: number } }.
   function pass(key, src, dst, ins, nums, layers) {
-    var gl = st.gl, P = program(key, src), unit = 0, bufs = [], k;
+    var gl = st.gl, P = program(key, src), unit = 0;
     gl.bindVertexArray(st.vao);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, st.fb);
-    var many = dst.n ? layers.length : 1;
-    for (k = 0; k < 4; k++) {
-      if (dst.n) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, k < many ? dst.t : null, 0, k < many ? layers[k] : 0);
-      else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, k ? null : dst.t, 0);
-      bufs.push(k < many ? gl.COLOR_ATTACHMENT0 + k : gl.NONE);
-    }
-    gl.drawBuffers(dst.n ? bufs : [gl.COLOR_ATTACHMENT0]);
+    target(dst, dst.n ? layers : null);
     gl.useProgram(P.p);
     Object.keys(ins).forEach(function (u) {
       gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(ins[u].n ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, ins[u].t);
@@ -210,11 +242,13 @@
     gl.viewport(0, 0, dst.w, dst.h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  function run4(l, n) { for (var a = [], i = l; i < Math.min(n, l + 4); i++) a.push(i); return a; }
-  // Lets the page breathe, and waits until the GPU has done what it was given. Otherwise a slow one gets a queue of many
-  // seconds, the screen stands still, and after 30 seconds without an answer iOS takes the graphics away.
+  function run(l, n, m) { for (var a = [], i = l; i < Math.min(n, l + m); i++) a.push(i); return a; }
+  // Lets the page breathe, and waits until the GPU has done all but the last part of what it was given, so that it is never
+  // without work. Otherwise a slow one gets a queue of many seconds, the screen stands still, and after 30 seconds without
+  // an answer iOS takes the graphics away.
   function breathe() {
-    var gl = st.gl, mark = st.blind ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), since = performance.now();
+    var gl = st.gl, mark = st.mark, since = performance.now();
+    st.mark = st.blind ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     return new Promise(function (done) {
       (function look() {
@@ -232,21 +266,20 @@
   function readTexture(t, type, out) {
     var gl = st.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, st.fb);
-    for (var k = 1; k < 4; k++) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, null, 0);
     if (t.n) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t.t, 0, 0); else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, 0);
     gl.readBuffer(gl.COLOR_ATTACHMENT0);
     gl.readPixels(0, 0, t.w, t.h, gl.RGBA, type, out);
     return out;
   }
   function conv(which, name, x, w, h, o, a, b, more) {
-    var e = st.file[which].map[name], out = get(w, h, o.out);
-    o.w = e[1];
-    var key = 'conv' + [o.n, o.k, o.stride || 1, o.dil || 1, o.pad || '', o.tr ? 1 : 0, o.tok ? 1 : 0, o.w, o.before ? 1 : 0, o.act || '', o.after ? 1 : 0, Math.min(4, o.out)].join('_');
+    var e = st.file[which].map[name], out = (o.strip ? strips : get)(w, h, o.out);
+    o.w = e[1]; o.m = Math.min(st.many, o.out);
+    var key = 'conv' + [o.n, o.k, o.stride || 1, o.dil || 1, o.pad || '', o.tr ? 1 : 0, o.tok ? 1 : 0, o.w, o.before ? 1 : 0, o.act || '', o.after ? 1 : 0, o.m, o.strip ? 1 : 0, o.pairs ? 1 : 0].join('_');
     var ins = { uX: x, uW: weight(which, name), uP: weight(which, name + '.p') };
     if (a) ins.uA = a;
     if (b) ins.uB = b;
-    o.m = Math.min(4, o.out);
-    for (var l = 0; l < o.out; l += 4) pass(key, function () { return convFS(o); }, out, ins, Object.assign({ uO: l, uIn: o.tok ? [w, h] : [x.w, x.h] }, more), run4(l, o.out));
+    if (o.strip) pass(key, function () { return convFS(o); }, out, ins, Object.assign({ uH: h, uIn: o.strip }, more), run(0, o.m, o.m));
+    else for (var l = 0; l < o.out; l += o.m) pass(key, function () { return convFS(o); }, out, ins, Object.assign({ uO: l, uIn: o.tok ? [w, h] : [x.w, x.h] }, more), run(l, o.out, o.m));
     return out;
   }
   function turns(n) {
@@ -276,7 +309,7 @@
           throw e;
         } finally {
           st.busy--;
-          if (!lost()) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); drop(made); drop(st.pool); st.pool = []; }
+          if (!lost()) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); drop(made); drop(st.pool); st.pool = []; if (st.mark) gl.deleteSync(st.mark); st.mark = null; }
           if (!st.busy) st.idle = setTimeout(release, IDLE);
         }
       } catch (e) {
@@ -330,7 +363,7 @@
       }
       give(x); drop([score, prob, stat]);
       x = get(w, h, 16);
-      for (i = 0; i < 16; i += 4) pass('enter', function () { return ENTER; }, x, { uX: mix, uImg: img, uP: W('pic') }, { uO: i }, run4(i, 16));
+      for (i = 0; i < 16; i += st.many) pass('enter', function () { return enterFS(st.many); }, x, { uX: mix, uImg: img, uP: W('pic') }, { uO: i }, run(i, 16, st.many));
       give(mix);
       for (b = 0; b < 8; b++) {
         y = conv('refl', 'h' + b, x, w, h, { n: 16, k: 3, dil: [1, 2, 4, 8, 16, 32, 64, 1][b], act: 'leaky', after: true, out: 16 }, null, x, { uM: { f: st.file.refl.map['h' + b][5] } });
@@ -349,36 +382,39 @@
   function fill(px, hole, w, h, opt) {
     opt = opt || {};
     return safely('fill', async function (gl, made, rest) {
-      var a4 = new Uint8Array(w * h * 4), i, j, w8 = w / 8, h8 = h / 8, k8 = (w8 >> 1) + 1, F = 'fill';
+      var a4 = new Uint8Array(w * h * 4), i, j, w8 = w / 8, h8 = h / 8, k8 = (w8 >> 1) + 1, M = st.many, all = run(0, M, M);
       for (i = 0, j = 0; i < w * h; i++, j += 4) { if (hole[i]) a4[j + 3] = 255; else { a4[j] = px[j]; a4[j + 1] = px[j + 1]; a4[j + 2] = px[j + 2]; } }
       var img = make(w, h, 1, gl.RGBA8); made.push(img);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, a4);
       var tw = turns(w8), th = turns(h8), sw = { f: 1 / Math.sqrt(w8) }, sh = { f: 1 / Math.sqrt(h8) }; made.push(tw, th);
-      var x = conv(F, 'in', img, w, h, { n: 1, k: 7, pad: 'same', act: 'relu', out: 16 }), y, l, g;
+      // from: what size the map that goes in has, one of these
+      var S1 = [w, h], S2 = [w / 2, h / 2], S4 = [w / 4, h / 4], S8 = [w8, h8], SK = [k8, h8];
+      function layer(name, x, from, to, o, a, b) { o.strip = from; return conv('fill', name, x, to[0], to[1], o, a, b); }
+      var x = layer('in', img, S1, S1, { n: 1, k: 7, pad: 'same', act: 'relu', out: 16 }), y, l, g;
       await rest();
-      y = conv(F, 'd1', x, w / 2, h / 2, { n: 16, k: 3, stride: 2, pad: 'same', act: 'relu', out: 32 }); give(x); await rest();
-      x = conv(F, 'd2', y, w / 4, h / 4, { n: 32, k: 3, stride: 2, pad: 'same', act: 'relu', out: 64 }); give(y); await rest();
-      l = conv(F, 'd3l', x, w8, h8, { n: 64, k: 3, stride: 2, pad: 'same', act: 'relu', out: 32 });
-      g = conv(F, 'd3g', x, w8, h8, { n: 64, k: 3, stride: 2, pad: 'same', act: 'relu', out: 96 }); give(x); await rest();
+      y = layer('d1', x, S1, S2, { n: 16, k: 3, stride: 2, pad: 'same', act: 'relu', out: 32 }); give(x); await rest();
+      x = layer('d2', y, S2, S4, { n: 32, k: 3, stride: 2, pad: 'same', act: 'relu', out: 64 }); give(y); await rest();
+      l = layer('d3l', x, S4, S8, { n: 64, k: 3, stride: 2, pad: 'same', act: 'relu', out: 32 });
+      g = layer('d3g', x, S4, S8, { n: 64, k: 3, stride: 2, pad: 'same', act: 'relu', out: 96 }); give(x); await rest();
       for (var b = 0; b < 18; b++) {
         var l0 = l, g0 = g;
         for (var s = 1; s < 3; s++) {
           var q = 'r' + b + '.' + s + '.', end = s === 2;
-          var a = conv(F, q + 'a', g, w8, h8, { n: 96, k: 1, act: 'relu', out: 48 }), f1 = get(k8, h8, 96), f2 = get(k8, h8, 96), t;
-          for (i = 0; i < 48; i += 2) pass('across', function () { return ACROSS; }, f1, { uX: a, uT: tw }, { uO: i, uN: w8, uM: sw }, [i, i + 48, i + 1, i + 49]);
-          for (i = 0; i < 48; i += 2) pass('down', function () { return DOWN; }, f2, { uX: f1, uT: th }, { uO: i, uN: h8, uM: sh, uS: { f: 1 } }, [i, i + 48, i + 1, i + 49]);
-          t = conv(F, q + 'f', f2, k8, h8, { n: 96, k: 1, act: 'relu', out: 96 });
-          for (i = 0; i < 48; i += 2) pass('down', function () { return DOWN; }, f1, { uX: t, uT: th }, { uO: i, uN: h8, uM: sh, uS: { f: -1 } }, [i, i + 48, i + 1, i + 49]);
-          var sum = get(w8, h8, 48);
-          for (i = 0; i < 48; i += 4) pass('back', function () { return BACK; }, sum, { uX: f1, uA: a, uT: tw }, { uO: i, uN: w8, uK: k8, uM: sw }, run4(i, 48));
+          var a = layer(q + 'a', g, S8, S8, { n: 96, k: 1, act: 'relu', out: 48 }), f1 = strips(k8, h8, 96), f2 = strips(k8, h8, 96), t;
+          pass('across', function () { return acrossFS(M); }, f1, { uX: a, uT: tw }, { uH: h8, uN: w8, uM: sw }, all);
+          pass('down', function () { return downFS(M); }, f2, { uX: f1, uT: th }, { uH: h8, uN: h8, uM: sh }, all);
+          t = layer(q + 'f', f2, SK, SK, { n: 96, k: 1, act: 'relu', out: 96, pairs: true });
+          pass('up', function () { return downFS(M, true); }, f1, { uX: t, uT: th }, { uH: h8, uN: h8, uM: sh }, all);
+          var sum = strips(w8, h8, 48);
+          pass('back', function () { return backFS(M); }, sum, { uX: f1, uA: a, uT: tw }, { uH: h8, uN: w8, uK: k8, uM: sw }, all);
           give(f1, f2, t, a);
-          var p1 = conv(F, q + 'll', l, w8, h8, { n: 32, k: 3, pad: 'same', out: 32 });
-          var nl = conv(F, q + 'gl', g, w8, h8, { n: 96, k: 3, pad: 'same', before: true, act: 'relu', after: end, out: 32 }, p1, end ? l0 : null);
           await rest();
-          var p2 = conv(F, q + 'b', sum, w8, h8, { n: 48, k: 1, out: 96 });
-          var ng = conv(F, q + 'lg', l, w8, h8, { n: 32, k: 3, pad: 'same', before: true, act: 'relu', after: end, out: 96 }, p2, end ? g0 : null);
+          var p1 = layer(q + 'll', l, S8, S8, { n: 32, k: 3, pad: 'same', out: 32 });
+          var nl = layer(q + 'gl', g, S8, S8, { n: 96, k: 3, pad: 'same', before: true, act: 'relu', after: end, out: 32 }, p1, end ? l0 : null);
+          var p2 = layer(q + 'b', sum, S8, S8, { n: 48, k: 1, out: 96 });
+          var ng = layer(q + 'lg', l, S8, S8, { n: 32, k: 3, pad: 'same', before: true, act: 'relu', after: end, out: 96 }, p2, end ? g0 : null);
           give(p1, p2, sum);
-          if (!(l === l0)) give(l, g);
+          if (l !== l0) give(l, g);
           l = nl; g = ng;
           await rest();
         }
@@ -386,20 +422,20 @@
         if (opt.progress) opt.progress((b + 1) / 20);
       }
       // Both parts one after the other: 512 channels.
-      x = get(w8, h8, 128);
+      x = strips(w8, h8, 128);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, st.fb);
-      for (i = 1; i < 4; i++) gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, null, 0);
-      for (i = 0; i < 128; i++) {
-        gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, i < 32 ? l.t : g.t, 0, i < 32 ? i : i - 32);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, x.t);
+      for (i = 0; i < 2 * M; i++) {
+        var from = i < M ? l : g;
+        gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, from.t, 0, i % M);
         gl.readBuffer(gl.COLOR_ATTACHMENT0);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, x.t);
-        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 0, 0, w8, h8);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, i < M ? 0 : l.h, i % M, 0, 0, w8, from.h);
       }
       drop([l, g]); drop(st.pool); st.pool = [];
-      y = conv(F, 'u1', x, w / 4, h / 4, { n: 128, k: 3, tr: true, act: 'relu', out: 64 }); give(x); await rest();
-      x = conv(F, 'u2', y, w / 2, h / 2, { n: 64, k: 3, tr: true, act: 'relu', out: 32 }); give(y); await rest();
-      y = conv(F, 'u3', x, w, h, { n: 32, k: 3, tr: true, act: 'relu', out: 16 }); give(x); await rest();
-      x = conv(F, 'out', y, w, h, { n: 16, k: 7, pad: 'same', act: 'sig', out: 1 });
+      y = layer('u1', x, S8, S4, { n: 128, k: 3, tr: true, act: 'relu', out: 64 }); give(x); await rest();
+      x = layer('u2', y, S4, S2, { n: 64, k: 3, tr: true, act: 'relu', out: 32 }); give(y); await rest();
+      y = layer('u3', x, S2, S1, { n: 32, k: 3, tr: true, act: 'relu', out: 16 }); give(x); await rest();
+      x = layer('out', y, S1, S1, { n: 16, k: 7, pad: 'same', act: 'sig', out: 1 });
       var out = readTexture(x, gl.FLOAT, new Float32Array(w * h * 4));
       give(x, y);
       if (opt.progress) opt.progress(1);
