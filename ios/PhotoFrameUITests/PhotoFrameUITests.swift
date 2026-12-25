@@ -240,7 +240,9 @@ final class PhotoFrameUITests: XCTestCase {
         let mine = library.cells.matching(NSPredicate(format: "label == '照片調校'")).firstMatch
         guard mine.waitForExistence(timeout: 10) else { print("SHARE", library.debugDescription); XCTFail("not in the share sheet"); return }
         mine.tap()
-        pause(7)
+        // A busy Mac takes a while to open the extension, and going to the app before that cuts it off.
+        _ = app.wait(for: .runningForeground, timeout: 60)
+        pause(2)
         shot("after-sharing")
         if app.state != .runningForeground { print("AFTER", library.debugDescription); app.activate() }
         XCTAssertTrue(app.buttons["儲存"].firstMatch.waitForExistence(timeout: 60), "the shared photo is in the editor")
