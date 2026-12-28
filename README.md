@@ -1,5 +1,11 @@
 # 照片調校 Photo Retune
 
+> [!NOTE]
+> **本專案已暫停開發，後續更新移至 [Luma 映室](https://luma-en906.idealhymn4096.chatgpt.site/)。**
+> [照片調校舊版](https://en906.github.io/photo-frame/) 仍可使用，既有程式與下載連結繼續保留。兩站各自儲存偏好設定，切換前請先輸出正在編輯的照片。
+>
+> Development is paused. Updates continue at [Luma Studio](https://luma-en906.idealhymn4096.chatgpt.site/). The original site and downloads remain available.
+
 原名：照片參數邊框 Photo Frame
 
 免費的照片工具：替照片加上相機型號和光圈、快門、ISO 的邊框與浮水印，還能調散景、去掉玻璃反光、修復數位放大拍糊的照片。iPhone、Android、電腦都能用，照片不上傳。
