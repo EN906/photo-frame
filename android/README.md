@@ -5,7 +5,7 @@ WebView. Features are the same as on the website, 數位放大修復 included; t
 saved and shared, by exact-match patches in `build_android.py`. If the web app changes in a way a patch no
 longer matches, the build stops instead of producing a broken app.
 
-Download: https://github.com/EN906/photo-frame/raw/main/download/photo-frame-android.apk (the built APK is committed at `download/photo-frame-android.apk`).
+The old Android package has been withdrawn. Active project: [Luma Studio](https://github.com/EN906/luma-studio).
 
 ## What differs from the website
 - 存到相簿 writes to `Pictures/參數邊框` through MediaStore; 分享 opens the Android share sheet. Both go through
@@ -48,7 +48,7 @@ Download: https://github.com/EN906/photo-frame/raw/main/download/photo-frame-and
 
 ## Build
     PF_ANDROID_KEYS=/path/to/keys python3 android/build_android.py --version-code 7 --version-name 1.4.1
-    cp android/out/photo-frame-android-1.4.1.apk download/photo-frame-android.apk   # the download link points here
+
     # tests
     python3 android/build_android.py --web-only --version-code 0 --version-name test && python3 android/tests/run_android.py
     javac -d /tmp/dn android/app/src/io/github/en906/photoframe/DeviceName.java android/tests/DeviceNameTest.java
